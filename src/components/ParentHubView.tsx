@@ -6,21 +6,24 @@ import {
   ExternalLink,
   Gift,
   KeyRound,
+  Lock,
   LogOut,
+  Pencil,
   Plus,
   RotateCcw,
   Star,
   Trash2,
   UserPlus,
+  X,
 } from 'lucide-react';
-import type { BeeTier, ParentRewardIcon } from '../types';
+import type { BeeTier, ChildProfile, ParentRewardIcon } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
 import { getTierCounts, TOTAL_WORD_COUNT } from '../data/wordBank';
 import { asmrAudio } from '../utils/asmrAudio';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { PWAInstallButton } from './PWAControls';
-import { Tooltip } from './Tooltip';
+import { HelpTip, Tooltip } from './Tooltip';
 
 function getLast7DateKeys(): { key: string; label: string }[] {
   const days: { key: string; label: string }[] = [];
@@ -58,6 +61,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     deleteChildProfile,
     toggleFocusWord,
     updateParentPin,
+    updateParentDisplayName,
     addParentReward,
     deleteParentReward,
     resolveRewardClaim,
@@ -69,12 +73,23 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   const [newAvatar, setNewAvatar] = useState<string>('clover');
   const [newTier, setNewTier] = useState<BeeTier>('one_bee');
   const [newGoal, setNewGoal] = useState<5 | 10 | 15>(10);
+  const [newKidPin, setNewKidPin] = useState('');
+
+  const [editingChildId, setEditingChildId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editAge, setEditAge] = useState(8);
+  const [editAvatar, setEditAvatar] = useState<string>('zinnia');
+  const [editTier, setEditTier] = useState<BeeTier>('one_bee');
+  const [editGoal, setEditGoal] = useState<5 | 10 | 15>(10);
+  const [editKidPin, setEditKidPin] = useState('');
 
   const [rewardTitle, setRewardTitle] = useState('');
   const [rewardDesc, setRewardDesc] = useState('');
   const [rewardCost, setRewardCost] = useState(150);
   const [rewardIcon, setRewardIcon] = useState<ParentRewardIcon>('star');
 
+  const [parentNameDraft, setParentNameDraft] = useState(settings.displayName);
+  const [parentNameSaved, setParentNameSaved] = useState(false);
   const [pinDraft, setPinDraft] = useState(settings.parentPin);
   const [pinSavedMsg, setPinSavedMsg] = useState(false);
 
@@ -147,6 +162,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   const handleCreateChild = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
+    if (newKidPin && !/^\d{4}$/.test(newKidPin)) return;
     asmrAudio.playHoneyPlop();
     await addChildProfile({
       name: newName,
@@ -154,9 +170,47 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       avatarId: newAvatar,
       activeTier: newTier,
       dailyGoal: newGoal,
+      kidPin: newKidPin,
     });
     setNewName('');
+    setNewKidPin('');
     setShowAddForm(false);
+  };
+
+  const openEditChild = (child: ChildProfile) => {
+    setEditingChildId(child.id);
+    setEditName(child.name);
+    setEditAge(child.age);
+    setEditAvatar(child.avatarId);
+    setEditTier(child.activeTier);
+    setEditGoal(child.dailyGoal);
+    setEditKidPin(child.kidPin || '');
+    setShowAddForm(false);
+  };
+
+  const handleSaveEditChild = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingChildId || !editName.trim()) return;
+    if (editKidPin && !/^\d{4}$/.test(editKidPin)) return;
+    asmrAudio.playHoneyPlop();
+    await updateChildProfile(editingChildId, {
+      name: editName,
+      age: editAge,
+      avatarId: editAvatar,
+      activeTier: editTier,
+      dailyGoal: editGoal,
+      kidPin: editKidPin,
+    });
+    setEditingChildId(null);
+  };
+
+  const handleSaveParentName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!parentNameDraft.trim()) return;
+    await updateParentDisplayName(parentNameDraft);
+    asmrAudio.playHoneyPlop();
+    setParentNameSaved(true);
+    window.setTimeout(() => setParentNameSaved(false), 2200);
   };
 
   const handleSavePin = async (e: React.FormEvent) => {
@@ -243,24 +297,36 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
       )}
 
-      {/* Child Profile Selector & Management */}
+      {/* Kid Accounts Selector & Management */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-bold text-[#1C2B1E]">Child Profiles</h2>
-          <button
-            type="button"
-            onClick={() => setShowAddForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F2F6EC] border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#E7EFE0] cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5 text-[#2A7D4F]" />
-            <span>Add Child Profile</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <h2 className="font-display text-lg font-bold text-[#1C2B1E]">Kid Accounts</h2>
+            <HelpTip
+              align="left"
+              text="Create and manage individual accounts for each child. Set an optional 4-digit Kid Passcode so siblings keep their own spelling points and collectibles private."
+            />
+          </div>
+          <Tooltip content="Create a new Kid Account with its own spelling stats and collectibles" align="right">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAddForm((v) => !v);
+                setEditingChildId(null);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F2F6EC] border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#E7EFE0] cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-[#2A7D4F]" />
+              <span>Add Kid Account</span>
+            </button>
+          </Tooltip>
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {childrenList.map((child) => {
             const isSelected = child.id === activeChild.id;
             const cRank = getMeadowRank(child.points);
+            const hasPin = Boolean(child.kidPin && /^\d{4}$/.test(child.kidPin));
             return (
               <div
                 key={child.id}
@@ -272,38 +338,168 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 <div className="flex items-center gap-3 min-w-0">
                   <ChildAvatarIcon avatarId={child.avatarId} size="md" />
                   <div className="min-w-0">
-                    <div className="font-display font-bold text-base text-[#1C2B1E] truncate">
-                      {child.name} · Age {child.age}
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-display font-bold text-base text-[#1C2B1E] truncate">
+                        {child.name} · Age {child.age}
+                      </span>
+                      {hasPin && (
+                        <Tooltip content="Protected with a 4-digit Kid Passcode">
+                          <span className="text-[#C27A0A]">
+                            <Lock className="w-3.5 h-3.5" />
+                          </span>
+                        </Tooltip>
+                      )}
                     </div>
-                    <div className="text-xs text-[#516354] font-mono tabular-nums">
+                    <div className="text-xs text-[#516354] font-mono tabular-nums truncate">
                       {child.points.toLocaleString()} pts · {TIER_META[child.activeTier].shortLabel} · {cRank.name}
                     </div>
                   </div>
                 </div>
-                {childrenList.length > 1 && (
-                  <Tooltip content="Remove this child profile">
+                <div className="flex items-center gap-1 shrink-0">
+                  <Tooltip content={`Edit ${child.name}’s name, avatar, tier, or 4-digit Kid Passcode`} align="right">
                     <button
                       type="button"
-                      aria-label={`Remove ${child.name}`}
+                      aria-label={`Edit ${child.name}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        void deleteChildProfile(child.id);
+                        openEditChild(child);
                       }}
-                      className="w-8 h-8 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center cursor-pointer"
+                      className="w-8 h-8 rounded-lg text-[#516354] hover:text-[#2A7D4F] hover:bg-[#E8F5EC] flex items-center justify-center cursor-pointer"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
                   </Tooltip>
-                )}
+                  {childrenList.length > 1 && (
+                    <Tooltip content="Remove this Kid Account" align="right">
+                      <button
+                        type="button"
+                        aria-label={`Remove ${child.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void deleteChildProfile(child.id);
+                        }}
+                        className="w-8 h-8 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
+                  )}
+                </div>
               </div>
             );
           })}
         </div>
 
+        {/* Edit Existing Kid Account Inline Panel */}
+        {editingChildId && (
+          <form
+            onSubmit={(e) => void handleSaveEditChild(e)}
+            className="bg-[#FBFDF7] border-2 border-[#2A7D4F]/35 rounded-2xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-display text-sm font-bold text-[#1C2B1E]">
+                Edit Kid Account: {editName}
+              </div>
+              <button
+                type="button"
+                aria-label="Cancel editing kid account"
+                onClick={() => setEditingChildId(null)}
+                className="w-7 h-7 rounded-lg bg-white border border-[#DCE5D5] text-[#516354] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+              <div>
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Kid’s Name</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={40}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Age</label>
+                <input
+                  type="number"
+                  min={3}
+                  max={18}
+                  value={editAge}
+                  onChange={(e) => setEditAge(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Avatar</label>
+                <select
+                  value={editAvatar}
+                  onChange={(e) => setEditAvatar(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm"
+                >
+                  {CHILD_AVATARS.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Bee Tier</label>
+                <select
+                  value={editTier}
+                  onChange={(e) => setEditTier(e.target.value as BeeTier)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm"
+                >
+                  <option value="one_bee">One Bee</option>
+                  <option value="two_bee">Two Bee</option>
+                  <option value="three_bee">Three Bee</option>
+                </select>
+              </div>
+              <div>
+                <div className="flex items-center gap-1 mb-1">
+                  <label className="text-xs font-semibold text-[#1C2B1E]">Kid Passcode</label>
+                  <HelpTip text="Optional 4-digit code for this child. Leave blank for instant tap-in." />
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={editKidPin}
+                  onChange={(e) => setEditKidPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="None"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm font-mono text-center"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label="Daily word goal"
+                  value={editGoal}
+                  onChange={(e) => setEditGoal(Number(e.target.value) as 5 | 10 | 15)}
+                  className="px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm font-mono"
+                >
+                  <option value={5}>5/day</option>
+                  <option value={10}>10/day</option>
+                  <option value={15}>15/day</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={!editName.trim() || (editKidPin.length > 0 && editKidPin.length !== 4)}
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+
         {showAddForm && (
           <form
             onSubmit={(e) => void handleCreateChild(e)}
-            className="bg-white border border-[#DCE5D5] rounded-2xl p-5 grid sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end"
+            className="bg-white border border-[#DCE5D5] rounded-2xl p-5 grid sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end"
           >
             <div>
               <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Child’s Name</label>
@@ -358,12 +554,28 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               </select>
             </div>
 
+            <div>
+              <div className="flex items-center gap-1 mb-1">
+                <label className="text-xs font-semibold text-[#1C2B1E]">Kid Passcode</label>
+                <HelpTip text="Optional 4-digit passcode so this child logs into their own locker." />
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={newKidPin}
+                onChange={(e) => setNewKidPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="Optional"
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono text-center"
+              />
+            </div>
+
             <div className="flex items-center gap-2">
               <select
                 aria-label="Daily word goal"
                 value={newGoal}
                 onChange={(e) => setNewGoal(Number(e.target.value) as 5 | 10 | 15)}
-                className="px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono"
+                className="px-2.5 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono"
               >
                 <option value={5}>5/day</option>
                 <option value={10}>10/day</option>
@@ -371,7 +583,8 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               </select>
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 flex-1 px-4 py-2 rounded-xl bg-[#2A7D4F] text-white text-sm font-semibold hover:bg-[#226640] cursor-pointer"
+                disabled={!newName.trim() || (newKidPin.length > 0 && newKidPin.length !== 4)}
+                className="inline-flex items-center justify-center gap-1.5 flex-1 px-4 py-2 rounded-xl bg-[#2A7D4F] text-white text-sm font-semibold hover:bg-[#226640] disabled:opacity-45 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add</span>
@@ -617,15 +830,54 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           )}
         </div>
 
-        {/* Parent Gate PIN & Curriculum Citation */}
+        {/* Parent Account Name, Gate PIN & Curriculum Citation */}
         <div className="lg:col-span-4 space-y-4">
+          <form
+            onSubmit={(e) => void handleSaveParentName(e)}
+            className="bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2 text-[#1C2B1E]">
+              <h3 className="font-display text-base font-bold">Parent Account Name</h3>
+              <HelpTip
+                align="right"
+                text="Shown in the Family Accounts switcher and synced to your Google family account."
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                maxLength={80}
+                value={parentNameDraft}
+                onChange={(e) => setParentNameDraft(e.target.value)}
+                placeholder="e.g., Mom & Dad"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-xs"
+              />
+              <button
+                type="submit"
+                disabled={!parentNameDraft.trim()}
+                className="px-3.5 py-2 rounded-xl bg-[#1C2B1E] text-white text-xs font-semibold hover:bg-[#2C4230] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+              >
+                Save
+              </button>
+            </div>
+            {parentNameSaved && (
+              <div className="text-xs font-medium text-[#2A7D4F]">Parent name saved.</div>
+            )}
+          </form>
+
           <form
             onSubmit={(e) => void handleSavePin(e)}
             className="bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-3"
           >
-            <div className="flex items-center gap-2 text-[#1C2B1E]">
-              <KeyRound className="w-4 h-4 text-[#2A7D4F]" />
-              <h3 className="font-display text-base font-bold">Parent Gate PIN</h3>
+            <div className="flex items-center justify-between gap-2 text-[#1C2B1E]">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#2A7D4F]" />
+                <h3 className="font-display text-base font-bold">Parent Gate PIN</h3>
+              </div>
+              <HelpTip
+                align="right"
+                text="Protects Parent Hub settings, Kid Account deletion, and Real-World Reward approvals from accidental taps."
+              />
             </div>
             <p className="text-xs text-[#516354]">
               Change the 4-digit code used to unlock the Parent Hub from kid mode.

@@ -131,6 +131,11 @@
         "equippedGardenIds": {
           "type": "array"
         },
+        "kidPin": {
+          "type": "string",
+          "maxLength": 4,
+          "pattern": "^([0-9]{4})?$"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

@@ -72,7 +72,7 @@ service cloud.firestore {
           'points', 'spentPoints', 'todayPoints', 'bestCombo', 'streakDays', 'lastPracticeDate',
           'unlockedBadgeIds', 'focusWordIds', 'dailyCompletedWordIds',
           'dailyCompletedDate', 'stageStars', 'ownedGiftIds', 'equippedCostumeId',
-          'equippedGardenIds', 'createdAt', 'updatedAt'
+          'equippedGardenIds', 'kidPin', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == parentId && data.ownerId == request.auth.uid
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
@@ -94,6 +94,7 @@ service cloud.firestore {
         && (!('ownedGiftIds' in data) || isValidStringList(data.ownedGiftIds, 50))
         && (!('equippedCostumeId' in data) || (data.equippedCostumeId is string && data.equippedCostumeId.size() <= 64))
         && (!('equippedGardenIds' in data) || isValidStringList(data.equippedGardenIds, 12))
+        && (!('kidPin' in data) || (data.kidPin is string && data.kidPin.size() <= 4 && data.kidPin.matches('^([0-9]{4})?$')))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -300,9 +301,9 @@ service cloud.firestore {
               'stageStars', 'ownedGiftIds', 'updatedAt'
             ])
             ||
-            // Action 2: Parent edits child settings or assigns focus words
+            // Action 2: Parent edits child settings, kid passcode, or assigns focus words
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'age', 'avatarId', 'activeTier', 'dailyGoal', 'focusWordIds', 'updatedAt'
+              'name', 'age', 'avatarId', 'activeTier', 'dailyGoal', 'focusWordIds', 'kidPin', 'updatedAt'
             ])
             ||
             // Action 3: Spend/refund points & manage digital gifts / equipped items

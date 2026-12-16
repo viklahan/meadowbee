@@ -22,7 +22,7 @@ import {
   MEADOW_STAGES,
 } from '../data/stagesAndGifts';
 import { asmrAudio } from '../utils/asmrAudio';
-import { Tooltip } from './Tooltip';
+import { HelpTip, Tooltip } from './Tooltip';
 
 interface MeadowMapViewProps {
   onStartStage: (stage: StageDefinition, mode: PracticeMode, words: WordEntry[]) => void;
@@ -117,15 +117,17 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
 
         <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
           <div className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-[#FEF5DF] border border-[#EFE0B8]">
-            <div className="flex items-center gap-2">
-              <Star className="w-5 h-5 text-[#E09114]" fill="currentColor" />
-              <div>
-                <div className="font-mono text-lg font-bold text-[#1C2B1E] tabular-nums leading-none">
-                  {stats.totalStars} / {MEADOW_STAGES.length * 3}
+            <Tooltip content="Score 60% for 1★, 80% for 2★, or 100% for 3★ on every stage">
+              <div className="flex items-center gap-2">
+                <Star className="w-5 h-5 text-[#E09114]" fill="currentColor" />
+                <div>
+                  <div className="font-mono text-lg font-bold text-[#1C2B1E] tabular-nums leading-none">
+                    {stats.totalStars} / {MEADOW_STAGES.length * 3}
+                  </div>
+                  <div className="text-[11px] text-[#8A5A0A] mt-0.5">Golden Stars</div>
                 </div>
-                <div className="text-[11px] text-[#8A5A0A] mt-0.5">Golden Stars</div>
               </div>
-            </div>
+            </Tooltip>
             <div className="h-8 w-px bg-[#EFE0B8]" />
             <div>
               <div className="font-mono text-lg font-bold text-[#1C2B1E] tabular-nums leading-none">
@@ -362,8 +364,12 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
 
             {/* Choose Game Mode for this Stage */}
             <div className="mb-6">
-              <div className="text-xs font-semibold text-[#1C2B1E] mb-2.5">
-                Choose how to play this stage
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1C2B1E] mb-2.5">
+                <span>Choose how to play this stage</span>
+                <HelpTip
+                  align="left"
+                  text="All three modes count toward your stage Golden Stars! Voice Bee gives +5 bonus points per word and Boss Honey Shields."
+                />
               </div>
               <div className="grid grid-cols-3 gap-2.5">
                 {(

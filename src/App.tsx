@@ -2,10 +2,13 @@ import React, { useMemo, useState } from 'react';
 import {
   BookOpen,
   CalendarCheck,
+  ChevronDown,
   Gamepad2,
   Gift,
-  Lock,
+  HelpCircle,
   Map,
+  ShieldCheck,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -26,13 +29,17 @@ import { BadgesView } from './components/BadgesView';
 import { WordBankView } from './components/WordBankView';
 import { ParentGateModal } from './components/ParentGateModal';
 import { ParentHubView } from './components/ParentHubView';
+import { AccountSwitcherModal } from './components/AccountSwitcherModal';
+import { HelpGuideModal } from './components/HelpGuideModal';
 import { BadgeMedallion, CelebrationPetals } from './components/MeadowArtwork';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { Tooltip } from './components/Tooltip';
 
 const MeadowBeeShell: React.FC = () => {
   const {
+    user,
     activeChild,
+    selectChild,
     progressMap,
     settings,
     toggleSound,
@@ -47,6 +54,8 @@ const MeadowBeeShell: React.FC = () => {
   const [gameRunKey, setGameRunKey] = useState(0);
   const [showParentGate, setShowParentGate] = useState(false);
   const [parentUnlocked, setParentUnlocked] = useState(false);
+  const [showAccountsModal, setShowAccountsModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
 
   const defaultDailyWords = useMemo(
     () => buildDailyWordList(activeChild, progressMap),
@@ -172,20 +181,54 @@ const MeadowBeeShell: React.FC = () => {
             })}
           </nav>
 
-          {/* Zone 3: 1 Primary Action */}
-          <div className="flex items-center shrink-0">
-            <Tooltip content="Unlock Parent Progress Tracker, family rewards & cloud sync" position="bottom">
+          {/* Zone 3: Compact Help & Kid/Parent Accounts Switcher */}
+          <div className="flex items-center gap-2 shrink-0">
+            <Tooltip content="Open Kid & Parent Help Guide" position="bottom" align="right">
               <button
                 type="button"
-                onClick={() => handleNavigate('parent')}
-                className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 min-h-[40px] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                aria-label="Open Help Guide"
+                onClick={() => {
+                  asmrAudio.playWoodTap(2);
+                  setShowHelpModal(true);
+                }}
+                className="w-10 h-10 rounded-xl bg-[#F2F6EC] border border-[#DCE5D5] text-[#516354] hover:text-[#1C2B1E] hover:bg-[#E7EFE0] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <HelpCircle className="w-4 h-4" />
+              </button>
+            </Tooltip>
+
+            <Tooltip
+              content="Switch Kid Accounts, sign in with Google, or unlock Parent Hub"
+              position="bottom"
+              align="right"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playWoodTap(2);
+                  setShowAccountsModal(true);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'parent'
                     ? 'bg-[#2A7D4F] text-white'
                     : 'bg-[#1C2B1E] text-white hover:bg-[#2E4632]'
                 }`}
               >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Parent Hub</span>
+                {activeTab === 'parent' ? (
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#FEF5DF]" />
+                ) : (
+                  <Users className="w-3.5 h-3.5 text-[#F5B82E]" />
+                )}
+                <span className="max-w-[92px] truncate">
+                  {activeTab === 'parent' ? 'Parent Hub' : activeChild.name}
+                </span>
+                {user && (
+                  <span
+                    aria-label="Cloud Sync Active"
+                    className="w-1.5 h-1.5 rounded-full bg-[#34D399] shrink-0"
+                  />
+                )}
+                <ChevronDown className="w-3.5 h-3.5 opacity-80 shrink-0" />
               </button>
             </Tooltip>
           </div>
@@ -228,7 +271,10 @@ const MeadowBeeShell: React.FC = () => {
         )}
 
         {!activeGameMode && activeTab === 'daily' && (
-          <DailyMeadowView onStartMode={handleStartGame} />
+          <DailyMeadowView
+            onStartMode={handleStartGame}
+            onOpenAccounts={() => setShowAccountsModal(true)}
+          />
         )}
 
         {!activeGameMode && activeTab === 'map' && (
@@ -263,7 +309,20 @@ const MeadowBeeShell: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <PWAInstallButton variant="compact" />
-            <Tooltip content="Toggle gentle wooden clicks, paper flips, and harp chimes" position="top">
+            <Tooltip content="Read the Kid & Parent Guide for accounts, stages, and offline mode" position="top">
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playWoodTap(2);
+                  setShowHelpModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1C2B1E] hover:text-[#2A7D4F] transition-colors cursor-pointer"
+              >
+                <HelpCircle className="w-4 h-4 text-[#C27A0A]" />
+                <span>Help &amp; Guide</span>
+              </button>
+            </Tooltip>
+            <Tooltip content="Toggle gentle wooden clicks, paper flips, and harp chimes" position="top" align="right">
               <button
                 type="button"
                 onClick={toggleSound}
@@ -310,6 +369,33 @@ const MeadowBeeShell: React.FC = () => {
 
       {/* Offline Connectivity Banner */}
       <OfflineIndicator />
+
+      {/* Kid & Parent Family Accounts Modal */}
+      {showAccountsModal && (
+        <AccountSwitcherModal
+          isParentMode={activeTab === 'parent'}
+          onClose={() => setShowAccountsModal(false)}
+          onSelectKidAccount={(childId) => {
+            selectChild(childId);
+            setParentUnlocked(false);
+            setActiveGameMode(null);
+            setActiveStage(null);
+            if (activeTab === 'parent') {
+              setActiveTab('daily');
+            }
+          }}
+          onOpenParentHub={() => handleNavigate('parent')}
+        />
+      )}
+
+      {/* Kid & Parent Help Guide Modal */}
+      {showHelpModal && (
+        <HelpGuideModal
+          initialSection={activeTab === 'parent' ? 'parents' : 'kids'}
+          onClose={() => setShowHelpModal(false)}
+          onOpenAccounts={() => setShowAccountsModal(true)}
+        />
+      )}
 
       {/* Parent Gate Modal */}
       {showParentGate && (

@@ -21,14 +21,18 @@ import { speakText } from '../utils/speechEngine';
 import { ChildAvatarIcon, StorybookImage } from './MeadowArtwork';
 import { GiftIconSvg } from './GiftArtwork';
 import { WordCluePanel } from './WordCluePanel';
-import { Tooltip } from './Tooltip';
+import { HelpTip, Tooltip } from './Tooltip';
 
 interface DailyMeadowViewProps {
   onStartMode: (mode: PracticeMode, customWords?: WordEntry[]) => void;
+  onOpenAccounts: () => void;
 }
 
-export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({ onStartMode }) => {
-  const { activeChild, childrenList, selectChild, progressMap, updateChildProfile } = useFamily();
+export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
+  onStartMode,
+  onOpenAccounts,
+}) => {
+  const { activeChild, progressMap, updateChildProfile } = useFamily();
   const [inspectWord, setInspectWord] = useState<WordEntry | null>(null);
 
   const dailyWords = useMemo(
@@ -75,23 +79,22 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({ onStartMode })
                       <span className="font-display text-lg font-bold text-[#1C2B1E]">
                         Hi, {activeChild.name}!
                       </span>
-                      {childrenList.length > 1 && (
-                        <select
-                          aria-label="Switch child profile"
-                          value={activeChild.id}
-                          onChange={(e) => {
-                            asmrAudio.playHoneyPlop();
-                            selectChild(e.target.value);
+                      <Tooltip content="Switch Kid Account, add a sibling, or sign in as a Parent">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            asmrAudio.playWoodTap(2);
+                            onOpenAccounts();
                           }}
-                          className="text-xs font-semibold text-[#2A7D4F] bg-[#F2F6EC] border border-[#DCE5D5] rounded-lg px-2 py-1 cursor-pointer"
+                          className="text-xs font-semibold text-[#2A7D4F] bg-[#F2F6EC] border border-[#DCE5D5] hover:bg-[#E7EFE0] rounded-lg px-2.5 py-1 cursor-pointer transition-colors"
                         >
-                          {childrenList.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              Switch: {c.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
+                          Switch Account
+                        </button>
+                      </Tooltip>
+                      <HelpTip
+                        align="left"
+                        text="Every child can have their own Kid Account with separate points, Meadow Map stars, and Slime & K-Pop locker."
+                      />
                     </div>
                   </div>
                 </div>

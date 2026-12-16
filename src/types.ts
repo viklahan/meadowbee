@@ -62,6 +62,8 @@ export interface ChildProfile {
   ownedGiftIds: string[];
   equippedCostumeId: string;
   equippedGardenIds: string[];
+  /** Optional 4-digit kid passcode (empty string means instant tap-to-enter) */
+  kidPin: string;
 }
 
 export interface ParentSettings {

@@ -93,6 +93,7 @@ function normalizeChild(raw: Partial<ChildProfile> & { id: string }): ChildProfi
     equippedGardenIds: Array.isArray(raw.equippedGardenIds)
       ? raw.equippedGardenIds.map(String).slice(0, 6)
       : [],
+    kidPin: typeof raw.kidPin === 'string' && /^\d{4}$/.test(raw.kidPin) ? raw.kidPin : '',
   };
 }
 
@@ -206,16 +207,20 @@ interface FamilyContextValue {
   selectChild: (childId: string) => void;
   toggleSound: () => void;
   updateParentPin: (newPin: string) => Promise<void>;
+  updateParentDisplayName: (newName: string) => Promise<void>;
   addChildProfile: (input: {
     name: string;
     age: number;
     avatarId: string;
     activeTier: BeeTier;
     dailyGoal: 5 | 10 | 15;
+    kidPin?: string;
   }) => Promise<void>;
   updateChildProfile: (
     childId: string,
-    patch: Partial<Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds'>>
+    patch: Partial<
+      Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds' | 'kidPin'>
+    >
   ) => Promise<void>;
   deleteChildProfile: (childId: string) => Promise<void>;
   toggleFocusWord: (childId: string, wordId: string) => Promise<void>;
@@ -374,6 +379,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ownedGiftIds: starter.ownedGiftIds.slice(0, 50),
           equippedCostumeId: starter.equippedCostumeId,
           equippedGardenIds: starter.equippedGardenIds.slice(0, 6),
+          kidPin: starter.kidPin || '',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -432,6 +438,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             equippedGardenIds: Array.isArray(d.equippedGardenIds)
               ? d.equippedGardenIds.map(String)
               : [],
+            kidPin: typeof d.kidPin === 'string' ? d.kidPin : '',
           })
         );
       });
@@ -459,6 +466,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ownedGiftIds: [],
           equippedCostumeId: '',
           equippedGardenIds: [],
+          kidPin: '',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -670,6 +678,26 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [user]
   );
 
+  const updateParentDisplayName = useCallback(
+    async (newName: string) => {
+      const cleanName = newName.trim().slice(0, 80);
+      if (!cleanName) return;
+      setSettings((prev) => ({ ...prev, displayName: cleanName }));
+      if (user) {
+        const path = `users/${user.uid}`;
+        try {
+          await updateDoc(doc(db, 'users', user.uid), {
+            displayName: cleanName,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        }
+      }
+    },
+    [user]
+  );
+
   const addChildProfile = useCallback(
     async (input: {
       name: string;
@@ -677,9 +705,12 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       avatarId: string;
       activeTier: BeeTier;
       dailyGoal: 5 | 10 | 15;
+      kidPin?: string;
     }) => {
       const cleanName = input.name.trim().slice(0, 40) || 'Speller';
       const cleanAge = Math.min(18, Math.max(3, Math.round(input.age || 8)));
+      const cleanKidPin =
+        input.kidPin && /^\d{4}$/.test(input.kidPin.trim()) ? input.kidPin.trim() : '';
       const childId = `child_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       const todayKey = getTodayDateKey();
 
@@ -691,6 +722,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         activeTier: input.activeTier,
         dailyGoal: input.dailyGoal,
         dailyCompletedDate: todayKey,
+        kidPin: cleanKidPin,
       });
 
       setChildrenList((prev) => [...prev, newChild]);
@@ -722,6 +754,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             ownedGiftIds: [],
             equippedCostumeId: '',
             equippedGardenIds: [],
+            kidPin: newChild.kidPin,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -740,7 +773,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const updateChildProfile = useCallback(
     async (
       childId: string,
-      patch: Partial<Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds'>>
+      patch: Partial<
+        Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds' | 'kidPin'>
+      >
     ) => {
       const sanitizedPatch: Record<string, unknown> = {};
       if (patch.name !== undefined) sanitizedPatch.name = patch.name.trim().slice(0, 40) || 'Speller';
@@ -749,6 +784,10 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (patch.activeTier !== undefined) sanitizedPatch.activeTier = patch.activeTier;
       if (patch.dailyGoal !== undefined) sanitizedPatch.dailyGoal = patch.dailyGoal;
       if (patch.focusWordIds !== undefined) sanitizedPatch.focusWordIds = patch.focusWordIds.slice(0, 50);
+      if (patch.kidPin !== undefined) {
+        const trimmed = patch.kidPin.trim();
+        sanitizedPatch.kidPin = /^\d{4}$/.test(trimmed) ? trimmed : '';
+      }
 
       setChildrenList((prev) =>
         prev.map((c) => (c.id === childId ? { ...c, ...sanitizedPatch } : c))
@@ -1446,6 +1485,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     selectChild,
     toggleSound,
     updateParentPin,
+    updateParentDisplayName,
     addChildProfile,
     updateChildProfile,
     deleteChildProfile,

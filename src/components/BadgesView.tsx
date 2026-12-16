@@ -23,7 +23,7 @@ import { DIGITAL_GIFTS } from '../data/stagesAndGifts';
 import { asmrAudio } from '../utils/asmrAudio';
 import { BadgeMedallion, CelebrationPetals } from './MeadowArtwork';
 import { GiftIconSvg, ZinniaGardenShowcase } from './GiftArtwork';
-import { Tooltip } from './Tooltip';
+import { HelpTip, Tooltip } from './Tooltip';
 
 type VaultSection = 'treasure' | 'family' | 'badges';
 
@@ -128,7 +128,7 @@ export const BadgesView: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
             <div className="text-xs font-medium text-[#516354] mb-1">
-              {activeChild.name}’s Rewards Vault · {activeChild.ownedGiftIds.length} Gifts Stored · {unlockedBadgeCount} of {BADGE_DEFINITIONS.length} Badges
+              MeadowBee · Part of Beuk Studio · {activeChild.name}’s Rewards Vault · {activeChild.ownedGiftIds.length} Gifts Stored · {unlockedBadgeCount} of {BADGE_DEFINITIONS.length} Badges
             </div>
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E]">
               Treasure Chest, Family Gifts &amp; Badges
@@ -213,9 +213,15 @@ export const BadgesView: React.FC = () => {
 
           {/* Category Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">
-              Collectible Gifts &amp; Locker
-            </h2>
+            <div className="flex items-center gap-1.5">
+              <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">
+                Collectible Gifts &amp; Locker
+              </h2>
+              <HelpTip
+                align="left"
+                text="Buy Slime Lab jars, K-Pop collectibles, Zinnia costumes, or Garden items using Spendable Points. Spending never lowers your Meadow Rank!"
+              />
+            </div>
             <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F2F6EC] border border-[#DCE5D5] rounded-xl">
               {(
                 [
@@ -366,9 +372,15 @@ export const BadgesView: React.FC = () => {
         <div className="space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">
-                Family Real-World Rewards Store
-              </h2>
+              <div className="flex items-center gap-1.5">
+                <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">
+                  Family Real-World Rewards Store
+                </h2>
+                <HelpTip
+                  align="left"
+                  text="When a child taps Request Reward, points are reserved on a ticket until a parent approves delivery or refunds the points inside Parent Hub."
+                />
+              </div>
               <p className="text-xs text-[#516354] mt-0.5">
                 Redeem Spelling Points for special family moments. Parents can customize rewards and approve requests inside the Parent Hub.
               </p>

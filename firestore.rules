@@ -72,7 +72,7 @@ service cloud.firestore {
           'points', 'spentPoints', 'todayPoints', 'bestCombo', 'streakDays', 'lastPracticeDate',
           'unlockedBadgeIds', 'focusWordIds', 'dailyCompletedWordIds',
           'dailyCompletedDate', 'stageStars', 'ownedGiftIds', 'equippedCostumeId',
-          'equippedGardenIds', 'createdAt', 'updatedAt'
+          'equippedGardenIds', 'kidPin', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == parentId && data.ownerId == request.auth.uid
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
@@ -94,6 +94,7 @@ service cloud.firestore {
         && (!('ownedGiftIds' in data) || isValidStringList(data.ownedGiftIds, 50))
         && (!('equippedCostumeId' in data) || (data.equippedCostumeId is string && data.equippedCostumeId.size() <= 64))
         && (!('equippedGardenIds' in data) || isValidStringList(data.equippedGardenIds, 12))
+        && (!('kidPin' in data) || (data.kidPin is string && data.kidPin.size() <= 4 && data.kidPin.matches('^([0-9]{4})?$')))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -108,6 +109,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'ownerId', 'childId', 'wordId', 'word', 'tier',
           'attempts', 'correctCount', 'streak', 'status',
+          'lastAnswer', 'lastWrongAnswer', 'lastOutcome', 'needsRevision', 'lastMode',
           'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == parentId && data.ownerId == request.auth.uid
@@ -119,6 +121,11 @@ service cloud.firestore {
         && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 10000
         && data.streak is int && data.streak >= 0 && data.streak <= 1000
         && data.status is string && data.status in ['new', 'practicing', 'mastered']
+        && (!('lastAnswer' in data) || (data.lastAnswer is string && data.lastAnswer.size() <= 64))
+        && (!('lastWrongAnswer' in data) || (data.lastWrongAnswer is string && data.lastWrongAnswer.size() <= 64))
+        && (!('lastOutcome' in data) || (data.lastOutcome is string && data.lastOutcome in ['correct', 'wrong']))
+        && (!('needsRevision' in data) || data.needsRevision is bool)
+        && (!('lastMode' in data) || (data.lastMode is string && data.lastMode in ['flashcards', 'scramble', 'voice_bee']))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -183,6 +190,26 @@ service cloud.firestore {
         && data.rewardTitle is string && data.rewardTitle.size() >= 1 && data.rewardTitle.size() <= 80
         && data.costPoints is int && data.costPoints >= 10 && data.costPoints <= 100000
         && data.status is string && data.status in ['pending', 'approved', 'refunded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: CustomWordList
+    function isValidCustomWordList(data, parentId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'childId', 'testDate', 'words', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'childId', 'createdBy', 'testDate', 'words', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == parentId && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.childId is string && data.childId.size() >= 1 && data.childId.size() <= 64
+        && (!('createdBy' in data) || (data.createdBy is string && data.createdBy in ['parent', 'kid']))
+        && data.testDate is string && data.testDate.size() <= 10 && data.testDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && data.words is list && data.words.size() >= 1 && data.words.size() <= 100
+        && data.words[0] is map
+        && data.words[0].word is string && data.words[0].word.size() >= 1 && data.words[0].word.size() <= 48
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -271,6 +298,33 @@ service cloud.firestore {
         allow delete: if isOwner(parentId) && isValidId(parentId) && isValidId(claimId);
       }
 
+      // Custom School Spelling Lists Subcollection
+      match /customWordLists/{listId} {
+        allow get: if isOwner(parentId) && isValidId(parentId) && isValidId(listId);
+        allow list: if isOwner(parentId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(parentId)
+          && isValidId(parentId)
+          && isValidId(listId)
+          && isValidCustomWordList(incoming(), parentId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(parentId));
+
+        allow update: if isOwner(parentId)
+          && isValidId(parentId)
+          && isValidId(listId)
+          && isValidCustomWordList(incoming(), parentId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'childId', 'testDate', 'words', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(parentId) && isValidId(parentId) && isValidId(listId);
+      }
+
       // Child Profiles Subcollection
       match /children/{childId} {
         allow get: if isOwner(parentId) && isValidId(parentId) && isValidId(childId);
@@ -300,9 +354,9 @@ service cloud.firestore {
               'stageStars', 'ownedGiftIds', 'updatedAt'
             ])
             ||
-            // Action 2: Parent edits child settings or assigns focus words
+            // Action 2: Parent edits child settings, kid passcode, or assigns focus words
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'age', 'avatarId', 'activeTier', 'dailyGoal', 'focusWordIds', 'updatedAt'
+              'name', 'age', 'avatarId', 'activeTier', 'dailyGoal', 'focusWordIds', 'kidPin', 'updatedAt'
             ])
             ||
             // Action 3: Spend/refund points & manage digital gifts / equipped items
@@ -339,9 +393,11 @@ service cloud.firestore {
             && incoming().updatedAt == request.time
             && exists(/databases/$(database)/documents/users/$(parentId)/children/$(childId))
             && (
-              // Action: Record word spelling attempt outcome
+              // Action: Record word spelling attempt outcome & revision answer history
               incoming().diff(existing()).affectedKeys().hasOnly([
-                'attempts', 'correctCount', 'streak', 'status', 'updatedAt'
+                'attempts', 'correctCount', 'streak', 'status',
+                'lastAnswer', 'lastWrongAnswer', 'lastOutcome', 'needsRevision', 'lastMode',
+                'updatedAt'
               ])
             );
 

@@ -1,26 +1,40 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BookOpen,
+  Calendar,
   Check,
   Cloud,
   CloudOff,
+  Download,
   ExternalLink,
   Gift,
   KeyRound,
+  Lock,
   LogOut,
+  Pencil,
   Plus,
   RotateCcw,
   Star,
   Trash2,
   UserPlus,
+  X,
 } from 'lucide-react';
-import type { BeeTier, ParentRewardIcon } from '../types';
+import type { BeeTier, ChildProfile, CustomWordList, ParentRewardIcon } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
 import { getTierCounts, HIDDEN_GENERATED_WORD_COUNT, TOTAL_WORD_COUNT } from '../data/wordBank';
 import { asmrAudio } from '../utils/asmrAudio';
+import {
+  exportCustomListToCsv,
+  MAX_CUSTOM_LIST_WORDS,
+  MINI_ROUND_SIZE,
+  parseSchoolWordInput,
+  triggerTextDownload,
+} from '../utils/memoryTricks';
 import { ChildAvatarIcon } from './MeadowArtwork';
+import { WordFileDropzone } from './PersonalListImportModal';
 import { PWAInstallButton } from './PWAControls';
-import { Tooltip } from './Tooltip';
+import { HelpTip, Tooltip } from './Tooltip';
 
 function getLast7DateKeys(): { key: string; label: string }[] {
   const days: { key: string; label: string }[] = [];
@@ -53,6 +67,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     allSessionsByChild,
     customRewards,
     rewardClaims,
+    customWordLists,
     signInWithGoogle,
     signOutParent,
     addChildProfile,
@@ -60,9 +75,13 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     deleteChildProfile,
     toggleFocusWord,
     updateParentPin,
+    updateParentDisplayName,
     addParentReward,
     deleteParentReward,
     resolveRewardClaim,
+    addCustomWordList,
+    updateCustomWordList,
+    deleteCustomWordList,
   } = useFamily();
   // Two-tap confirm: deleting a profile wipes that child's progress for good.
   const [confirmDeleteChildId, setConfirmDeleteChildId] = useState<string | null>(null);
@@ -73,14 +92,35 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   const [newAvatar, setNewAvatar] = useState<string>('clover');
   const [newTier, setNewTier] = useState<BeeTier>('one_bee');
   const [newGoal, setNewGoal] = useState<5 | 10 | 15>(10);
+  const [newKidPin, setNewKidPin] = useState('');
+
+  const [editingChildId, setEditingChildId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editAge, setEditAge] = useState(8);
+  const [editAvatar, setEditAvatar] = useState<string>('zinnia');
+  const [editTier, setEditTier] = useState<BeeTier>('one_bee');
+  const [editGoal, setEditGoal] = useState<5 | 10 | 15>(10);
+  const [editKidPin, setEditKidPin] = useState('');
 
   const [rewardTitle, setRewardTitle] = useState('');
   const [rewardDesc, setRewardDesc] = useState('');
   const [rewardCost, setRewardCost] = useState(150);
   const [rewardIcon, setRewardIcon] = useState<ParentRewardIcon>('star');
 
+  const [parentNameDraft, setParentNameDraft] = useState(settings.displayName);
+  const [parentNameSaved, setParentNameSaved] = useState(false);
   const [pinDraft, setPinDraft] = useState(settings.parentPin);
   const [pinSavedMsg, setPinSavedMsg] = useState(false);
+
+  // Custom School Spelling Lists builder state
+  const [editingListId, setEditingListId] = useState<string | null>(null);
+  const [listTitle, setListTitle] = useState('');
+  const [listChildId, setListChildId] = useState<string>('all');
+  const [listTestDate, setListTestDate] = useState('');
+  const [listWordsRaw, setListWordsRaw] = useState('');
+  const [listSavedBanner, setListSavedBanner] = useState<string | null>(null);
+
+  const parsedSchoolPreview = useMemo(() => parseSchoolWordInput(listWordsRaw), [listWordsRaw]);
 
   const pendingClaims = useMemo(
     () => rewardClaims.filter((c) => c.status === 'pending'),
@@ -151,6 +191,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   const handleCreateChild = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
+    if (newKidPin && !/^\d{4}$/.test(newKidPin)) return;
     asmrAudio.playHoneyPlop();
     await addChildProfile({
       name: newName,
@@ -158,9 +199,47 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       avatarId: newAvatar,
       activeTier: newTier,
       dailyGoal: newGoal,
+      kidPin: newKidPin,
     });
     setNewName('');
+    setNewKidPin('');
     setShowAddForm(false);
+  };
+
+  const openEditChild = (child: ChildProfile) => {
+    setEditingChildId(child.id);
+    setEditName(child.name);
+    setEditAge(child.age);
+    setEditAvatar(child.avatarId);
+    setEditTier(child.activeTier);
+    setEditGoal(child.dailyGoal);
+    setEditKidPin(child.kidPin || '');
+    setShowAddForm(false);
+  };
+
+  const handleSaveEditChild = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingChildId || !editName.trim()) return;
+    if (editKidPin && !/^\d{4}$/.test(editKidPin)) return;
+    asmrAudio.playHoneyPlop();
+    await updateChildProfile(editingChildId, {
+      name: editName,
+      age: editAge,
+      avatarId: editAvatar,
+      activeTier: editTier,
+      dailyGoal: editGoal,
+      kidPin: editKidPin,
+    });
+    setEditingChildId(null);
+  };
+
+  const handleSaveParentName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!parentNameDraft.trim()) return;
+    await updateParentDisplayName(parentNameDraft);
+    asmrAudio.playHoneyPlop();
+    setParentNameSaved(true);
+    window.setTimeout(() => setParentNameSaved(false), 2200);
   };
 
   const handleSavePin = async (e: React.FormEvent) => {
@@ -186,13 +265,62 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     setRewardCost(150);
   };
 
+  const resetSchoolListForm = () => {
+    setEditingListId(null);
+    setListTitle('');
+    setListChildId('all');
+    setListTestDate('');
+    setListWordsRaw('');
+  };
+
+  const startEditSchoolList = (list: CustomWordList) => {
+    setEditingListId(list.id);
+    setListTitle(list.title);
+    setListChildId(list.childId);
+    setListTestDate(list.testDate);
+    setListWordsRaw(
+      list.words
+        .map((w) => (w.customHint ? `${w.word} - ${w.customHint}` : w.word))
+        .join('\n')
+    );
+  };
+
+  const handleSaveSchoolList = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!listTitle.trim() || parsedSchoolPreview.items.length === 0) return;
+
+    if (editingListId) {
+      await updateCustomWordList(editingListId, {
+        title: listTitle,
+        childId: listChildId,
+        testDate: listTestDate,
+        words: parsedSchoolPreview.items,
+      });
+      setListSavedBanner(`Updated “${listTitle.trim()}” (${parsedSchoolPreview.items.length} words).`);
+    } else {
+      await addCustomWordList({
+        title: listTitle,
+        childId: listChildId,
+        testDate: listTestDate,
+        words: parsedSchoolPreview.items,
+        createdBy: 'parent',
+      });
+      setListSavedBanner(
+        `Saved “${listTitle.trim()}” (${parsedSchoolPreview.items.length} words) for kids to practice right away.`
+      );
+    }
+
+    resetSchoolListForm();
+    window.setTimeout(() => setListSavedBanner(null), 2800);
+  };
+
   return (
     <div className="space-y-8">
       {/* Top Parent Hub Header & Cloud Sync Banner */}
       <section className="bg-white border border-[#DCE5D5] rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
           <div className="text-xs font-medium text-[#516354] mb-1">
-            Parent Hub · Family Progress Tracker & Cloud Sync
+            MeadowBee · Part of Beuk Studio · Parent Hub &amp; Cloud Sync
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E]">
             Progress Overview for {activeChild.name}
@@ -263,24 +391,36 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
       )}
 
-      {/* Child Profile Selector & Management */}
+      {/* Kid Accounts Selector & Management */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-bold text-[#1C2B1E]">Child Profiles</h2>
-          <button
-            type="button"
-            onClick={() => setShowAddForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F2F6EC] border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#E7EFE0] cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5 text-[#2A7D4F]" />
-            <span>Add Child Profile</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <h2 className="font-display text-lg font-bold text-[#1C2B1E]">Kid Accounts</h2>
+            <HelpTip
+              align="left"
+              text="Create and manage individual accounts for each child. Set an optional 4-digit Kid Passcode so siblings keep their own spelling points and collectibles private."
+            />
+          </div>
+          <Tooltip content="Create a new Kid Account with its own spelling stats and collectibles" align="right">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAddForm((v) => !v);
+                setEditingChildId(null);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F2F6EC] border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#E7EFE0] cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-[#2A7D4F]" />
+              <span>Add Kid Account</span>
+            </button>
+          </Tooltip>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {childrenList.map((child) => {
             const isSelected = child.id === activeChild.id;
             const cRank = getMeadowRank(child.points);
+            const hasPin = Boolean(child.kidPin && /^\d{4}$/.test(child.kidPin));
             return (
               <div
                 key={child.id}
@@ -292,59 +432,190 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 <div className="flex items-center gap-3 min-w-0">
                   <ChildAvatarIcon avatarId={child.avatarId} size="md" />
                   <div className="min-w-0">
-                    <div className="font-display font-bold text-base text-[#1C2B1E] truncate">
-                      {child.name} · Age {child.age}
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-display font-bold text-base text-[#1C2B1E] truncate">
+                        {child.name} · Age {child.age}
+                      </span>
+                      {hasPin && (
+                        <Tooltip content="Protected with a 4-digit Kid Passcode">
+                          <span className="text-[#C27A0A]">
+                            <Lock className="w-3.5 h-3.5" />
+                          </span>
+                        </Tooltip>
+                      )}
                     </div>
-                    <div className="text-xs text-[#516354] font-mono tabular-nums">
+                    <div className="text-xs text-[#516354] font-mono tabular-nums truncate">
                       {child.points.toLocaleString()} pts · {TIER_META[child.activeTier].shortLabel} · {cRank.name}
                     </div>
                   </div>
                 </div>
-                {childrenList.length > 1 && (
-                  <Tooltip
-                    content={
-                      confirmDeleteChildId === child.id
-                        ? `Tap again to permanently delete ${child.name}'s profile and progress`
-                        : 'Remove this child profile'
-                    }
-                  >
+                <div className="flex items-center gap-1 shrink-0">
+                  <Tooltip content={`Edit ${child.name}’s name, avatar, tier, or 4-digit Kid Passcode`} align="right">
                     <button
                       type="button"
-                      aria-label={
-                        confirmDeleteChildId === child.id
-                          ? `Confirm: permanently remove ${child.name}`
-                          : `Remove ${child.name}`
-                      }
+                      aria-label={`Edit ${child.name}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (confirmDeleteChildId !== child.id) {
-                          setConfirmDeleteChildId(child.id);
-                          return;
-                        }
-                        setConfirmDeleteChildId(null);
-                        void deleteChildProfile(child.id);
+                        openEditChild(child);
                       }}
-                      onBlur={() => setConfirmDeleteChildId((id) => (id === child.id ? null : id))}
-                      className={`h-8 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
-                        confirmDeleteChildId === child.id
-                          ? 'px-2 bg-[#D95B43] text-white text-[11px] font-semibold'
-                          : 'w-8 text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8]'
-                      }`}
+                      className="w-8 h-8 rounded-lg text-[#516354] hover:text-[#2A7D4F] hover:bg-[#E8F5EC] flex items-center justify-center cursor-pointer"
                     >
-                      <Trash2 className="w-4 h-4" />
-                      {confirmDeleteChildId === child.id && <span>Sure?</span>}
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
                   </Tooltip>
-                )}
+                  {childrenList.length > 1 && (
+                    <Tooltip
+                      align="right"
+                      content={
+                        confirmDeleteChildId === child.id
+                          ? `Tap again to permanently delete ${child.name}'s account and progress`
+                          : 'Remove this Kid Account'
+                      }
+                    >
+                      <button
+                        type="button"
+                        aria-label={
+                          confirmDeleteChildId === child.id
+                            ? `Confirm: permanently remove ${child.name}`
+                            : `Remove ${child.name}`
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (confirmDeleteChildId !== child.id) {
+                            setConfirmDeleteChildId(child.id);
+                            return;
+                          }
+                          setConfirmDeleteChildId(null);
+                          void deleteChildProfile(child.id);
+                        }}
+                        onBlur={() => setConfirmDeleteChildId((id) => (id === child.id ? null : id))}
+                        className={`h-8 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
+                          confirmDeleteChildId === child.id
+                            ? 'px-2 bg-[#D95B43] text-white text-[11px] font-semibold'
+                            : 'w-8 text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8]'
+                        }`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        {confirmDeleteChildId === child.id && <span>Sure?</span>}
+                      </button>
+                    </Tooltip>
+                  )}
+                </div>
               </div>
             );
           })}
         </div>
 
+        {/* Edit Existing Kid Account Inline Panel */}
+        {editingChildId && (
+          <form
+            onSubmit={(e) => void handleSaveEditChild(e)}
+            className="bg-[#FBFDF7] border-2 border-[#2A7D4F]/35 rounded-2xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-display text-sm font-bold text-[#1C2B1E]">
+                Edit Kid Account: {editName}
+              </div>
+              <button
+                type="button"
+                aria-label="Cancel editing kid account"
+                onClick={() => setEditingChildId(null)}
+                className="w-7 h-7 rounded-lg bg-white border border-[#DCE5D5] text-[#516354] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+              <div>
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Kid’s Name</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={40}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Age</label>
+                <input
+                  type="number"
+                  min={3}
+                  max={18}
+                  value={editAge}
+                  onChange={(e) => setEditAge(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Avatar</label>
+                <select
+                  value={editAvatar}
+                  onChange={(e) => setEditAvatar(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm"
+                >
+                  {CHILD_AVATARS.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Bee Tier</label>
+                <select
+                  value={editTier}
+                  onChange={(e) => setEditTier(e.target.value as BeeTier)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm"
+                >
+                  <option value="one_bee">One Bee</option>
+                  <option value="two_bee">Two Bee</option>
+                  <option value="three_bee">Three Bee</option>
+                </select>
+              </div>
+              <div>
+                <div className="flex items-center gap-1 mb-1">
+                  <label className="text-xs font-semibold text-[#1C2B1E]">Kid Passcode</label>
+                  <HelpTip text="Optional 4-digit code for this child. Leave blank for instant tap-in." />
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={editKidPin}
+                  onChange={(e) => setEditKidPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="None"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm font-mono text-center"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label="Daily word goal"
+                  value={editGoal}
+                  onChange={(e) => setEditGoal(Number(e.target.value) as 5 | 10 | 15)}
+                  className="px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm font-mono"
+                >
+                  <option value={5}>5/day</option>
+                  <option value={10}>10/day</option>
+                  <option value={15}>15/day</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={!editName.trim() || (editKidPin.length > 0 && editKidPin.length !== 4)}
+                  className="flex-1 px-3.5 py-2 rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+
         {showAddForm && (
           <form
             onSubmit={(e) => void handleCreateChild(e)}
-            className="bg-white border border-[#DCE5D5] rounded-2xl p-5 grid sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end"
+            className="bg-white border border-[#DCE5D5] rounded-2xl p-5 grid sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end"
           >
             <div>
               <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Child’s Name</label>
@@ -399,12 +670,28 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               </select>
             </div>
 
+            <div>
+              <div className="flex items-center gap-1 mb-1">
+                <label className="text-xs font-semibold text-[#1C2B1E]">Kid Passcode</label>
+                <HelpTip text="Optional 4-digit passcode so this child logs into their own locker." />
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={newKidPin}
+                onChange={(e) => setNewKidPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="Optional"
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono text-center"
+              />
+            </div>
+
             <div className="flex items-center gap-2">
               <select
                 aria-label="Daily word goal"
                 value={newGoal}
                 onChange={(e) => setNewGoal(Number(e.target.value) as 5 | 10 | 15)}
-                className="px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono"
+                className="px-2.5 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono"
               >
                 <option value={5}>5/day</option>
                 <option value={10}>10/day</option>
@@ -412,7 +699,8 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               </select>
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-1.5 flex-1 px-4 py-2 rounded-xl bg-[#2A7D4F] text-white text-sm font-semibold hover:bg-[#226640] cursor-pointer"
+                disabled={!newName.trim() || (newKidPin.length > 0 && newKidPin.length !== 4)}
+                className="inline-flex items-center justify-center gap-1.5 flex-1 px-4 py-2 rounded-xl bg-[#2A7D4F] text-white text-sm font-semibold hover:bg-[#226640] disabled:opacity-45 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add</span>
@@ -658,15 +946,54 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           )}
         </div>
 
-        {/* Parent Gate PIN & Curriculum Citation */}
+        {/* Parent Account Name, Gate PIN & Curriculum Citation */}
         <div className="lg:col-span-4 space-y-4">
+          <form
+            onSubmit={(e) => void handleSaveParentName(e)}
+            className="bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2 text-[#1C2B1E]">
+              <h3 className="font-display text-base font-bold">Parent Account Name</h3>
+              <HelpTip
+                align="right"
+                text="Shown in the Family Accounts switcher and synced to your Google family account."
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                maxLength={80}
+                value={parentNameDraft}
+                onChange={(e) => setParentNameDraft(e.target.value)}
+                placeholder="e.g., Mom & Dad"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-xs"
+              />
+              <button
+                type="submit"
+                disabled={!parentNameDraft.trim()}
+                className="px-3.5 py-2 rounded-xl bg-[#1C2B1E] text-white text-xs font-semibold hover:bg-[#2C4230] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+              >
+                Save
+              </button>
+            </div>
+            {parentNameSaved && (
+              <div className="text-xs font-medium text-[#2A7D4F]">Parent name saved.</div>
+            )}
+          </form>
+
           <form
             onSubmit={(e) => void handleSavePin(e)}
             className="bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-3"
           >
-            <div className="flex items-center gap-2 text-[#1C2B1E]">
-              <KeyRound className="w-4 h-4 text-[#2A7D4F]" />
-              <h3 className="font-display text-base font-bold">Parent Gate PIN</h3>
+            <div className="flex items-center justify-between gap-2 text-[#1C2B1E]">
+              <div className="flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#2A7D4F]" />
+                <h3 className="font-display text-base font-bold">Parent Gate PIN</h3>
+              </div>
+              <HelpTip
+                align="right"
+                text="Protects Parent Hub settings, Kid Account deletion, and Real-World Reward approvals from accidental taps."
+              />
             </div>
             <p className="text-xs text-[#516354]">
               Change the 4-digit code used to unlock the Parent Hub from kid mode.
@@ -725,6 +1052,319 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           </div>
         </div>
       </section>
+
+      {/* Custom School Spelling Lists Builder & Manager */}
+      <section className="grid lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-[#1C2B1E]">
+                <BookOpen className="w-4 h-4 text-[#2A7D4F]" />
+                <h3 className="font-display text-lg font-bold">
+                  Custom School Spelling Lists
+                </h3>
+                <HelpTip
+                  align="left"
+                  text="Upload a .CSV or .TXT file or paste weekly teacher spelling lists here (up to 100 words). Lists over 10 words auto-split into bite-sized 10-word Mini Rounds—100% offline with zero AI latency."
+                />
+              </div>
+              <p className="text-xs text-[#516354] mt-0.5">
+                Import CSV/TXT files or paste up to 100 words for one child or all kids — ready instantly in Voice Bee, Flash Cards, and Scramble.
+              </p>
+            </div>
+            {editingListId && (
+              <button
+                type="button"
+                onClick={resetSchoolListForm}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F2F6EC] border border-[#DCE5D5] text-xs font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel Edit</span>
+              </button>
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => void handleSaveSchoolList(e)}
+            className="space-y-4 p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5]"
+          >
+            <div className="grid sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-5">
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+                  List Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={80}
+                  value={listTitle}
+                  onChange={(e) => setListTitle(e.target.value)}
+                  placeholder="e.g., Grade 3 · Week 14 Test"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+                  Assign To
+                </label>
+                <select
+                  value={listChildId}
+                  onChange={(e) => setListChildId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                >
+                  <option value="all">All Kids</option>
+                  {childrenList.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} only
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+                  Test Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={listTestDate}
+                  onChange={(e) => setListTestDate(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <WordFileDropzone
+              compact
+              onFileLoaded={(content, suggestedTitle) => {
+                setListWordsRaw(content);
+                if (!listTitle.trim() && suggestedTitle) {
+                  setListTitle(suggestedTitle);
+                }
+              }}
+            />
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-[#1C2B1E]">
+                  Spelling Words (CSV, TXT, comma, or new line · up to {MAX_CUSTOM_LIST_WORDS} words)
+                </label>
+                <span className="font-mono text-[11px] text-[#516354] tabular-nums">
+                  {parsedSchoolPreview.items.length}/{MAX_CUSTOM_LIST_WORDS} words
+                </span>
+              </div>
+              <textarea
+                rows={4}
+                value={listWordsRaw}
+                onChange={(e) => setListWordsRaw(e.target.value)}
+                placeholder={'photosynthesis, chlorophyll, habitat\nOR CSV columns: word, hint\nnecessary, 1 collar and 2 sleeves'}
+                className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono leading-relaxed resize-y"
+              />
+              {parsedSchoolPreview.items.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#516354]">
+                  <span className="font-mono tabular-nums">
+                    <strong className="text-[#2A7D4F]">
+                      {parsedSchoolPreview.matchedDictionaryCount}
+                    </strong>{' '}
+                    matched built-in words ·{' '}
+                    <strong className="text-[#C27A0A]">
+                      {parsedSchoolPreview.enrichedOfflineCount}
+                    </strong>{' '}
+                    auto-generated (unverified)
+                    {parsedSchoolPreview.items.length > MINI_ROUND_SIZE && (
+                      <>
+                        {' '}·{' '}
+                        <strong className="text-[#1C2B1E]">
+                          {Math.ceil(parsedSchoolPreview.items.length / MINI_ROUND_SIZE)} mini rounds of {MINI_ROUND_SIZE}
+                        </strong>
+                      </>
+                    )}
+                  </span>
+                  {parsedSchoolPreview.truncatedCount > 0 ? (
+                    <span className="text-[#C27A0A] font-medium">
+                      Kept first {MAX_CUSTOM_LIST_WORDS} ({parsedSchoolPreview.truncatedCount} extra trimmed)
+                    </span>
+                  ) : (
+                    <span>Ready instantly offline with syllables &amp; memory tricks</span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium text-[#516354]">Sample lists:</span>
+                {[
+                  {
+                    label: 'Science Week (8 words)',
+                    title: 'Science Week · Plants & Weather',
+                    words:
+                      'photosynthesis - how green plants turn sunlight into food\nchlorophyll\nhabitat\nevaporation\nprecipitation\necosystem\npollinator\natmosphere',
+                  },
+                  {
+                    label: 'Classic Tricky Words (8 words)',
+                    title: 'Friday Quiz · Classic Tricky Words',
+                    words:
+                      'because, necessary, separate, friend, wednesday, rhythm, calendar, tomorrow',
+                  },
+                ].map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() => {
+                      setEditingListId(null);
+                      setListTitle(tpl.title);
+                      setListWordsRaw(tpl.words);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-[#DCE5D5] text-[11px] font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] hover:border-[#EFE0B8] transition-colors cursor-pointer"
+                  >
+                    + {tpl.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                disabled={!listTitle.trim() || parsedSchoolPreview.items.length === 0}
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{editingListId ? 'Update School List' : 'Save School List'}</span>
+              </button>
+            </div>
+
+            {listSavedBanner && (
+              <div className="text-xs font-semibold text-[#2A7D4F]">{listSavedBanner}</div>
+            )}
+          </form>
+        </div>
+
+        {/* Saved Custom School & Personal Spelling Lists */}
+        <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-4">
+          <div>
+            <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+              Active School &amp; Personal Lists ({customWordLists.length})
+            </h3>
+            <p className="text-xs text-[#516354] mt-0.5">
+              Includes parent-assigned school lists and personal CSV/TXT lists kids imported on their own profile.
+            </p>
+          </div>
+
+          {customWordLists.length === 0 ? (
+            <div className="py-10 px-4 text-center text-xs text-[#516354] bg-[#FBFDF7] rounded-xl border border-[#EDF3E7] space-y-1.5">
+              <div className="font-semibold text-[#1C2B1E]">No school or personal lists yet</div>
+              <p>
+                Upload a CSV/TXT file or paste this week’s words on the left—or try a 1-click sample list to preview how kids study offline.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+              {customWordLists.map((list) => {
+                const assignedLabel =
+                  list.childId === 'all'
+                    ? 'All Kids'
+                    : childrenList.find((c) => c.id === list.childId)?.name || 'Assigned Child';
+                const originLabel = list.createdBy === 'kid' ? 'Kid Personal' : 'Parent';
+                const roundCount = Math.ceil(list.words.length / MINI_ROUND_SIZE);
+                return (
+                  <div
+                    key={list.id}
+                    className={`p-4 rounded-xl border transition-colors space-y-2 ${
+                      editingListId === list.id
+                        ? 'bg-[#FEF5DF]/60 border-[#E09114]'
+                        : 'bg-[#FBFDF7] border-[#DCE5D5]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-display font-bold text-sm text-[#1C2B1E] truncate">
+                          {list.title}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#516354] font-mono tabular-nums mt-0.5">
+                          <span>{list.words.length} words</span>
+                          {roundCount > 1 && (
+                            <>
+                              <span>·</span>
+                              <span className="text-[#2A7D4F] font-semibold">
+                                {roundCount} rounds
+                              </span>
+                            </>
+                          )}
+                          <span>·</span>
+                          <span>{assignedLabel}</span>
+                          <span>·</span>
+                          <span className={list.createdBy === 'kid' ? 'text-[#1F6899] font-semibold' : ''}>
+                            {originLabel}
+                          </span>
+                          {list.testDate && (
+                            <>
+                              <span>·</span>
+                              <span className="inline-flex items-center gap-1 text-[#C27A0A]">
+                                <Calendar className="w-3 h-3" />
+                                {list.testDate}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Tooltip content="Export this list as a CSV file" align="right">
+                          <button
+                            type="button"
+                            aria-label={`Export ${list.title} as CSV`}
+                            onClick={() => {
+                              asmrAudio.playWoodTap(1);
+                              const slug =
+                                list.title
+                                  .toLowerCase()
+                                  .replace(/[^a-z0-9]+/g, '-')
+                                  .replace(/^-|-$/g, '') || 'spelling-list';
+                              triggerTextDownload(
+                                `${slug}.csv`,
+                                exportCustomListToCsv(list),
+                                'text/csv;charset=utf-8'
+                              );
+                            }}
+                            className="w-8 h-8 rounded-lg text-[#516354] hover:text-[#1F6899] hover:bg-[#EAF4FB] flex items-center justify-center cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                        </Tooltip>
+                        <Tooltip content="Edit this spelling list" align="right">
+                          <button
+                            type="button"
+                            aria-label={`Edit ${list.title}`}
+                            onClick={() => startEditSchoolList(list)}
+                            className="w-8 h-8 rounded-lg text-[#516354] hover:text-[#2A7D4F] hover:bg-[#E8F5EC] flex items-center justify-center cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </Tooltip>
+                        <Tooltip content="Delete this spelling list" align="right">
+                          <button
+                            type="button"
+                            aria-label={`Delete ${list.title}`}
+                            onClick={() => {
+                              if (editingListId === list.id) resetSchoolListForm();
+                              void deleteCustomWordList(list.id);
+                            }}
+                            className="w-8 h-8 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </Tooltip>
+                      </div>
+                    </div>
+                    <div className="text-xs text-[#516354] leading-relaxed line-clamp-2">
+                      {list.words.map((w) => w.word).join(' · ')}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Family Real-World Rewards Manager & Child Redemption Queue */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-5">

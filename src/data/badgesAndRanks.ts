@@ -84,27 +84,33 @@ export interface PointAwardBreakdown {
   basePoints: number;
   firstTryBonus: number;
   voiceBonus: number;
+  comebackBonus: number;
   multiplier: number;
   totalPoints: number;
 }
+
+export const COMEBACK_MASTERY_BONUS = 15;
 
 export function calculateSpellingPoints(params: {
   tier: BeeTier;
   mode: PracticeMode;
   firstTry: boolean;
   comboCount: number;
+  isComebackMastery?: boolean;
 }): PointAwardBreakdown {
   const meta = TIER_META[params.tier];
   const basePoints = meta.basePoints;
   const firstTryBonus = params.firstTry ? meta.firstTryBonus : 0;
   const voiceBonus = params.mode === 'voice_bee' ? 5 : 0;
+  const comebackBonus = params.isComebackMastery ? COMEBACK_MASTERY_BONUS : 0;
 
   let multiplier = 1;
   if (params.comboCount >= 5) multiplier = 2;
   else if (params.comboCount >= 3) multiplier = 1.5;
 
-  const totalPoints = Math.round((basePoints + firstTryBonus + voiceBonus) * multiplier);
-  return { basePoints, firstTryBonus, voiceBonus, multiplier, totalPoints };
+  const totalPoints =
+    Math.round((basePoints + firstTryBonus + voiceBonus) * multiplier) + comebackBonus;
+  return { basePoints, firstTryBonus, voiceBonus, comebackBonus, multiplier, totalPoints };
 }
 
 export const DAILY_LIST_COMPLETION_BONUS = 50;

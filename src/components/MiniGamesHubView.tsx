@@ -1,35 +1,105 @@
 import React, { useMemo, useState } from 'react';
-import { Layers, Mic, Puzzle, Sparkles, Volume2 } from 'lucide-react';
+import { BookOpen, Layers, Mic, Puzzle, Sparkles, Volume2 } from 'lucide-react';
 import type { BeeTier, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { buildDailyWordList, WORD_BANK_BY_TIER } from '../data/wordBank';
-import { TIER_META } from '../data/badgesAndRanks';
+import { COMEBACK_MASTERY_BONUS, TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
+import {
+  buildKidRevisionList,
+  buildMiniRounds,
+  getAssignedSchoolLists,
+  getCustomListEntries,
+  MINI_ROUND_SIZE,
+} from '../utils/memoryTricks';
+import { MiniRoundPicker } from './MiniRoundPicker';
 import { Tooltip } from './Tooltip';
 
 interface MiniGamesHubViewProps {
   onLaunchGame: (mode: PracticeMode, words: WordEntry[]) => void;
+  onOpenHoneycombReview: () => void;
 }
 
-export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({ onLaunchGame }) => {
-  const { activeChild, progressMap, settings, toggleSound } = useFamily();
-  const [deckSource, setDeckSource] = useState<'daily' | BeeTier>('daily');
+export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
+  onLaunchGame,
+  onOpenHoneycombReview,
+}) => {
+  const { activeChild, progressMap, customWordLists, settings, toggleSound } = useFamily();
+  const [deckSource, setDeckSource] = useState<string>('daily');
+  const [selectedMiniRoundId, setSelectedMiniRoundId] = useState<string>('round_1');
 
   const dailyWords = useMemo(
     () => buildDailyWordList(activeChild, progressMap),
     [activeChild, progressMap]
   );
 
+  const assignedSchoolLists = useMemo(
+    () => getAssignedSchoolLists(customWordLists, activeChild.id),
+    [customWordLists, activeChild.id]
+  );
+
+  const revisionItems = useMemo(
+    () => buildKidRevisionList(activeChild, progressMap, customWordLists),
+    [activeChild, progressMap, customWordLists]
+  );
+
+  const redRevisionItems = useMemo(
+    () => revisionItems.filter((item) => item.isRed),
+    [revisionItems]
+  );
+
+  const selectedSchoolListEntries = useMemo(() => {
+    if (!deckSource.startsWith('school:')) return null;
+    const listId = deckSource.slice('school:'.length);
+    const list = assignedSchoolLists.find((l) => l.id === listId);
+    if (!list) return null;
+    return getCustomListEntries(list, activeChild.activeTier);
+  }, [activeChild.activeTier, assignedSchoolLists, deckSource]);
+
+  const selectedSchoolMiniRounds = useMemo(() => {
+    if (!selectedSchoolListEntries || selectedSchoolListEntries.length <= MINI_ROUND_SIZE) {
+      return [];
+    }
+    return buildMiniRounds(selectedSchoolListEntries, progressMap, MINI_ROUND_SIZE);
+  }, [progressMap, selectedSchoolListEntries]);
+
   const selectedWords = useMemo(() => {
     if (deckSource === 'daily') return dailyWords;
-    const pool = WORD_BANK_BY_TIER[deckSource];
-    // Take a fresh rotating slice of 8 words from the selected tier
+    if (deckSource === 'honeycomb') {
+      const pool = redRevisionItems.length > 0 ? redRevisionItems : revisionItems;
+      return pool.length > 0 ? pool.slice(0, 12).map((d) => d.entry) : dailyWords;
+    }
+    if (selectedSchoolListEntries) {
+      if (selectedSchoolMiniRounds.length > 0) {
+        const activeRound =
+          selectedSchoolMiniRounds.find((r) => r.id === selectedMiniRoundId) ||
+          selectedSchoolMiniRounds[0];
+        return activeRound.entries;
+      }
+      return selectedSchoolListEntries;
+    }
+    const tierKey = deckSource as BeeTier;
+    const pool = WORD_BANK_BY_TIER[tierKey] || WORD_BANK_BY_TIER.one_bee;
     const unmastered = pool.filter((w) => progressMap[w.id]?.status !== 'mastered');
     const source = unmastered.length >= 8 ? unmastered : pool;
     return source.slice(0, 8);
-  }, [dailyWords, deckSource, progressMap]);
+  }, [
+    dailyWords,
+    deckSource,
+    progressMap,
+    redRevisionItems,
+    revisionItems,
+    selectedMiniRoundId,
+    selectedSchoolListEntries,
+    selectedSchoolMiniRounds,
+  ]);
 
-  const activeTierMeta = TIER_META[deckSource === 'daily' ? activeChild.activeTier : deckSource];
+  const activeTierMeta =
+    TIER_META[
+      deckSource === 'one_bee' || deckSource === 'two_bee' || deckSource === 'three_bee'
+        ? deckSource
+        : activeChild.activeTier
+    ];
 
   const games: Array<{
     mode: PracticeMode;
@@ -82,7 +152,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({ onLaunchGame
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-[#516354] mb-1">
-            Interactive Spelling Meadow · Earn Spelling Points on Every Correct Word
+            MeadowBee · Part of Beuk Studio · Interactive Spelling Meadow
           </div>
           <h1 className="font-display text-3xl font-extrabold text-[#1C2B1E]">
             Choose a Spelling Mini-Game
@@ -102,32 +172,74 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({ onLaunchGame
           </Tooltip>
 
           <div className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 bg-[#F2F6EC] border border-[#DCE5D5] rounded-xl">
-            {(
-              [
-                { id: 'daily', label: `Daily List (${dailyWords.length})` },
-                { id: 'one_bee', label: 'One Bee' },
-                { id: 'two_bee', label: 'Two Bee' },
-                { id: 'three_bee', label: 'Three Bee' },
-              ] as const
-            ).map((opt) => (
+            {[
+              { id: 'daily', label: `Daily List (${dailyWords.length})` },
+              { id: 'one_bee', label: 'One Bee' },
+              { id: 'two_bee', label: 'Two Bee' },
+              { id: 'three_bee', label: 'Three Bee' },
+              ...(redRevisionItems.length > 0
+                ? [{ id: 'honeycomb', label: `Red Revision (${redRevisionItems.length})` }]
+                : []),
+              ...assignedSchoolLists.map((list) => ({
+                id: `school:${list.id}`,
+                label: `${list.title} (${list.words.length})`,
+              })),
+            ].map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => {
                   asmrAudio.playWoodTap(2);
                   setDeckSource(opt.id);
+                  setSelectedMiniRoundId('round_1');
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   deckSource === opt.id
                     ? 'bg-white text-[#1C2B1E] shadow-xs'
                     : 'text-[#516354] hover:text-[#1C2B1E]'
                 }`}
               >
-                {opt.label}
+                {opt.id.startsWith('school:') && <BookOpen className="w-3 h-3 text-[#2A7D4F]" />}
+                <span>{opt.label}</span>
               </button>
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Auto-Split 10-Word Mini-Round Selector when a large Personal/School List is picked */}
+      {selectedSchoolListEntries && selectedSchoolListEntries.length > MINI_ROUND_SIZE && (
+        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4 sm:p-5">
+          <MiniRoundPicker
+            entries={selectedSchoolListEntries}
+            progressMap={progressMap}
+            selectedRoundId={selectedMiniRoundId}
+            onSelectRound={(roundId) => setSelectedMiniRoundId(roundId)}
+            onLaunch={(mode, words) => onLaunchGame(mode, words)}
+          />
+        </div>
+      )}
+
+      {/* Kid Revision List & 3-Round Revision Callout */}
+      <div className="bg-[#FEF5DF]/70 border border-[#EFE0B8] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-1.5 font-display text-sm font-bold text-[#1C2B1E]">
+            <Sparkles className="w-4 h-4 text-[#E09114]" />
+            <span>{activeChild.name}’s Answer Revision List &amp; 3-Round Mode</span>
+          </div>
+          <p className="text-xs text-[#516354]">
+            {redRevisionItems.length > 0
+              ? `${redRevisionItems.length} Red (wrong) word${redRevisionItems.length === 1 ? '' : 's'} ready to revise first—run all 3 Bee Rounds and earn +${COMEBACK_MASTERY_BONUS} pts per Red→Green comeback!`
+              : `View every spelling answer you’ve given and launch a 3-Round Revision (Flash Cards → Scramble → Voice Bee) anytime.`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenHoneycombReview}
+          className="px-4 py-2.5 min-h-[40px] rounded-xl bg-white border border-[#EFE0B8] text-[#8A5A0A] text-xs font-bold hover:bg-[#FFF9E8] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          Open Revision List
+        </button>
       </div>
 
       {/* 3 Mini-Game Cards */}

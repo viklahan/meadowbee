@@ -23,6 +23,8 @@ import type {
   BadgeDefinition,
   BeeTier,
   ChildProfile,
+  CustomWordItem,
+  CustomWordList,
   ParentReward,
   ParentRewardIcon,
   ParentSettings,
@@ -57,6 +59,7 @@ interface LocalSnapshot {
   sessionsByChild: Record<string, PracticeSession[]>;
   customRewards?: ParentReward[];
   rewardClaims?: RewardClaim[];
+  customWordLists?: CustomWordList[];
 }
 
 function normalizeChild(raw: Partial<ChildProfile> & { id: string }): ChildProfile {
@@ -93,6 +96,7 @@ function normalizeChild(raw: Partial<ChildProfile> & { id: string }): ChildProfi
     equippedGardenIds: Array.isArray(raw.equippedGardenIds)
       ? raw.equippedGardenIds.map(String).slice(0, 6)
       : [],
+    kidPin: typeof raw.kidPin === 'string' && /^\d{4}$/.test(raw.kidPin) ? raw.kidPin : '',
   };
 }
 
@@ -123,6 +127,7 @@ function createDefaultLocalState(): LocalSnapshot {
     sessionsByChild: { [starterChild.id]: [] },
     customRewards: DEFAULT_PARENT_REWARDS,
     rewardClaims: [],
+    customWordLists: [],
   };
 }
 
@@ -155,6 +160,7 @@ function loadLocalSnapshot(): LocalSnapshot {
         return parsed.customRewards;
       })(),
       rewardClaims: Array.isArray(parsed.rewardClaims) ? parsed.rewardClaims : [],
+      customWordLists: Array.isArray(parsed.customWordLists) ? parsed.customWordLists : [],
     };
   } catch {
     return createDefaultLocalState();
@@ -221,6 +227,7 @@ interface FamilyContextValue {
   allSessionsByChild: Record<string, PracticeSession[]>;
   customRewards: ParentReward[];
   rewardClaims: RewardClaim[];
+  customWordLists: CustomWordList[];
   recentBadgeUnlock: BadgeDefinition | null;
   dismissBadgeUnlock: () => void;
   signInWithGoogle: () => Promise<void>;
@@ -228,16 +235,20 @@ interface FamilyContextValue {
   selectChild: (childId: string) => void;
   toggleSound: () => void;
   updateParentPin: (newPin: string) => Promise<void>;
+  updateParentDisplayName: (newName: string) => Promise<void>;
   addChildProfile: (input: {
     name: string;
     age: number;
     avatarId: string;
     activeTier: BeeTier;
     dailyGoal: 5 | 10 | 15;
+    kidPin?: string;
   }) => Promise<void>;
   updateChildProfile: (
     childId: string,
-    patch: Partial<Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds'>>
+    patch: Partial<
+      Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds' | 'kidPin'>
+    >
   ) => Promise<void>;
   deleteChildProfile: (childId: string) => Promise<void>;
   toggleFocusWord: (childId: string, wordId: string) => Promise<void>;
@@ -247,6 +258,7 @@ interface FamilyContextValue {
     mode: PracticeMode;
     firstTry: boolean;
     comboCount: number;
+    submittedAnswer?: string;
   }) => Promise<RecordWordResult>;
   recordPracticeSession: (params: {
     mode: PracticeMode;
@@ -271,6 +283,23 @@ interface FamilyContextValue {
   deleteParentReward: (rewardId: string) => Promise<void>;
   requestParentReward: (rewardId: string) => Promise<boolean>;
   resolveRewardClaim: (claimId: string, decision: 'approved' | 'refunded') => Promise<void>;
+  addCustomWordList: (input: {
+    title: string;
+    childId: string;
+    testDate: string;
+    words: CustomWordItem[];
+    createdBy?: 'parent' | 'kid';
+  }) => Promise<CustomWordList | null>;
+  updateCustomWordList: (
+    listId: string,
+    patch: {
+      title: string;
+      childId: string;
+      testDate: string;
+      words: CustomWordItem[];
+    }
+  ) => Promise<void>;
+  deleteCustomWordList: (listId: string) => Promise<void>;
 }
 
 const FamilyContext = createContext<FamilyContextValue | null>(null);
@@ -301,6 +330,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
   const [rewardClaims, setRewardClaims, claimsRef] = useSyncedState<RewardClaim[]>(
     initialLocal.rewardClaims || []
+  );
+  const [customWordLists, setCustomWordLists, customWordListsRef] = useSyncedState<CustomWordList[]>(
+    initialLocal.customWordLists || []
   );
   const [recentBadgeUnlock, setRecentBadgeUnlock] = useState<BadgeDefinition | null>(null);
 
@@ -338,8 +370,17 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       sessionsByChild,
       customRewards,
       rewardClaims,
+      customWordLists,
     });
-  }, [settings, childrenList, progressByChild, sessionsByChild, customRewards, rewardClaims]);
+  }, [
+    settings,
+    childrenList,
+    progressByChild,
+    sessionsByChild,
+    customRewards,
+    rewardClaims,
+    customWordLists,
+  ]);
 
   // Load cloud data for an authenticated parent
   const loadCloudFamily = useCallback(async (firebaseUser: User) => {
@@ -400,6 +441,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ownedGiftIds: starter.ownedGiftIds.slice(0, 50),
           equippedCostumeId: starter.equippedCostumeId,
           equippedGardenIds: starter.equippedGardenIds.slice(0, 6),
+          kidPin: starter.kidPin || '',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -458,6 +500,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             equippedGardenIds: Array.isArray(d.equippedGardenIds)
               ? d.equippedGardenIds.map(String)
               : [],
+            kidPin: typeof d.kidPin === 'string' ? d.kidPin : '',
           })
         );
       });
@@ -485,6 +528,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           ownedGiftIds: [],
           equippedCostumeId: '',
           equippedGardenIds: [],
+          kidPin: '',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -521,6 +565,17 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               streak: Number(d.streak || 0),
               status: (d.status as WordProgress['status']) || 'new',
               updatedAtMs: d.updatedAt?.toMillis?.() ?? Date.now(),
+              ...(typeof d.lastAnswer === 'string' ? { lastAnswer: d.lastAnswer.slice(0, 64) } : {}),
+              ...(typeof d.lastWrongAnswer === 'string'
+                ? { lastWrongAnswer: d.lastWrongAnswer.slice(0, 64) }
+                : {}),
+              ...(d.lastOutcome === 'correct' || d.lastOutcome === 'wrong'
+                ? { lastOutcome: d.lastOutcome }
+                : {}),
+              ...(typeof d.needsRevision === 'boolean' ? { needsRevision: d.needsRevision } : {}),
+              ...(d.lastMode === 'flashcards' || d.lastMode === 'scramble' || d.lastMode === 'voice_bee'
+                ? { lastMode: d.lastMode }
+                : {}),
             };
           });
           nextProgressMap[child.id] = mapForChild;
@@ -590,6 +645,40 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           });
           loadedClaims.sort((a, b) => b.createdAtMs - a.createdAtMs);
           setRewardClaims(loadedClaims);
+        })(),
+        (async () => {
+          const wlSnap = await getDocs(
+            query(collection(db, `users/${uid}/customWordLists`), where('ownerId', '==', uid), limit(25))
+          );
+          const loadedLists: CustomWordList[] = [];
+          wlSnap.forEach((wlDoc) => {
+            const d = wlDoc.data();
+            const rawWords = Array.isArray(d.words) ? d.words : [];
+            const sanitizedWords: CustomWordItem[] = rawWords
+              .filter((w): w is { word: string; customHint?: string } => Boolean(w && typeof w.word === 'string'))
+              .map((w) => ({
+                word: String(w.word).trim().slice(0, 48),
+                ...(typeof w.customHint === 'string' && w.customHint.trim()
+                  ? { customHint: w.customHint.trim().slice(0, 140) }
+                  : {}),
+              }))
+              .filter((w) => w.word.length > 0)
+              .slice(0, 100);
+            if (sanitizedWords.length > 0) {
+              loadedLists.push({
+                id: wlDoc.id,
+                title: String(d.title || 'School Spelling List').slice(0, 80),
+                childId: String(d.childId || 'all').slice(0, 64),
+                testDate: typeof d.testDate === 'string' ? d.testDate.slice(0, 10) : '',
+                words: sanitizedWords,
+                createdBy: d.createdBy === 'kid' ? 'kid' : 'parent',
+                createdAtMs: d.createdAt?.toMillis?.() ?? Date.now(),
+                updatedAtMs: d.updatedAt?.toMillis?.() ?? Date.now(),
+              });
+            }
+          });
+          loadedLists.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+          setCustomWordLists(loadedLists);
         })(),
       ]);
 
@@ -694,6 +783,24 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [user]
   );
 
+  const updateParentDisplayName = useCallback(
+    async (newName: string) => {
+      const cleanName = newName.trim().slice(0, 80);
+      if (!cleanName) return;
+      setSettings((prev) => ({ ...prev, displayName: cleanName }));
+      if (user) {
+        const path = `users/${user.uid}`;
+        syncToCloud(OperationType.UPDATE, path, async () => {
+          await updateDoc(doc(db, 'users', user.uid), {
+            displayName: cleanName,
+            updatedAt: serverTimestamp(),
+          });
+        });
+      }
+    },
+    [user]
+  );
+
   const addChildProfile = useCallback(
     async (input: {
       name: string;
@@ -701,9 +808,12 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       avatarId: string;
       activeTier: BeeTier;
       dailyGoal: 5 | 10 | 15;
+      kidPin?: string;
     }) => {
       const cleanName = input.name.trim().slice(0, 40) || 'Speller';
       const cleanAge = Math.min(18, Math.max(3, Math.round(input.age || 8)));
+      const cleanKidPin =
+        input.kidPin && /^\d{4}$/.test(input.kidPin.trim()) ? input.kidPin.trim() : '';
       const childId = `child_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       const todayKey = getTodayDateKey();
 
@@ -715,6 +825,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         activeTier: input.activeTier,
         dailyGoal: input.dailyGoal,
         dailyCompletedDate: todayKey,
+        kidPin: cleanKidPin,
       });
 
       setChildrenList((prev) => [...prev, newChild]);
@@ -746,6 +857,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             ownedGiftIds: [],
             equippedCostumeId: '',
             equippedGardenIds: [],
+            kidPin: newChild.kidPin,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -762,7 +874,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const updateChildProfile = useCallback(
     async (
       childId: string,
-      patch: Partial<Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds'>>
+      patch: Partial<
+        Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds' | 'kidPin'>
+      >
     ) => {
       const sanitizedPatch: Record<string, unknown> = {};
       if (patch.name !== undefined) sanitizedPatch.name = patch.name.trim().slice(0, 40) || 'Speller';
@@ -771,6 +885,10 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (patch.activeTier !== undefined) sanitizedPatch.activeTier = patch.activeTier;
       if (patch.dailyGoal !== undefined) sanitizedPatch.dailyGoal = patch.dailyGoal;
       if (patch.focusWordIds !== undefined) sanitizedPatch.focusWordIds = patch.focusWordIds.slice(0, 50);
+      if (patch.kidPin !== undefined) {
+        const trimmed = patch.kidPin.trim();
+        sanitizedPatch.kidPin = /^\d{4}$/.test(trimmed) ? trimmed : '';
+      }
 
       setChildrenList((prev) =>
         prev.map((c) => (c.id === childId ? { ...c, ...sanitizedPatch } : c))
@@ -833,6 +951,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       mode: PracticeMode;
       firstTry: boolean;
       comboCount: number;
+      submittedAnswer?: string;
     }): Promise<RecordWordResult> => {
       const child =
         childrenRef.current.find((c) => c.id === settingsRef.current.activeChildId) ||
@@ -844,10 +963,56 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const nextAttempts = (existingWp?.attempts ?? 0) + 1;
       const nextCorrect = (existingWp?.correctCount ?? 0) + (params.correct ? 1 : 0);
       const nextWordStreak = params.correct ? (existingWp?.streak ?? 0) + 1 : 0;
-      const nextStatus: WordProgress['status'] =
-        nextCorrect >= 2 || (params.correct && params.mode !== 'flashcards' && params.firstTry)
+      const nextStatus: WordProgress['status'] = !params.correct
+        ? 'practicing'
+        : nextCorrect >= 2 || (params.mode !== 'flashcards' && params.firstTry)
           ? 'mastered'
           : 'practicing';
+
+      const cleanSubmitted = (params.submittedAnswer || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z]/g, '')
+        .slice(0, 64);
+
+      const wasRedBefore = Boolean(
+        existingWp?.needsRevision === true ||
+          existingWp?.lastOutcome === 'wrong' ||
+          (existingWp && existingWp.attempts > existingWp.correctCount && existingWp.status !== 'mastered')
+      );
+
+      let nextLastAnswer: string;
+      let nextLastWrongAnswer: string;
+      let nextLastOutcome: 'correct' | 'wrong';
+      let nextNeedsRevision: boolean;
+
+      if (!params.correct) {
+        nextLastAnswer = cleanSubmitted || existingWp?.lastAnswer || '';
+        nextLastWrongAnswer = cleanSubmitted || existingWp?.lastWrongAnswer || '';
+        nextLastOutcome = 'wrong';
+        nextNeedsRevision = true;
+      } else if (params.firstTry) {
+        // Clean first-try answer flips Red -> Green cleanly
+        nextLastAnswer = cleanSubmitted || params.entry.word.toLowerCase();
+        nextLastWrongAnswer = '';
+        nextLastOutcome = 'correct';
+        nextNeedsRevision = false;
+      } else {
+        // Solved on retry (2nd+ attempt): preserve red revision flag & kid's wrong answer so it gets revised cleanly later
+        nextLastAnswer = cleanSubmitted || params.entry.word.toLowerCase();
+        nextLastWrongAnswer = existingWp?.lastWrongAnswer || '';
+        nextLastOutcome = 'wrong';
+        nextNeedsRevision = true;
+      }
+
+      const isComebackMastery = Boolean(
+        params.correct &&
+          ((wasRedBefore && params.firstTry) ||
+            (existingWp &&
+              existingWp.attempts > existingWp.correctCount &&
+              existingWp.status !== 'mastered' &&
+              nextStatus === 'mastered'))
+      );
 
       const updatedWp: WordProgress = {
         wordId: params.entry.id,
@@ -858,6 +1023,11 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         streak: nextWordStreak,
         status: nextStatus,
         updatedAtMs: Date.now(),
+        lastAnswer: nextLastAnswer,
+        lastWrongAnswer: nextLastWrongAnswer,
+        lastOutcome: nextLastOutcome,
+        needsRevision: nextNeedsRevision,
+        lastMode: params.mode,
       };
 
       const award: PointAwardBreakdown = params.correct
@@ -866,8 +1036,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             mode: params.mode,
             firstTry: params.firstTry,
             comboCount: params.comboCount,
+            isComebackMastery,
           })
-        : { basePoints: 0, firstTryBonus: 0, voiceBonus: 0, multiplier: 1, totalPoints: 0 };
+        : { basePoints: 0, firstTryBonus: 0, voiceBonus: 0, comebackBonus: 0, multiplier: 1, totalPoints: 0 };
 
       const sameDay = child.dailyCompletedDate === todayKey;
       const baseDailyIds = sameDay ? child.dailyCompletedWordIds : [];
@@ -944,6 +1115,11 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               correctCount: updatedWp.correctCount,
               streak: updatedWp.streak,
               status: updatedWp.status,
+              lastAnswer: updatedWp.lastAnswer || '',
+              lastWrongAnswer: updatedWp.lastWrongAnswer || '',
+              lastOutcome: updatedWp.lastOutcome || 'correct',
+              needsRevision: Boolean(updatedWp.needsRevision),
+              lastMode: updatedWp.lastMode || params.mode,
               updatedAt: serverTimestamp(),
             });
           } else {
@@ -957,6 +1133,11 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               correctCount: updatedWp.correctCount,
               streak: updatedWp.streak,
               status: updatedWp.status,
+              lastAnswer: updatedWp.lastAnswer || '',
+              lastWrongAnswer: updatedWp.lastWrongAnswer || '',
+              lastOutcome: updatedWp.lastOutcome || 'correct',
+              needsRevision: Boolean(updatedWp.needsRevision),
+              lastMode: updatedWp.lastMode || params.mode,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
@@ -1420,6 +1601,142 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [user]
   );
 
+  const addCustomWordList = useCallback(
+    async (input: {
+      title: string;
+      childId: string;
+      testDate: string;
+      words: CustomWordItem[];
+      createdBy?: 'parent' | 'kid';
+    }): Promise<CustomWordList | null> => {
+      const cleanTitle = input.title.trim().slice(0, 80);
+      const cleanChildId = (input.childId || 'all').trim().slice(0, 64) || 'all';
+      const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(input.testDate.trim()) ? input.testDate.trim() : '';
+      const cleanCreatedBy: 'parent' | 'kid' = input.createdBy === 'kid' ? 'kid' : 'parent';
+      const cleanWords = input.words
+        .map((w) => ({
+          word: w.word.trim().slice(0, 48),
+          ...(w.customHint && w.customHint.trim()
+            ? { customHint: w.customHint.trim().slice(0, 140) }
+            : {}),
+        }))
+        .filter((w) => w.word.length > 0)
+        .slice(0, 100);
+
+      if (!cleanTitle || cleanWords.length === 0) return null;
+
+      const listId = `cwl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const now = Date.now();
+      const newList: CustomWordList = {
+        id: listId,
+        title: cleanTitle,
+        childId: cleanChildId,
+        testDate: cleanDate,
+        words: cleanWords,
+        createdBy: cleanCreatedBy,
+        createdAtMs: now,
+        updatedAtMs: now,
+      };
+
+      asmrAudio.playHoneyPlop();
+      setCustomWordLists((prev) => [newList, ...prev].slice(0, 25));
+
+      if (user) {
+        const path = `users/${user.uid}/customWordLists/${listId}`;
+        syncToCloud(OperationType.CREATE, path, async () => {
+          await setDoc(doc(db, 'users', user.uid, 'customWordLists', listId), {
+            ownerId: user.uid,
+            title: newList.title,
+            childId: newList.childId,
+            testDate: newList.testDate,
+            words: newList.words,
+            createdBy: newList.createdBy,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+      }
+
+      return newList;
+    },
+    [user]
+  );
+
+  const updateCustomWordList = useCallback(
+    async (
+      listId: string,
+      patch: {
+        title: string;
+        childId: string;
+        testDate: string;
+        words: CustomWordItem[];
+      }
+    ) => {
+      const exists = customWordListsRef.current.find((l) => l.id === listId);
+      if (!exists) return;
+
+      const cleanTitle = patch.title.trim().slice(0, 80);
+      const cleanChildId = (patch.childId || 'all').trim().slice(0, 64) || 'all';
+      const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(patch.testDate.trim()) ? patch.testDate.trim() : '';
+      const cleanWords = patch.words
+        .map((w) => ({
+          word: w.word.trim().slice(0, 48),
+          ...(w.customHint && w.customHint.trim()
+            ? { customHint: w.customHint.trim().slice(0, 140) }
+            : {}),
+        }))
+        .filter((w) => w.word.length > 0)
+        .slice(0, 100);
+
+      if (!cleanTitle || cleanWords.length === 0) return;
+
+      const now = Date.now();
+      asmrAudio.playWoodTap(4);
+      setCustomWordLists((prev) =>
+        prev.map((l) =>
+          l.id === listId
+            ? {
+                ...l,
+                title: cleanTitle,
+                childId: cleanChildId,
+                testDate: cleanDate,
+                words: cleanWords,
+                updatedAtMs: now,
+              }
+            : l
+        )
+      );
+
+      if (user) {
+        const path = `users/${user.uid}/customWordLists/${listId}`;
+        syncToCloud(OperationType.UPDATE, path, async () => {
+          await updateDoc(doc(db, 'users', user.uid, 'customWordLists', listId), {
+            title: cleanTitle,
+            childId: cleanChildId,
+            testDate: cleanDate,
+            words: cleanWords,
+            updatedAt: serverTimestamp(),
+          });
+        });
+      }
+    },
+    [user]
+  );
+
+  const deleteCustomWordList = useCallback(
+    async (listId: string) => {
+      asmrAudio.playPaperFlip();
+      setCustomWordLists((prev) => prev.filter((l) => l.id !== listId));
+      if (user) {
+        const path = `users/${user.uid}/customWordLists/${listId}`;
+        syncToCloud(OperationType.DELETE, path, async () => {
+          await deleteDoc(doc(db, 'users', user.uid, 'customWordLists', listId));
+        });
+      }
+    },
+    [user]
+  );
+
   const dismissBadgeUnlock = useCallback(() => {
     setRecentBadgeUnlock(null);
   }, []);
@@ -1441,6 +1758,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     allSessionsByChild: sessionsByChild,
     customRewards,
     rewardClaims,
+    customWordLists,
     recentBadgeUnlock,
     dismissBadgeUnlock,
     signInWithGoogle,
@@ -1448,6 +1766,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     selectChild,
     toggleSound,
     updateParentPin,
+    updateParentDisplayName,
     addChildProfile,
     updateChildProfile,
     deleteChildProfile,
@@ -1461,6 +1780,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     deleteParentReward,
     requestParentReward,
     resolveRewardClaim,
+    addCustomWordList,
+    updateCustomWordList,
+    deleteCustomWordList,
   };
 
   return <FamilyContext.Provider value={value}>{children}</FamilyContext.Provider>;

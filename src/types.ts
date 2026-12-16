@@ -39,6 +39,16 @@ export interface WordProgress {
   streak: number;
   status: 'new' | 'practicing' | 'mastered';
   updatedAtMs: number;
+  /** Exact cleaned answer the child most recently submitted */
+  lastAnswer?: string;
+  /** Most recent wrong answer submitted by the child (shown in Red on Revision List) */
+  lastWrongAnswer?: string;
+  /** Outcome of the latest attempt on this word */
+  lastOutcome?: 'correct' | 'wrong';
+  /** True when the child missed this word and has not yet spelled it cleanly on the first try */
+  needsRevision?: boolean;
+  /** Which of the 3 bee modes was used on the latest attempt */
+  lastMode?: PracticeMode;
 }
 
 export interface PracticeSession {
@@ -73,6 +83,8 @@ export interface ChildProfile {
   ownedGiftIds: string[];
   equippedCostumeId: string;
   equippedGardenIds: string[];
+  /** Optional 4-digit kid passcode (empty string means instant tap-to-enter) */
+  kidPin: string;
 }
 
 export interface ParentSettings {
@@ -182,4 +194,95 @@ export interface StageCompletionSummary {
   bonusPoints: number;
   unlockedBossGiftId?: string;
   passed: boolean;
+}
+
+export interface CustomWordItem {
+  word: string;
+  customHint?: string;
+}
+
+export interface CustomWordList {
+  id: string;
+  title: string;
+  /** 'all' or a specific ChildProfile.id */
+  childId: string;
+  /** Optional YYYY-MM-DD test date */
+  testDate: string;
+  words: CustomWordItem[];
+  /** Distinguishes parent-assigned school lists from kid-imported personal lists */
+  createdBy?: 'parent' | 'kid';
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface MiniRoundSlice {
+  id: string;
+  label: string;
+  subtitle: string;
+  entries: WordEntry[];
+  masteredCount: number;
+  isUnmasteredOnly?: boolean;
+}
+
+export type HoneycombReviewUrgency = 'due_now' | 'almost_mastered' | 'review_soon';
+
+export interface OfflineMemoryTrick {
+  word: string;
+  syllableChunks: string[];
+  /** Character indices in lowercase word to highlight as watch-out spots */
+  trickyIndices: number[];
+  patternLabel: string;
+  /** Spoiler-free clue safe to display before a child finishes spelling the word */
+  safeRetryHint: string;
+  /** Full visual & mnemonic explanation for study and post-attempt feedback */
+  mnemonicTip: string;
+  /** Spoken sentence read aloud when tapping "Hear Trick" */
+  spokenSummary: string;
+}
+
+export interface HoneycombReviewItem {
+  entry: WordEntry;
+  progress: WordProgress;
+  urgency: HoneycombReviewUrgency;
+  urgencyLabel: string;
+  accuracyPct: number;
+  mistakesCount: number;
+  trick: OfflineMemoryTrick;
+  sourceLabel: string;
+}
+
+export interface KidRevisionItem {
+  entry: WordEntry;
+  progress: WordProgress;
+  isRed: boolean;
+  kidAnswer: string;
+  wrongAnswer?: string;
+  lastMode?: PracticeMode;
+  accuracyPct: number;
+  mistakesCount: number;
+  trick: OfflineMemoryTrick;
+  sourceLabel: string;
+}
+
+export interface RevisionRoundResult {
+  mode: PracticeMode;
+  wordsPracticed: number;
+  correctCount: number;
+  pointsEarned: number;
+  redFlippedCount: number;
+}
+
+export interface ActiveRevisionContext {
+  roundIndex: number;
+  totalRounds: number;
+  roundLabel: string;
+  wrongWordIds: string[];
+  wrongCount: number;
+  rightCount: number;
+  onRoundComplete: (result: {
+    wordsPracticed: number;
+    correctCount: number;
+    pointsEarned: number;
+    cleanFirstTryWordIds: string[];
+  }) => void;
 }

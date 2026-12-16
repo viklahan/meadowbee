@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Crown, Delete, Heart, Mic, MicOff, RotateCcw, Sparkles } from 'lucide-react';
-import type { StageCompletionSummary, StageDefinition, WordEntry } from '../types';
+import type {
+  ActiveRevisionContext,
+  StageCompletionSummary,
+  StageDefinition,
+  WordEntry,
+} from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { ASSETS, TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
@@ -12,9 +17,11 @@ import {
   stopSpeaking,
 } from '../utils/speechEngine';
 import { WordCluePanel } from './WordCluePanel';
+import { MemoryTrickCard } from './MemoryTrickCard';
 import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
+import { RevisionBanner } from './RevisionBanner';
 
 const LETTER_ROWS = [
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
@@ -25,6 +32,7 @@ const LETTER_ROWS = [
 interface VoiceSpellingBeeProps {
   words: WordEntry[];
   activeStage?: StageDefinition | null;
+  revisionContext?: ActiveRevisionContext | null;
   onBack: () => void;
   onSwitchMode: (mode: 'flashcards' | 'scramble') => void;
   onNextStage?: () => void;
@@ -33,6 +41,7 @@ interface VoiceSpellingBeeProps {
 export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   words,
   activeStage = null,
+  revisionContext = null,
   onBack,
   onSwitchMode,
   onNextStage,
@@ -58,6 +67,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
 
   const recognizerRef = useRef<ReturnType<typeof createSpeechRecognizer>>(null);
   const startedAtRef = useRef(Date.now());
+  const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
   const micSupported = isSpeechRecognitionSupported();
   const current = words[index];
 
@@ -169,18 +179,24 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
       const firstTry = attemptsOnWord === 0;
       asmrAudio.playSuccessChime(nextCombo);
 
+      if (firstTry) {
+        cleanFirstTryIdsRef.current.add(current.id);
+      }
+
       const res = await recordWordAttempt({
         entry: current,
         correct: true,
         mode: 'voice_bee',
         firstTry,
         comboCount: nextCombo,
+        submittedAnswer: cleaned,
       });
 
       const earned = res.award.totalPoints + res.dailyBonusAwarded;
       setCombo(nextCombo);
       setSessionPoints((p) => p + earned);
       setCorrectCount((c) => c + 1);
+      const comebackTag = res.award.comebackBonus > 0 ? ` · +${res.award.comebackBonus} Comeback!` : '';
       setFeedback({
         kind: 'success',
         message: firstTry
@@ -188,8 +204,8 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           : `Awesome persistence! "${current.word}" is locked into your hive!`,
         pointsText:
           res.award.multiplier > 1
-            ? `+${earned} pts · ${res.award.multiplier}x Combo!`
-            : `+${earned} pts (includes +5 Voice Bee bonus)`,
+            ? `+${earned} pts · ${res.award.multiplier}x Combo!${comebackTag}`
+            : `+${earned} pts${comebackTag || ' (includes +5 Voice Bee bonus)'}`,
       });
     } else {
       asmrAudio.playGentleRetry();
@@ -204,6 +220,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         mode: 'voice_bee',
         firstTry: false,
         comboCount: 0,
+        submittedAnswer: cleaned,
       });
 
       // Encouraging letter-count / starting hint without harsh red buzzer
@@ -266,6 +283,15 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           totalCount: words.length,
         });
         setStageSummary(summary);
+      }
+      if (revisionContext) {
+        revisionContext.onRoundComplete({
+          wordsPracticed: words.length,
+          correctCount,
+          pointsEarned: sessionPoints,
+          cleanFirstTryWordIds: Array.from(cleanFirstTryIdsRef.current),
+        });
+        return;
       }
       setCompleted(true);
     } else {
@@ -362,6 +388,15 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     <div className="max-w-3xl mx-auto">
       <CelebrationPetals active={feedback.kind === 'success'} />
 
+      {revisionContext && (
+        <RevisionBanner
+          revisionContext={revisionContext}
+          currentWord={current}
+          currentIndex={index}
+          totalWords={words.length}
+        />
+      )}
+
       {/* Top HUD */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
         <button
@@ -370,7 +405,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{activeStage ? 'Back to Map' : 'Back to Meadow'}</span>
+          <span>{revisionContext ? 'Exit Revision' : activeStage ? 'Back to Map' : 'Back to Meadow'}</span>
         </button>
 
         <div className="flex flex-wrap items-center gap-3 text-sm text-[#516354]">
@@ -480,30 +515,37 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
 
         {/* Feedback Area */}
         {feedback.kind !== 'idle' && (
-          <div
-            className={`max-w-xl mx-auto mb-6 p-4 rounded-xl border text-center ${
-              feedback.kind === 'success'
-                ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#1C2B1E]'
-                : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-sm">
-              <span>{feedback.message}</span>
-              {feedback.pointsText && (
-                <span className="font-mono font-bold text-[#2A7D4F] bg-white px-2.5 py-0.5 rounded-lg border border-[#A7D7B8]">
-                  {feedback.pointsText}
-                </span>
+          <div className="max-w-xl mx-auto mb-6 space-y-3">
+            <div
+              className={`p-4 rounded-xl border text-center ${
+                feedback.kind === 'success'
+                  ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#1C2B1E]'
+                  : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-sm">
+                <span>{feedback.message}</span>
+                {feedback.pointsText && (
+                  <span className="font-mono font-bold text-[#2A7D4F] bg-white px-2.5 py-0.5 rounded-lg border border-[#A7D7B8]">
+                    {feedback.pointsText}
+                  </span>
+                )}
+              </div>
+              {feedback.kind === 'success' && (
+                <div className="mt-3 pt-3 border-t border-[#C6E5D0] text-left text-xs text-[#2B4230] space-y-1">
+                  <div>
+                    <strong>Word History ({current.origin}):</strong> {current.wordHistory}
+                  </div>
+                  <div>
+                    <strong>Sentence:</strong> “{current.sentence}”
+                  </div>
+                </div>
               )}
             </div>
-            {feedback.kind === 'success' && (
-              <div className="mt-3 pt-3 border-t border-[#C6E5D0] text-left text-xs text-[#2B4230] space-y-1">
-                <div>
-                  <strong>Word History ({current.origin}):</strong> {current.wordHistory}
-                </div>
-                <div>
-                  <strong>Sentence:</strong> “{current.sentence}”
-                </div>
-              </div>
+
+            {feedback.kind === 'retry' && <MemoryTrickCard entry={current} quizSafe={true} />}
+            {feedback.kind === 'success' && attemptsOnWord > 0 && (
+              <MemoryTrickCard entry={current} compact />
             )}
           </div>
         )}

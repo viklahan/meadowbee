@@ -1,19 +1,30 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowRight,
   BookOpen,
   CalendarCheck,
+  CheckCircle2,
   ChevronDown,
   Gamepad2,
   Gift,
   HelpCircle,
   Map,
+  RotateCw,
   ShieldCheck,
+  Sparkles,
   Users,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import type { NavTab, PracticeMode, StageDefinition, WordEntry } from './types';
+import type {
+  ActiveRevisionContext,
+  NavTab,
+  PracticeMode,
+  RevisionRoundResult,
+  StageDefinition,
+  WordEntry,
+} from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FamilyProvider, useFamily } from './context/FamilyContext';
 import { buildDailyWordList } from './data/wordBank';
@@ -31,9 +42,29 @@ import { ParentGateModal } from './components/ParentGateModal';
 import { ParentHubView } from './components/ParentHubView';
 import { AccountSwitcherModal } from './components/AccountSwitcherModal';
 import { HelpGuideModal } from './components/HelpGuideModal';
+import { HoneycombReviewView } from './components/HoneycombReviewView';
 import { BadgeMedallion, CelebrationPetals } from './components/MeadowArtwork';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { Tooltip } from './components/Tooltip';
+
+const REVISION_ROUND_ORDER: PracticeMode[] = ['flashcards', 'scramble', 'voice_bee'];
+const REVISION_ROUND_LABELS: Record<PracticeMode, string> = {
+  flashcards: 'Flash Cards',
+  scramble: 'Letter Scramble',
+  voice_bee: 'Voice Spelling Bee',
+};
+
+interface RevisionRunState {
+  rounds: PracticeMode[];
+  currentRoundIndex: number;
+  words: WordEntry[];
+  wrongWordIds: string[];
+  wrongCount: number;
+  rightCount: number;
+  phase: 'playing' | 'between_rounds' | 'finished';
+  completedRounds: RevisionRoundResult[];
+  flippedRedWordIds: string[];
+}
 
 const MeadowBeeShell: React.FC = () => {
   const {
@@ -48,9 +79,12 @@ const MeadowBeeShell: React.FC = () => {
   } = useFamily();
 
   const [activeTab, setActiveTab] = useState<NavTab>('daily');
+  const [showHoneycombReview, setShowHoneycombReview] = useState(false);
+  const [returnAfterGame, setReturnAfterGame] = useState<'daily' | 'map' | 'review'>('daily');
   const [activeGameMode, setActiveGameMode] = useState<PracticeMode | null>(null);
   const [activeGameWords, setActiveGameWords] = useState<WordEntry[]>([]);
   const [activeStage, setActiveStage] = useState<StageDefinition | null>(null);
+  const [revisionRun, setRevisionRun] = useState<RevisionRunState | null>(null);
   const [gameRunKey, setGameRunKey] = useState(0);
   const [showParentGate, setShowParentGate] = useState(false);
   const [parentUnlocked, setParentUnlocked] = useState(false);
@@ -66,6 +100,8 @@ const MeadowBeeShell: React.FC = () => {
     asmrAudio.playWoodTap(2);
     setActiveGameMode(null);
     setActiveStage(null);
+    setRevisionRun(null);
+    setShowHoneycombReview(false);
     if (tab === 'parent') {
       if (parentUnlocked) {
         setActiveTab('parent');
@@ -77,8 +113,101 @@ const MeadowBeeShell: React.FC = () => {
     setActiveTab(tab);
   };
 
-  const handleStartGame = (mode: PracticeMode, customWords?: WordEntry[]) => {
+  const handleOpenHoneycombReview = () => {
+    asmrAudio.playHoneyPlop();
+    setActiveGameMode(null);
     setActiveStage(null);
+    setRevisionRun(null);
+    setShowHoneycombReview(true);
+  };
+
+  const handleStartFullRevision = (params: {
+    orderedWords: WordEntry[];
+    wrongWordIds: string[];
+    wrongCount: number;
+    rightCount: number;
+  }) => {
+    if (params.orderedWords.length === 0) return;
+    setActiveStage(null);
+    setShowHoneycombReview(false);
+    setReturnAfterGame('review');
+    setRevisionRun({
+      rounds: REVISION_ROUND_ORDER,
+      currentRoundIndex: 0,
+      words: params.orderedWords,
+      wrongWordIds: params.wrongWordIds,
+      wrongCount: params.wrongCount,
+      rightCount: params.rightCount,
+      phase: 'playing',
+      completedRounds: [],
+      flippedRedWordIds: [],
+    });
+    setActiveGameWords(params.orderedWords);
+    setActiveGameMode(REVISION_ROUND_ORDER[0]);
+    setGameRunKey((k) => k + 1);
+    setActiveTab('games');
+  };
+
+  const handleRevisionRoundComplete = (result: {
+    wordsPracticed: number;
+    correctCount: number;
+    pointsEarned: number;
+    cleanFirstTryWordIds: string[];
+  }) => {
+    setRevisionRun((prev) => {
+      if (!prev) return null;
+      const mode = prev.rounds[prev.currentRoundIndex];
+      const wrongSet = new Set(prev.wrongWordIds);
+      const newlyFlipped = result.cleanFirstTryWordIds.filter((id) => wrongSet.has(id));
+      const allFlipped = Array.from(new Set([...prev.flippedRedWordIds, ...newlyFlipped]));
+      const roundSummary: RevisionRoundResult = {
+        mode,
+        wordsPracticed: result.wordsPracticed,
+        correctCount: result.correctCount,
+        pointsEarned: result.pointsEarned,
+        redFlippedCount: newlyFlipped.length,
+      };
+      const isLastRound = prev.currentRoundIndex + 1 >= prev.rounds.length;
+      if (isLastRound) {
+        asmrAudio.playBadgeFanfare();
+      } else {
+        asmrAudio.playSuccessChime(3);
+      }
+      return {
+        ...prev,
+        phase: isLastRound ? 'finished' : 'between_rounds',
+        completedRounds: [...prev.completedRounds, roundSummary],
+        flippedRedWordIds: allFlipped,
+      };
+    });
+    setActiveGameMode(null);
+  };
+
+  const handleContinueNextRevisionRound = () => {
+    if (!revisionRun) return;
+    const nextIdx = revisionRun.currentRoundIndex + 1;
+    if (nextIdx >= revisionRun.rounds.length) return;
+    asmrAudio.playHoneyPlop();
+    const nextMode = revisionRun.rounds[nextIdx];
+    setRevisionRun({
+      ...revisionRun,
+      currentRoundIndex: nextIdx,
+      phase: 'playing',
+    });
+    setActiveGameWords(revisionRun.words);
+    setActiveGameMode(nextMode);
+    setGameRunKey((k) => k + 1);
+  };
+
+  const handleStartGame = (
+    mode: PracticeMode,
+    customWords?: WordEntry[],
+    returnTo: 'daily' | 'review' = 'daily'
+  ) => {
+    setActiveStage(null);
+    setRevisionRun(null);
+    setShowHoneycombReview(false);
+    setReturnAfterGame(returnTo);
     setActiveGameWords(customWords && customWords.length > 0 ? customWords : defaultDailyWords);
     setActiveGameMode(mode);
     setGameRunKey((k) => k + 1);
@@ -87,6 +216,9 @@ const MeadowBeeShell: React.FC = () => {
 
   const handleStartStage = (stage: StageDefinition, mode: PracticeMode, words: WordEntry[]) => {
     setActiveStage(stage);
+    setRevisionRun(null);
+    setShowHoneycombReview(false);
+    setReturnAfterGame('map');
     setActiveGameWords(words);
     setActiveGameMode(mode);
     setGameRunKey((k) => k + 1);
@@ -113,18 +245,38 @@ const MeadowBeeShell: React.FC = () => {
 
   const handleExitGame = () => {
     const returnTab: NavTab = activeStage ? 'map' : 'daily';
+    const wasRevision = Boolean(revisionRun);
     setActiveGameMode(null);
     setActiveStage(null);
+    setRevisionRun(null);
+    if ((returnAfterGame === 'review' || wasRevision) && !activeStage) {
+      setShowHoneycombReview(true);
+      return;
+    }
     setActiveTab(returnTab);
   };
 
   const handleSwitchActiveGame = (mode: PracticeMode) => {
+    setRevisionRun(null);
     setActiveGameMode(mode);
     setGameRunKey((k) => k + 1);
     if (!activeGameWords.length) {
       setActiveGameWords(defaultDailyWords);
     }
   };
+
+  const activeRevisionContext: ActiveRevisionContext | null =
+    revisionRun && revisionRun.phase === 'playing'
+      ? {
+          roundIndex: revisionRun.currentRoundIndex,
+          totalRounds: revisionRun.rounds.length,
+          roundLabel: REVISION_ROUND_LABELS[revisionRun.rounds[revisionRun.currentRoundIndex]],
+          wrongWordIds: revisionRun.wrongWordIds,
+          wrongCount: revisionRun.wrongCount,
+          rightCount: revisionRun.rightCount,
+          onRoundComplete: handleRevisionRoundComplete,
+        }
+      : null;
 
   const hasNextStage = Boolean(
     activeStage && MEADOW_STAGES.some((s) => s.number === activeStage.number + 1)
@@ -147,14 +299,19 @@ const MeadowBeeShell: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-[#FBFDF7] text-[#1C2B1E]">
       {/* Strict 1-Row, 3-Zone Top Bar Contract (h-14 on mobile, h-16 on desktop) */}
       <header className="sticky top-0 z-30 bg-[#FBFDF7]/95 backdrop-blur-sm border-b border-[#DCE5D5]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-14 md:h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-line Brand Wordmark */}
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-14 md:h-16 flex items-center justify-between gap-3 sm:gap-8">
+          {/* Zone 1: Single-line Brand Wordmark + Beuk Studio Attribution */}
           <button
             type="button"
             onClick={() => handleNavigate('daily')}
-            className="font-display text-xl font-extrabold tracking-tight text-[#1C2B1E] hover:text-[#C27A0A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-baseline gap-2 group whitespace-nowrap shrink-0 cursor-pointer"
           >
-            MeadowBee
+            <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#1C2B1E] group-hover:text-[#C27A0A] transition-colors">
+              MeadowBee
+            </span>
+            <span className="text-[10px] sm:text-[11px] font-medium text-[#516354] border-l border-[#DCE5D5] pl-2">
+              Part of Beuk Studio
+            </span>
           </button>
 
           {/* Zone 2: 5 Clean Single-Line Text Navigation Links (Desktop) */}
@@ -242,6 +399,7 @@ const MeadowBeeShell: React.FC = () => {
             key={`fc_${gameRunKey}`}
             words={activeGameWords}
             activeStage={activeStage}
+            revisionContext={activeRevisionContext}
             onBack={handleExitGame}
             onSwitchMode={handleSwitchActiveGame}
             onNextStage={hasNextStage ? handleNextStage : undefined}
@@ -253,6 +411,7 @@ const MeadowBeeShell: React.FC = () => {
             key={`sc_${gameRunKey}`}
             words={activeGameWords}
             activeStage={activeStage}
+            revisionContext={activeRevisionContext}
             onBack={handleExitGame}
             onSwitchMode={handleSwitchActiveGame}
             onNextStage={hasNextStage ? handleNextStage : undefined}
@@ -264,34 +423,190 @@ const MeadowBeeShell: React.FC = () => {
             key={`vb_${gameRunKey}`}
             words={activeGameWords}
             activeStage={activeStage}
+            revisionContext={activeRevisionContext}
             onBack={handleExitGame}
             onSwitchMode={handleSwitchActiveGame}
             onNextStage={hasNextStage ? handleNextStage : undefined}
           />
         )}
 
-        {!activeGameMode && activeTab === 'daily' && (
-          <DailyMeadowView
-            onStartMode={handleStartGame}
-            onOpenAccounts={() => setShowAccountsModal(true)}
+        {/* Guided 3-Bee-Round Revision: Between-Round Transition Card */}
+        {!activeGameMode && revisionRun && revisionRun.phase === 'between_rounds' && (
+          <div className="max-w-xl mx-auto bg-white border-2 border-[#E09114] rounded-3xl p-7 sm:p-8 text-center space-y-6">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FEF5DF] border border-[#EFE0B8] text-[#C27A0A] flex items-center justify-center">
+              <RotateCw className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-[#2A7D4F]">
+                Revision Round {revisionRun.currentRoundIndex + 1} of {revisionRun.rounds.length} Complete!
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E]">
+                {REVISION_ROUND_LABELS[revisionRun.rounds[revisionRun.currentRoundIndex]]} Finished!
+              </h2>
+              <p className="text-sm text-[#516354]">
+                Next up: <strong className="text-[#1C2B1E]">Round {revisionRun.currentRoundIndex + 2} · {REVISION_ROUND_LABELS[revisionRun.rounds[revisionRun.currentRoundIndex + 1]]}</strong> (running all {revisionRun.wrongCount} Red words first, then {revisionRun.rightCount} Green words).
+              </p>
+            </div>
+
+            {(() => {
+              const latest = revisionRun.completedRounds[revisionRun.completedRounds.length - 1];
+              if (!latest) return null;
+              return (
+                <div className="grid grid-cols-2 gap-3 text-left">
+                  <div className="p-4 rounded-2xl bg-[#FEF5DF] border border-[#EFE0B8]">
+                    <div className="text-xs font-medium text-[#8A5A0A]">Round Points</div>
+                    <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-0.5">
+                      +{latest.pointsEarned} pts
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-[#E8F5EC] border border-[#C6E5D0]">
+                    <div className="text-xs font-medium text-[#2A7D4F]">Words Completed</div>
+                    <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-0.5">
+                      {latest.correctCount} / {latest.wordsPracticed}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleContinueNextRevisionRound}
+                className="inline-flex items-center gap-2 px-6 py-3.5 min-h-[48px] rounded-2xl bg-[#E09114] text-white font-display font-bold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer"
+              >
+                <span>
+                  Continue to Round {revisionRun.currentRoundIndex + 2}:{' '}
+                  {REVISION_ROUND_LABELS[revisionRun.rounds[revisionRun.currentRoundIndex + 1]]}
+                </span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleExitGame}
+                className="px-4 py-3 min-h-[44px] rounded-xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] text-xs font-semibold hover:bg-[#E7EFE0] cursor-pointer"
+              >
+                Back to Revision List
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Guided 3-Bee-Round Revision: Final Celebration Card */}
+        {!activeGameMode && revisionRun && revisionRun.phase === 'finished' && (
+          <div className="max-w-2xl mx-auto bg-white border-2 border-[#2A7D4F] rounded-3xl p-7 sm:p-9 text-center space-y-6 relative">
+            <CelebrationPetals active={true} />
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#E8F5EC] border border-[#C6E5D0] text-[#2A7D4F] flex items-center justify-center">
+              <Sparkles className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-bold text-[#2A7D4F]">
+                MeadowBee · Part of Beuk Studio · All 3 Bee Rounds Conquered!
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E]">
+                Full Revision Complete, {activeChild.name}!
+              </h2>
+              <p className="text-sm text-[#516354] max-w-lg mx-auto">
+                You completed Flash Cards, Letter Scramble, and Voice Spelling Bee—tackling your Red words first and locking in your Green words!
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 text-left">
+              <div className="p-4 rounded-2xl bg-[#FEF5DF] border border-[#EFE0B8]">
+                <div className="text-xs font-medium text-[#8A5A0A]">Total Points</div>
+                <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-0.5">
+                  +{revisionRun.completedRounds.reduce((sum, r) => sum + r.pointsEarned, 0)}
+                </div>
+              </div>
+              <div className="p-4 rounded-2xl bg-[#E8F5EC] border border-[#C6E5D0]">
+                <div className="text-xs font-medium text-[#2A7D4F]">Red → Green</div>
+                <div className="font-mono text-2xl font-bold text-[#2A7D4F] tabular-nums mt-0.5">
+                  {revisionRun.flippedRedWordIds.length} / {revisionRun.wrongCount}
+                </div>
+              </div>
+              <div className="p-4 rounded-2xl bg-[#F2F6EC] border border-[#DCE5D5]">
+                <div className="text-xs font-medium text-[#516354]">Bee Rounds</div>
+                <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-0.5">
+                  3 / 3
+                </div>
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-2.5 text-left">
+              {revisionRun.completedRounds.map((r, idx) => (
+                <div key={r.mode} className="p-3 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5]">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C2B1E]">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#2A7D4F]" />
+                    <span>
+                      {idx + 1}. {REVISION_ROUND_LABELS[r.mode]}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-mono text-[#516354] tabular-nums mt-1">
+                    {r.correctCount}/{r.wordsPracticed} right · +{r.pointsEarned} pts
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleExitGame}
+                className="px-6 py-3.5 min-h-[48px] rounded-2xl bg-[#2A7D4F] text-white font-display font-bold text-sm hover:bg-[#226640] transition-colors cursor-pointer"
+              >
+                View Updated Revision List
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate('daily')}
+                className="px-5 py-3.5 min-h-[48px] rounded-2xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#E7EFE0] cursor-pointer"
+              >
+                Back to Daily Meadow
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!activeGameMode && !revisionRun && showHoneycombReview && (
+          <HoneycombReviewView
+            onLaunchPractice={(mode, words) => handleStartGame(mode, words, 'review')}
+            onStartFullRevision={handleStartFullRevision}
+            onBack={() => {
+              setShowHoneycombReview(false);
+              setActiveTab('daily');
+            }}
           />
         )}
 
-        {!activeGameMode && activeTab === 'map' && (
+        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'daily' && (
+          <DailyMeadowView
+            onStartMode={handleStartGame}
+            onOpenAccounts={() => setShowAccountsModal(true)}
+            onOpenHoneycombReview={handleOpenHoneycombReview}
+            onStartFullRevision={handleStartFullRevision}
+          />
+        )}
+
+        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'map' && (
           <MeadowMapView onStartStage={handleStartStage} />
         )}
 
-        {!activeGameMode && activeTab === 'games' && (
-          <MiniGamesHubView onLaunchGame={handleStartGame} />
+        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'games' && (
+          <MiniGamesHubView
+            onLaunchGame={handleStartGame}
+            onOpenHoneycombReview={handleOpenHoneycombReview}
+          />
         )}
 
-        {!activeGameMode && activeTab === 'badges' && <BadgesView />}
+        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'badges' && <BadgesView />}
 
-        {!activeGameMode && activeTab === 'wordbank' && (
+        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'wordbank' && (
           <WordBankView onPracticeWord={handleStartGame} />
         )}
 
-        {!activeGameMode && activeTab === 'parent' && (
+        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'parent' && (
           <ParentHubView
             onReturnToKidMode={() => {
               setParentUnlocked(false);
@@ -305,7 +620,8 @@ const MeadowBeeShell: React.FC = () => {
       <footer className="border-t border-[#DCE5D5] bg-[#F2F6EC]/60 mt-8 mb-16 md:mb-0">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#516354]">
           <div>
-            MeadowBee · Kid-Safe Spelling Bee Practice · 4,000-Word Merriam-Webster Unabridged Curriculum
+            <strong className="font-display font-bold text-[#1C2B1E]">MeadowBee</strong> · Part of{' '}
+            <strong className="font-semibold text-[#1C2B1E]">Beuk Studio</strong> · Kid-Safe Spelling Bee Practice · 4,000-Word Merriam-Webster Unabridged Curriculum
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <PWAInstallButton variant="compact" />
@@ -380,6 +696,8 @@ const MeadowBeeShell: React.FC = () => {
             setParentUnlocked(false);
             setActiveGameMode(null);
             setActiveStage(null);
+            setRevisionRun(null);
+            setShowHoneycombReview(false);
             if (activeTab === 'parent') {
               setActiveTab('daily');
             }

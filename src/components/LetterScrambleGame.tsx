@@ -1,14 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Crown, Lightbulb, RotateCcw, Sparkles } from 'lucide-react';
-import type { StageCompletionSummary, StageDefinition, WordEntry } from '../types';
+import type {
+  ActiveRevisionContext,
+  StageCompletionSummary,
+  StageDefinition,
+  WordEntry,
+} from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
 import { speakText, stopSpeaking } from '../utils/speechEngine';
 import { WordCluePanel } from './WordCluePanel';
+import { MemoryTrickCard } from './MemoryTrickCard';
 import { CelebrationPetals } from './MeadowArtwork';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
+import { RevisionBanner } from './RevisionBanner';
 
 interface TileItem {
   id: string;
@@ -38,6 +45,7 @@ function buildScrambledTiles(word: string): TileItem[] {
 interface LetterScrambleGameProps {
   words: WordEntry[];
   activeStage?: StageDefinition | null;
+  revisionContext?: ActiveRevisionContext | null;
   onBack: () => void;
   onSwitchMode: (mode: 'voice_bee' | 'flashcards') => void;
   onNextStage?: () => void;
@@ -46,6 +54,7 @@ interface LetterScrambleGameProps {
 export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   words,
   activeStage = null,
+  revisionContext = null,
   onBack,
   onSwitchMode,
   onNextStage,
@@ -69,6 +78,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   const [completed, setCompleted] = useState(false);
 
   const startedAtRef = useRef(Date.now());
+  const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
   const current = words[index];
 
   useEffect(() => {
@@ -152,12 +162,17 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
       const firstTry = attemptsOnWord === 0;
       asmrAudio.playSuccessChime(nextCombo);
 
+      if (firstTry) {
+        cleanFirstTryIdsRef.current.add(current.id);
+      }
+
       const res = await recordWordAttempt({
         entry: current,
         correct: true,
         mode: 'scramble',
         firstTry,
         comboCount: nextCombo,
+        submittedAnswer: attempt,
       });
 
       const earned = res.award.totalPoints + res.dailyBonusAwarded;
@@ -167,13 +182,15 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
       setCombo(nextCombo);
       setSessionPoints(nextTotalPts);
       setCorrectWordsCount(nextCorrectCount);
+      const comebackTag =
+        res.award.comebackBonus > 0 ? ` · +${res.award.comebackBonus} Comeback!` : '';
       setFeedback({
         kind: 'success',
         message: firstTry ? 'Spot on on your very first try!' : 'Wonderful job building that word!',
         pointsText:
           res.award.multiplier > 1
-            ? `+${earned} pts · ${res.award.multiplier}x Combo!`
-            : `+${earned} pts`,
+            ? `+${earned} pts · ${res.award.multiplier}x Combo!${comebackTag}`
+            : `+${earned} pts${comebackTag}`,
       });
     } else {
       asmrAudio.playGentleRetry();
@@ -185,6 +202,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
         mode: 'scramble',
         firstTry: false,
         comboCount: 0,
+        submittedAnswer: attempt,
       });
       setFeedback({
         kind: 'retry',
@@ -250,6 +268,15 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
           totalCount: words.length,
         });
         setStageSummary(summary);
+      }
+      if (revisionContext) {
+        revisionContext.onRoundComplete({
+          wordsPracticed: words.length,
+          correctCount: correctWordsCount,
+          pointsEarned: sessionPoints,
+          cleanFirstTryWordIds: Array.from(cleanFirstTryIdsRef.current),
+        });
+        return;
       }
       setCompleted(true);
     } else {
@@ -334,6 +361,15 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
     <div className="max-w-3xl mx-auto">
       <CelebrationPetals active={feedback.kind === 'success'} />
 
+      {revisionContext && (
+        <RevisionBanner
+          revisionContext={revisionContext}
+          currentWord={current}
+          currentIndex={index}
+          totalWords={words.length}
+        />
+      )}
+
       {/* Header HUD */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
         <button
@@ -342,7 +378,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
           className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>{activeStage ? 'Back to Map' : 'Back to Meadow'}</span>
+          <span>{revisionContext ? 'Exit Revision' : activeStage ? 'Back to Map' : 'Back to Meadow'}</span>
         </button>
 
         <div className="flex flex-wrap items-center gap-3 text-sm text-[#516354]">
@@ -416,30 +452,37 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
 
         {/* Feedback Banner */}
         {feedback.kind !== 'idle' && (
-          <div
-            className={`max-w-xl mx-auto mb-6 p-4 rounded-xl border text-center ${
-              feedback.kind === 'success'
-                ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#1C2B1E]'
-                : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-sm">
-              <span>{feedback.message}</span>
-              {feedback.pointsText && (
-                <span className="font-mono font-bold text-[#2A7D4F] bg-white px-2.5 py-0.5 rounded-lg border border-[#A7D7B8]">
-                  {feedback.pointsText}
-                </span>
+          <div className="max-w-xl mx-auto mb-6 space-y-3">
+            <div
+              className={`p-4 rounded-xl border text-center ${
+                feedback.kind === 'success'
+                  ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#1C2B1E]'
+                  : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-sm">
+                <span>{feedback.message}</span>
+                {feedback.pointsText && (
+                  <span className="font-mono font-bold text-[#2A7D4F] bg-white px-2.5 py-0.5 rounded-lg border border-[#A7D7B8]">
+                    {feedback.pointsText}
+                  </span>
+                )}
+              </div>
+              {feedback.kind === 'success' && (
+                <div className="mt-4 pt-3 border-t border-[#C6E5D0] text-left text-xs text-[#2B4230] space-y-1">
+                  <div>
+                    <strong>Word History ({current.origin}):</strong> {current.wordHistory}
+                  </div>
+                  <div>
+                    <strong>Sentence:</strong> “{current.sentence}”
+                  </div>
+                </div>
               )}
             </div>
-            {feedback.kind === 'success' && (
-              <div className="mt-4 pt-3 border-t border-[#C6E5D0] text-left text-xs text-[#2B4230] space-y-1">
-                <div>
-                  <strong>Word History ({current.origin}):</strong> {current.wordHistory}
-                </div>
-                <div>
-                  <strong>Sentence:</strong> “{current.sentence}”
-                </div>
-              </div>
+
+            {feedback.kind === 'retry' && <MemoryTrickCard entry={current} quizSafe={true} />}
+            {feedback.kind === 'success' && attemptsOnWord > 0 && (
+              <MemoryTrickCard entry={current} compact />
             )}
           </div>
         )}

@@ -128,7 +128,7 @@ export const BadgesView: React.FC = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
             <div className="text-xs font-medium text-[#516354] mb-1">
-              {activeChild.name}’s Rewards Vault · {activeChild.ownedGiftIds.length} Gifts Stored · {unlockedBadgeCount} of {BADGE_DEFINITIONS.length} Badges
+              MeadowBee · Part of Beuk Studio · {activeChild.name}’s Rewards Vault · {activeChild.ownedGiftIds.length} Gifts Stored · {unlockedBadgeCount} of {BADGE_DEFINITIONS.length} Badges
             </div>
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E]">
               Treasure Chest, Family Gifts &amp; Badges

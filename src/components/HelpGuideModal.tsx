@@ -51,7 +51,7 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
                 MeadowBee Help &amp; Quick Guide
               </h2>
               <p className="text-xs text-[#516354]">
-                Everything kids and parents need to spell, collect rewards, and sync accounts
+                Part of Beuk Studio · Everything kids and parents need to spell, collect rewards, and sync accounts
               </p>
             </div>
           </div>
@@ -127,13 +127,23 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
 
               <div className="p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] space-y-1.5">
                 <div className="flex items-center gap-2 text-sm font-display font-bold text-[#1C2B1E]">
-                  <BookOpen className="w-4 h-4 text-[#1F6899]" />
-                  <span>How Points &amp; Combos Work</span>
+                  <Sparkles className="w-4 h-4 text-[#D95B43]" />
+                  <span>Answer Revision List &amp; 3-Round Revision</span>
                 </div>
                 <p className="text-xs text-[#516354] leading-relaxed">
-                  Every correct word earns base Bee Tier points (+10 / +20 / +30) plus first-try bonuses, combo streak multipliers, and a Daily Goal bonus when you finish your daily list.
+                  Every answer you spell is saved on your personal <strong>Revision List</strong>—wrong answers appear in <strong>Red</strong> with letter-by-letter comparison and a Memory Trick, and right ones in <strong>Green</strong>. Tap <strong>Start Revision</strong> to practice all Red words first, then Green words across Flash Cards, Scramble, and Voice Bee (+15 pt Comeback Bonus)!
                 </p>
               </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] space-y-1.5">
+              <div className="flex items-center gap-2 text-sm font-display font-bold text-[#1C2B1E]">
+                <BookOpen className="w-4 h-4 text-[#2A7D4F]" />
+                <span>Import Your Own Personal Spelling Lists</span>
+              </div>
+              <p className="text-xs text-[#516354] leading-relaxed">
+                Tap <strong>Import List (CSV / TXT)</strong> on your Daily Meadow or Word Bank to upload a spreadsheet or paste up to <strong>100 words</strong>. Lists over 10 words automatically split into bite-sized <strong>10-word Mini Rounds</strong>—100% offline!
+              </p>
             </div>
           </div>
         )}
@@ -174,11 +184,11 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
 
               <div className="p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] space-y-1.5">
                 <div className="flex items-center gap-2 text-sm font-display font-bold text-[#1C2B1E]">
-                  <Gift className="w-4 h-4 text-[#C27A0A]" />
-                  <span>Real-World Rewards &amp; Tricky Words</span>
+                  <BookOpen className="w-4 h-4 text-[#2A7D4F]" />
+                  <span>CSV/TXT School &amp; Personal Lists (Up to 100 Words)</span>
                 </div>
                 <p className="text-xs text-[#516354] leading-relaxed">
-                  Add custom family prizes (like Slime Kits or K-Pop Packs) in Parent Hub. When a child requests a prize, approve it when delivered or click <strong>Refund</strong> to return their points. You can also pin tricky words into their Daily List!
+                  Upload a <code>.CSV</code> or <code>.TXT</code> file (or paste text) in <strong>Parent Hub</strong>—and kids can import personal lists on their own profile too. Lists up to <strong>100 words</strong> auto-split into 10-word Mini Rounds, enrich offline with pronunciation &amp; Memory Tricks, and can be exported back to CSV anytime!
                 </p>
               </div>
             </div>

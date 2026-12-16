@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, Star, Volume2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, Star, Upload, Volume2, X } from 'lucide-react';
 import type { BeeTier, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { getTierCounts, TOTAL_WORD_COUNT, WORD_BANK } from '../data/wordBank';
@@ -7,6 +7,7 @@ import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
 import { speakText } from '../utils/speechEngine';
 import { WordCluePanel } from './WordCluePanel';
+import { PersonalListImportModal } from './PersonalListImportModal';
 import { Tooltip } from './Tooltip';
 
 const PAGE_SIZE = 36;
@@ -22,6 +23,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
   const [queryText, setQueryText] = useState('');
   const [page, setPage] = useState(1);
   const [selectedWord, setSelectedWord] = useState<WordEntry | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   const tierCounts = useMemo(() => getTierCounts(), []);
 
@@ -57,14 +59,29 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-[#516354] mb-1">
-            Merriam-Webster Unabridged Curriculum · {TOTAL_WORD_COUNT.toLocaleString()} Words · 400 Daily Lists
+            MeadowBee · Part of Beuk Studio · Merriam-Webster Unabridged Curriculum · {TOTAL_WORD_COUNT.toLocaleString()} Words
           </div>
           <h1 className="font-display text-3xl font-extrabold text-[#1C2B1E]">
             4,000-Word Spelling Explorer
           </h1>
         </div>
-        <div className="text-xs text-[#516354] font-mono tabular-nums">
-          Showing {filtered.length.toLocaleString()} matching words
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="text-xs text-[#516354] font-mono tabular-nums">
+            Showing {filtered.length.toLocaleString()} matching words
+          </div>
+          <Tooltip content="Upload a .CSV or .TXT file or paste up to 100 personal spelling words">
+            <button
+              type="button"
+              onClick={() => {
+                asmrAudio.playHoneyPlop();
+                setShowImportModal(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Import Personal List</span>
+            </button>
+          </Tooltip>
         </div>
       </div>
 
@@ -353,6 +370,9 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
             </div>
           </div>
         </div>
+      )}
+      {showImportModal && (
+        <PersonalListImportModal onClose={() => setShowImportModal(false)} />
       )}
     </div>
   );

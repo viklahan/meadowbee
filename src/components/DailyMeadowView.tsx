@@ -2,42 +2,108 @@ import React, { useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
+  Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
   Flame,
   Layers,
   Mic,
+  Pencil,
+  Play,
   Puzzle,
   Sparkles,
   Star,
+  Trash2,
+  Upload,
   Volume2,
   X,
 } from 'lucide-react';
-import type { BeeTier, PracticeMode, WordEntry } from '../types';
+import type { BeeTier, CustomWordList, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { buildDailyWordList, getTierCounts, TOTAL_WORD_COUNT } from '../data/wordBank';
-import { ASSETS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
+import { ASSETS, COMEBACK_MASTERY_BONUS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
 import { speakText } from '../utils/speechEngine';
+import {
+  buildKidRevisionList,
+  buildRevisionQueue,
+  exportCustomListToCsv,
+  getAssignedSchoolLists,
+  getCustomListEntries,
+  MINI_ROUND_SIZE,
+  triggerTextDownload,
+} from '../utils/memoryTricks';
 import { ChildAvatarIcon, StorybookImage } from './MeadowArtwork';
 import { GiftIconSvg } from './GiftArtwork';
+import { MemoryTrickCard } from './MemoryTrickCard';
 import { WordCluePanel } from './WordCluePanel';
+import { PersonalListImportModal } from './PersonalListImportModal';
+import { MiniRoundPicker } from './MiniRoundPicker';
 import { HelpTip, Tooltip } from './Tooltip';
+
+function formatTestCountdown(testDate: string): string {
+  if (!testDate || !/^\d{4}-\d{2}-\d{2}$/.test(testDate)) return '';
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const target = new Date(`${testDate}T00:00:00`);
+  const diffDays = Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return 'Test Today!';
+  if (diffDays === 1) return 'Test Tomorrow';
+  if (diffDays > 1 && diffDays <= 14) return `Test in ${diffDays} days`;
+  return `Test ${testDate}`;
+}
 
 interface DailyMeadowViewProps {
   onStartMode: (mode: PracticeMode, customWords?: WordEntry[]) => void;
   onOpenAccounts: () => void;
+  onOpenHoneycombReview: () => void;
+  onStartFullRevision: (params: {
+    orderedWords: WordEntry[];
+    wrongWordIds: string[];
+    wrongCount: number;
+    rightCount: number;
+  }) => void;
 }
 
 export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
   onStartMode,
   onOpenAccounts,
+  onOpenHoneycombReview,
+  onStartFullRevision,
 }) => {
-  const { activeChild, progressMap, updateChildProfile } = useFamily();
+  const { activeChild, progressMap, customWordLists, updateChildProfile, deleteCustomWordList } =
+    useFamily();
   const [inspectWord, setInspectWord] = useState<WordEntry | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [editingPersonalList, setEditingPersonalList] = useState<CustomWordList | null>(null);
+  const [expandedListId, setExpandedListId] = useState<string | null>(null);
 
   const dailyWords = useMemo(
     () => buildDailyWordList(activeChild, progressMap),
     [activeChild, progressMap]
+  );
+
+  const assignedSchoolLists = useMemo(
+    () => getAssignedSchoolLists(customWordLists, activeChild.id),
+    [customWordLists, activeChild.id]
+  );
+
+  const revisionItems = useMemo(
+    () => buildKidRevisionList(activeChild, progressMap, customWordLists),
+    [activeChild, progressMap, customWordLists]
+  );
+
+  const redRevisionCount = useMemo(
+    () => revisionItems.filter((i) => i.isRed).length,
+    [revisionItems]
+  );
+  const greenRevisionCount = revisionItems.length - redRevisionCount;
+
+  const quickRevisionQueue = useMemo(
+    () => buildRevisionQueue(revisionItems, false),
+    [revisionItems]
   );
 
   const tierCounts = useMemo(() => getTierCounts(), []);
@@ -67,6 +133,16 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
           {/* Left Content */}
           <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-between gap-6">
             <div>
+              {/* Title Page Brand Lockup */}
+              <div className="mb-5 pb-4 border-b border-[#EDF3E7]">
+                <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#1C2B1E] leading-none">
+                  MeadowBee
+                </h1>
+                <p className="text-sm font-medium text-[#516354] mt-1.5">
+                  — from Beuk Studio
+                </p>
+              </div>
+
               {/* Child switcher & clean inline metadata (Zero-pill discipline) */}
               <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                 <div className="flex items-center gap-3">
@@ -100,9 +176,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                 </div>
               </div>
 
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-extrabold tracking-tight text-[#1C2B1E] leading-[1.12] text-balance mb-3">
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1C2B1E] leading-[1.15] text-balance mb-3">
                 Ready to spell your sunny daily words?
-              </h1>
+              </h2>
               <p className="text-base text-[#516354] max-w-xl leading-relaxed">
                 Listen to pronunciation, uncover each word’s history, hear it in a sentence, and earn Spelling Points for every correct word.
               </p>
@@ -262,6 +338,303 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
             </div>
           </div>
         </Tooltip>
+      </section>
+
+      {/* Kid Answer Revision List + Personal & School Spelling Lists */}
+      <section className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-12">
+          {/* Kid Answer Revision List & 3-Round Start Revision Card */}
+          <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-[#E09114]" />
+                  <h2 className="font-display text-lg font-bold text-[#1C2B1E]">
+                    {activeChild.name}’s Revision List
+                  </h2>
+                  <HelpTip
+                    align="left"
+                    text="Every spelling answer is saved here—Red for wrong answers, Green for clean spellings. Tap Start Revision to run Red words first, then Green words across all 3 Bee Rounds!"
+                  />
+                </div>
+                <span className="font-mono text-xs font-semibold text-[#9A5F08] tabular-nums">
+                  +{COMEBACK_MASTERY_BONUS} pt Red→Green
+                </span>
+              </div>
+
+              {revisionItems.length === 0 ? (
+                <p className="text-xs text-[#516354] leading-relaxed">
+                  Practice any word to start building your personal Revision List! Every wrong answer lands in Red with an instant offline Memory Trick.
+                </p>
+              ) : (
+                <p className="text-xs text-[#516354] leading-relaxed">
+                  <strong className="font-mono text-[#A63A24] tabular-nums">
+                    {redRevisionCount} Red (wrong)
+                  </strong>{' '}
+                  ·{' '}
+                  <strong className="font-mono text-[#2A7D4F] tabular-nums">
+                    {greenRevisionCount} Green (right)
+                  </strong>
+                  . Start Revision runs all Red words first, then Green words across Flash Cards, Letter Scramble, and Voice Bee!
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {quickRevisionQueue.orderedWords.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    asmrAudio.playHoneyPlop();
+                    onStartFullRevision({
+                      orderedWords: quickRevisionQueue.orderedWords,
+                      wrongWordIds: quickRevisionQueue.wrongWordIds,
+                      wrongCount: quickRevisionQueue.wrongWords.length,
+                      rightCount: quickRevisionQueue.rightWords.length,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#E09114] text-white font-display font-bold text-xs hover:bg-[#C27A0A] transition-colors cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" fill="currentColor" />
+                  <span>Start Revision (3 Rounds)</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onOpenHoneycombReview}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#FEF5DF] border border-[#EFE0B8] text-[#8A5A0A] font-display font-bold text-xs hover:bg-[#FBEBC2] transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  {revisionItems.length > 0
+                    ? `View Answers (${revisionItems.length})`
+                    : 'Open Revision List'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* My Personal & School Spelling Lists (CSV / TXT Import up to 100 words) */}
+          <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-[#2A7D4F]" />
+                <h2 className="font-display text-lg font-bold text-[#1C2B1E]">
+                  My Personal &amp; School Lists
+                </h2>
+                <HelpTip
+                  align="left"
+                  text="Import your own .CSV or .TXT list (or paste up to 100 words) right on your profile! Lists over 10 words auto-split into bite-sized 10-word Mini Rounds."
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playHoneyPlop();
+                  setEditingPersonalList(null);
+                  setShowImportModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Import List (CSV / TXT)</span>
+              </button>
+            </div>
+
+            {assignedSchoolLists.length === 0 ? (
+              <div className="p-4 rounded-xl bg-[#FBFDF7] border border-dashed border-[#C9D8C0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-[#516354] leading-relaxed">
+                  <strong className="text-[#1C2B1E]">Bring your own word list!</strong> Upload a{' '}
+                  <code className="font-mono">.csv</code> or <code className="font-mono">.txt</code> file—or paste up to 100 words—and MeadowBee auto-splits them into 10-word Mini Rounds offline.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    asmrAudio.playWoodTap(3);
+                    setEditingPersonalList(null);
+                    setShowImportModal(true);
+                  }}
+                  className="px-3.5 py-2 min-h-[38px] rounded-xl bg-white border border-[#DCE5D5] text-[#1C2B1E] text-xs font-semibold hover:bg-[#F2F6EC] cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Create First List
+                </button>
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {assignedSchoolLists.map((list) => {
+                  const entries = getCustomListEntries(list, activeChild.activeTier);
+                  const masteredCount = entries.filter(
+                    (e) => progressMap[e.id]?.status === 'mastered'
+                  ).length;
+                  const pct =
+                    entries.length > 0 ? Math.round((masteredCount / entries.length) * 100) : 0;
+                  const countdown = formatTestCountdown(list.testDate);
+                  const isLargeList = entries.length > MINI_ROUND_SIZE;
+                  const isExpanded = expandedListId === list.id;
+                  const isKidOwned = list.createdBy === 'kid';
+                  const miniRoundCount = Math.ceil(entries.length / MINI_ROUND_SIZE);
+
+                  return (
+                    <div
+                      key={list.id}
+                      className={`p-4 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] flex flex-col justify-between gap-3 ${
+                        isExpanded ? 'sm:col-span-2' : ''
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-sm text-[#1C2B1E] leading-snug truncate">
+                              {list.title}
+                            </div>
+                            <div className="text-[11px] font-mono text-[#516354] tabular-nums mt-0.5">
+                              {isKidOwned ? 'Personal' : 'From Parent'} · {entries.length} words
+                              {isLargeList ? ` · ${miniRoundCount} rounds` : ''}
+                              {countdown ? ` · ${countdown}` : ''}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Tooltip content="Export this list to CSV">
+                              <button
+                                type="button"
+                                aria-label={`Export ${list.title} to CSV`}
+                                onClick={() => {
+                                  asmrAudio.playPaperFlip();
+                                  const slug = list.title
+                                    .toLowerCase()
+                                    .replace(/[^a-z0-9]+/g, '_')
+                                    .replace(/^_|_$/g, '');
+                                  triggerTextDownload(
+                                    `${slug || 'meadowbee_list'}.csv`,
+                                    exportCustomListToCsv(list)
+                                  );
+                                }}
+                                className="w-7 h-7 rounded-lg text-[#516354] hover:text-[#1C2B1E] hover:bg-[#E7EFE0] flex items-center justify-center cursor-pointer"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </button>
+                            </Tooltip>
+                            {isKidOwned && (
+                              <>
+                                <Tooltip content="Edit your personal list">
+                                  <button
+                                    type="button"
+                                    aria-label={`Edit ${list.title}`}
+                                    onClick={() => {
+                                      setEditingPersonalList(list);
+                                      setShowImportModal(true);
+                                    }}
+                                    className="w-7 h-7 rounded-lg text-[#516354] hover:text-[#2A7D4F] hover:bg-[#E8F5EC] flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                </Tooltip>
+                                <Tooltip content="Delete your personal list">
+                                  <button
+                                    type="button"
+                                    aria-label={`Delete ${list.title}`}
+                                    onClick={() => void deleteCustomWordList(list.id)}
+                                    className="w-7 h-7 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </Tooltip>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] font-mono text-[#516354] tabular-nums">
+                          <span>
+                            {masteredCount}/{entries.length} mastered
+                          </span>
+                          <span>{pct}%</span>
+                        </div>
+                        <div className="w-full h-1.5 bg-[#E8EFE2] rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-[#2A7D4F] rounded-full transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {isLargeList ? (
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              asmrAudio.playWoodTap(2);
+                              setExpandedListId(isExpanded ? null : list.id);
+                            }}
+                            className="w-full inline-flex items-center justify-between gap-2 px-3 py-2 min-h-[38px] rounded-xl bg-white border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] hover:border-[#EFE0B8] transition-colors cursor-pointer"
+                          >
+                            <span>
+                              {isExpanded
+                                ? 'Hide Mini Rounds'
+                                : `Choose Mini Round (${miniRoundCount} rounds of 10)`}
+                            </span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-4 h-4 text-[#516354]" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4 text-[#516354]" />
+                            )}
+                          </button>
+
+                          {isExpanded && (
+                            <MiniRoundPicker
+                              entries={entries}
+                              progressMap={progressMap}
+                              onLaunch={(mode, roundWords) => onStartMode(mode, roundWords)}
+                              compact
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              asmrAudio.playHoneyPlop();
+                              onStartMode('voice_bee', entries);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-[#E09114] text-white text-[11px] font-semibold hover:bg-[#C27A0A] cursor-pointer"
+                          >
+                            <Mic className="w-3 h-3" />
+                            <span>Voice</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              asmrAudio.playPaperFlip();
+                              onStartMode('flashcards', entries);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white border border-[#DCE5D5] text-[#1C2B1E] text-[11px] font-semibold hover:bg-[#F2F6EC] cursor-pointer"
+                          >
+                            <Layers className="w-3 h-3 text-[#2A7D4F]" />
+                            <span>Cards</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              asmrAudio.playWoodTap(3);
+                              onStartMode('scramble', entries);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white border border-[#DCE5D5] text-[#1C2B1E] text-[11px] font-semibold hover:bg-[#F2F6EC] cursor-pointer"
+                          >
+                            <Puzzle className="w-3 h-3 text-[#C27A0A]" />
+                            <span>Scramble</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
       </section>
 
       {/* Bee Tier Selector (One Bee / Two Bee / Three Bee) */}
@@ -437,7 +810,10 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               </button>
             </div>
 
-            <WordCluePanel entry={inspectWord} quizMode={false} />
+            <div className="space-y-4">
+              <WordCluePanel entry={inspectWord} quizMode={false} />
+              <MemoryTrickCard entry={inspectWord} compact />
+            </div>
 
             <div className="mt-6 pt-5 border-t border-[#DCE5D5] flex flex-wrap items-center justify-end gap-3">
               <button
@@ -461,6 +837,16 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {/* Personal CSV / TXT List Import Modal */}
+      {showImportModal && (
+        <PersonalListImportModal
+          editingList={editingPersonalList}
+          onClose={() => {
+            setShowImportModal(false);
+            setEditingPersonalList(null);
+          }}
+        />
       )}
     </div>
   );

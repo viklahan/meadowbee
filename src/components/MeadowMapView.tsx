@@ -105,7 +105,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
       <section className="bg-white border border-[#DCE5D5] rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
           <div className="text-xs font-medium text-[#516354]">
-            {activeChild.name}’s Storybook Adventure · 12 Sequential Stages · 3 Boss Bee Rounds
+            MeadowBee · Part of Beuk Studio · {activeChild.name}’s Storybook Adventure · 12 Stages · 3 Boss Rounds
           </div>
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] text-balance">
             Meadow Spelling Adventure Map

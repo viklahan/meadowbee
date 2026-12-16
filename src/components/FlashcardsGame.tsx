@@ -10,18 +10,26 @@ import {
   Turtle,
   Volume2,
 } from 'lucide-react';
-import type { StageCompletionSummary, StageDefinition, WordEntry } from '../types';
+import type {
+  ActiveRevisionContext,
+  StageCompletionSummary,
+  StageDefinition,
+  WordEntry,
+} from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
 import { maskWordInSentence, speakText, stopSpeaking } from '../utils/speechEngine';
 import { CelebrationPetals } from './MeadowArtwork';
+import { MemoryTrickCard } from './MemoryTrickCard';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
+import { RevisionBanner } from './RevisionBanner';
 
 interface FlashcardsGameProps {
   words: WordEntry[];
   activeStage?: StageDefinition | null;
+  revisionContext?: ActiveRevisionContext | null;
   onBack: () => void;
   onSwitchMode: (mode: 'scramble' | 'voice_bee') => void;
   onNextStage?: () => void;
@@ -30,6 +38,7 @@ interface FlashcardsGameProps {
 export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   words,
   activeStage = null,
+  revisionContext = null,
   onBack,
   onSwitchMode,
   onNextStage,
@@ -51,6 +60,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   const startedAtRef = useRef(Date.now());
   const inputRef = useRef<HTMLInputElement | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
+  const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
 
   const current = words[index];
 
@@ -106,6 +116,15 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
         });
         setStageSummary(summary);
       }
+      if (revisionContext) {
+        revisionContext.onRoundComplete({
+          wordsPracticed: words.length,
+          correctCount: nextCorrect,
+          pointsEarned: nextPoints,
+          cleanFirstTryWordIds: Array.from(cleanFirstTryIdsRef.current),
+        });
+        return;
+      }
       setCompleted(true);
     } else {
       asmrAudio.playPaperFlip();
@@ -126,12 +145,17 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       const firstTry = attemptsOnWord === 0;
       asmrAudio.playSuccessChime(nextCombo);
 
+      if (firstTry) {
+        cleanFirstTryIdsRef.current.add(current.id);
+      }
+
       const res = await recordWordAttempt({
         entry: current,
         correct: true,
         mode: 'flashcards',
         firstTry,
         comboCount: nextCombo,
+        submittedAnswer: cleaned,
       });
 
       const earned = res.award.totalPoints + res.dailyBonusAwarded;
@@ -143,12 +167,14 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       setCorrectCount(nextCorrect);
       setStatus('correct');
       setFeedbackMsg(`Spot on! "${current.word}"`);
+      const comebackTag =
+        res.award.comebackBonus > 0 ? ` · +${res.award.comebackBonus} Comeback Bonus!` : '';
       setPointToast(
         res.dailyBonusAwarded > 0
-          ? `+${earned} pts (includes +${res.dailyBonusAwarded} Daily Bonus!)`
+          ? `+${earned} pts (includes +${res.dailyBonusAwarded} Daily Bonus!)${comebackTag}`
           : res.award.multiplier > 1
-          ? `+${earned} pts · ${res.award.multiplier}x Combo!`
-          : `+${earned} pts`
+          ? `+${earned} pts · ${res.award.multiplier}x Combo!${comebackTag}`
+          : `+${earned} pts${comebackTag}`
       );
 
       advanceTimerRef.current = window.setTimeout(() => {
@@ -168,6 +194,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
         mode: 'flashcards',
         firstTry: false,
         comboCount: 0,
+        submittedAnswer: cleaned,
       });
 
       const startsRight = cleaned.startsWith(current.word[0].toLowerCase());
@@ -291,6 +318,15 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
     <div className="max-w-3xl mx-auto">
       <CelebrationPetals active={status === 'correct'} />
 
+      {revisionContext && (
+        <RevisionBanner
+          revisionContext={revisionContext}
+          currentWord={current}
+          currentIndex={index}
+          totalWords={words.length}
+        />
+      )}
+
       {/* Top HUD */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
         <button
@@ -299,7 +335,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
           className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Meadow</span>
+          <span>{revisionContext ? 'Exit Revision' : 'Back to Meadow'}</span>
         </button>
 
         <div className="flex items-center gap-3 text-sm text-[#516354]">
@@ -343,12 +379,12 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       {/* Tactile 3D Flip Card — Spelling stays hidden until solved */}
       <div className="perspective-1000 mb-6">
         <div
-          className={`relative w-full min-h-[430px] transition-transform duration-500 transform-style-3d ${
+          className={`relative w-full min-h-[470px] transition-transform duration-500 transform-style-3d ${
             flipped ? 'rotate-y-180' : ''
           }`}
         >
           {/* FRONT FACE: Audio Pronunciation + Spell Entry */}
-          <div className="absolute inset-0 backface-hidden bg-white border border-[#DCE5D5] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-[0_8px_24px_rgba(28,43,30,0.05)]">
+          <div className="absolute inset-0 backface-hidden overflow-y-auto bg-white border border-[#DCE5D5] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-[0_8px_24px_rgba(28,43,30,0.05)]">
             <div className="flex items-center justify-between text-xs text-[#516354]">
               <span>
                 {tierInfo.label} · {current.partOfSpeech} · {current.word.length} letters · +{tierInfo.basePoints} pts
@@ -465,14 +501,17 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                 </div>
 
                 {feedbackMsg && (
-                  <div
-                    className={`px-4 py-2.5 rounded-xl text-xs font-semibold border ${
-                      status === 'correct'
-                        ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#2A7D4F]'
-                        : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
-                    }`}
-                  >
-                    {feedbackMsg}
+                  <div className="space-y-2.5">
+                    <div
+                      className={`px-4 py-2.5 rounded-xl text-xs font-semibold border ${
+                        status === 'correct'
+                          ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#2A7D4F]'
+                          : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
+                      }`}
+                    >
+                      {feedbackMsg}
+                    </div>
+                    {status === 'retry' && <MemoryTrickCard entry={current} quizSafe={true} />}
                   </div>
                 )}
               </form>

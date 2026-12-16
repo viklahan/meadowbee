@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BookOpen,
+  Calendar,
   Check,
   Cloud,
   CloudOff,
+  Download,
   ExternalLink,
   Gift,
   KeyRound,
@@ -16,12 +19,20 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import type { BeeTier, ChildProfile, ParentRewardIcon } from '../types';
+import type { BeeTier, ChildProfile, CustomWordList, ParentRewardIcon } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
 import { getTierCounts, TOTAL_WORD_COUNT } from '../data/wordBank';
 import { asmrAudio } from '../utils/asmrAudio';
+import {
+  exportCustomListToCsv,
+  MAX_CUSTOM_LIST_WORDS,
+  MINI_ROUND_SIZE,
+  parseSchoolWordInput,
+  triggerTextDownload,
+} from '../utils/memoryTricks';
 import { ChildAvatarIcon } from './MeadowArtwork';
+import { WordFileDropzone } from './PersonalListImportModal';
 import { PWAInstallButton } from './PWAControls';
 import { HelpTip, Tooltip } from './Tooltip';
 
@@ -54,6 +65,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     allSessionsByChild,
     customRewards,
     rewardClaims,
+    customWordLists,
     signInWithGoogle,
     signOutParent,
     addChildProfile,
@@ -65,6 +77,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     addParentReward,
     deleteParentReward,
     resolveRewardClaim,
+    addCustomWordList,
+    updateCustomWordList,
+    deleteCustomWordList,
   } = useFamily();
 
   const [showAddForm, setShowAddForm] = useState(false);
@@ -92,6 +107,16 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   const [parentNameSaved, setParentNameSaved] = useState(false);
   const [pinDraft, setPinDraft] = useState(settings.parentPin);
   const [pinSavedMsg, setPinSavedMsg] = useState(false);
+
+  // Custom School Spelling Lists builder state
+  const [editingListId, setEditingListId] = useState<string | null>(null);
+  const [listTitle, setListTitle] = useState('');
+  const [listChildId, setListChildId] = useState<string>('all');
+  const [listTestDate, setListTestDate] = useState('');
+  const [listWordsRaw, setListWordsRaw] = useState('');
+  const [listSavedBanner, setListSavedBanner] = useState<string | null>(null);
+
+  const parsedSchoolPreview = useMemo(() => parseSchoolWordInput(listWordsRaw), [listWordsRaw]);
 
   const pendingClaims = useMemo(
     () => rewardClaims.filter((c) => c.status === 'pending'),
@@ -236,13 +261,62 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     setRewardCost(150);
   };
 
+  const resetSchoolListForm = () => {
+    setEditingListId(null);
+    setListTitle('');
+    setListChildId('all');
+    setListTestDate('');
+    setListWordsRaw('');
+  };
+
+  const startEditSchoolList = (list: CustomWordList) => {
+    setEditingListId(list.id);
+    setListTitle(list.title);
+    setListChildId(list.childId);
+    setListTestDate(list.testDate);
+    setListWordsRaw(
+      list.words
+        .map((w) => (w.customHint ? `${w.word} - ${w.customHint}` : w.word))
+        .join('\n')
+    );
+  };
+
+  const handleSaveSchoolList = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!listTitle.trim() || parsedSchoolPreview.items.length === 0) return;
+
+    if (editingListId) {
+      await updateCustomWordList(editingListId, {
+        title: listTitle,
+        childId: listChildId,
+        testDate: listTestDate,
+        words: parsedSchoolPreview.items,
+      });
+      setListSavedBanner(`Updated “${listTitle.trim()}” (${parsedSchoolPreview.items.length} words).`);
+    } else {
+      await addCustomWordList({
+        title: listTitle,
+        childId: listChildId,
+        testDate: listTestDate,
+        words: parsedSchoolPreview.items,
+        createdBy: 'parent',
+      });
+      setListSavedBanner(
+        `Saved “${listTitle.trim()}” (${parsedSchoolPreview.items.length} words) for kids to practice right away.`
+      );
+    }
+
+    resetSchoolListForm();
+    window.setTimeout(() => setListSavedBanner(null), 2800);
+  };
+
   return (
     <div className="space-y-8">
       {/* Top Parent Hub Header & Cloud Sync Banner */}
       <section className="bg-white border border-[#DCE5D5] rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
           <div className="text-xs font-medium text-[#516354] mb-1">
-            Parent Hub · Family Progress Tracker & Cloud Sync
+            MeadowBee · Part of Beuk Studio · Parent Hub &amp; Cloud Sync
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E]">
             Progress Overview for {activeChild.name}
@@ -923,6 +997,319 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           </div>
         </div>
       </section>
+
+      {/* Custom School Spelling Lists Builder & Manager */}
+      <section className="grid lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-[#1C2B1E]">
+                <BookOpen className="w-4 h-4 text-[#2A7D4F]" />
+                <h3 className="font-display text-lg font-bold">
+                  Custom School Spelling Lists
+                </h3>
+                <HelpTip
+                  align="left"
+                  text="Upload a .CSV or .TXT file or paste weekly teacher spelling lists here (up to 100 words). Lists over 10 words auto-split into bite-sized 10-word Mini Rounds—100% offline with zero AI latency."
+                />
+              </div>
+              <p className="text-xs text-[#516354] mt-0.5">
+                Import CSV/TXT files or paste up to 100 words for one child or all kids — ready instantly in Voice Bee, Flash Cards, and Scramble.
+              </p>
+            </div>
+            {editingListId && (
+              <button
+                type="button"
+                onClick={resetSchoolListForm}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F2F6EC] border border-[#DCE5D5] text-xs font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel Edit</span>
+              </button>
+            )}
+          </div>
+
+          <form
+            onSubmit={(e) => void handleSaveSchoolList(e)}
+            className="space-y-4 p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5]"
+          >
+            <div className="grid sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-5">
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+                  List Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={80}
+                  value={listTitle}
+                  onChange={(e) => setListTitle(e.target.value)}
+                  placeholder="e.g., Grade 3 · Week 14 Test"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+                  Assign To
+                </label>
+                <select
+                  value={listChildId}
+                  onChange={(e) => setListChildId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                >
+                  <option value="all">All Kids</option>
+                  {childrenList.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} only
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+                  Test Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={listTestDate}
+                  onChange={(e) => setListTestDate(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <WordFileDropzone
+              compact
+              onFileLoaded={(content, suggestedTitle) => {
+                setListWordsRaw(content);
+                if (!listTitle.trim() && suggestedTitle) {
+                  setListTitle(suggestedTitle);
+                }
+              }}
+            />
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="text-xs font-semibold text-[#1C2B1E]">
+                  Spelling Words (CSV, TXT, comma, or new line · up to {MAX_CUSTOM_LIST_WORDS} words)
+                </label>
+                <span className="font-mono text-[11px] text-[#516354] tabular-nums">
+                  {parsedSchoolPreview.items.length}/{MAX_CUSTOM_LIST_WORDS} words
+                </span>
+              </div>
+              <textarea
+                rows={4}
+                value={listWordsRaw}
+                onChange={(e) => setListWordsRaw(e.target.value)}
+                placeholder={'photosynthesis, chlorophyll, habitat\nOR CSV columns: word, hint\nnecessary, 1 collar and 2 sleeves'}
+                className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono leading-relaxed resize-y"
+              />
+              {parsedSchoolPreview.items.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#516354]">
+                  <span className="font-mono tabular-nums">
+                    <strong className="text-[#2A7D4F]">
+                      {parsedSchoolPreview.matchedDictionaryCount}
+                    </strong>{' '}
+                    matched Merriam-Webster ·{' '}
+                    <strong className="text-[#C27A0A]">
+                      {parsedSchoolPreview.enrichedOfflineCount}
+                    </strong>{' '}
+                    enriched offline
+                    {parsedSchoolPreview.items.length > MINI_ROUND_SIZE && (
+                      <>
+                        {' '}·{' '}
+                        <strong className="text-[#1C2B1E]">
+                          {Math.ceil(parsedSchoolPreview.items.length / MINI_ROUND_SIZE)} mini rounds of {MINI_ROUND_SIZE}
+                        </strong>
+                      </>
+                    )}
+                  </span>
+                  {parsedSchoolPreview.truncatedCount > 0 ? (
+                    <span className="text-[#C27A0A] font-medium">
+                      Kept first {MAX_CUSTOM_LIST_WORDS} ({parsedSchoolPreview.truncatedCount} extra trimmed)
+                    </span>
+                  ) : (
+                    <span>Ready instantly offline with syllables &amp; memory tricks</span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium text-[#516354]">Sample lists:</span>
+                {[
+                  {
+                    label: 'Science Week (8 words)',
+                    title: 'Science Week · Plants & Weather',
+                    words:
+                      'photosynthesis - how green plants turn sunlight into food\nchlorophyll\nhabitat\nevaporation\nprecipitation\necosystem\npollinator\natmosphere',
+                  },
+                  {
+                    label: 'Classic Tricky Words (8 words)',
+                    title: 'Friday Quiz · Classic Tricky Words',
+                    words:
+                      'because, necessary, separate, friend, wednesday, rhythm, calendar, tomorrow',
+                  },
+                ].map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() => {
+                      setEditingListId(null);
+                      setListTitle(tpl.title);
+                      setListWordsRaw(tpl.words);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-[#DCE5D5] text-[11px] font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] hover:border-[#EFE0B8] transition-colors cursor-pointer"
+                  >
+                    + {tpl.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="submit"
+                disabled={!listTitle.trim() || parsedSchoolPreview.items.length === 0}
+                className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{editingListId ? 'Update School List' : 'Save School List'}</span>
+              </button>
+            </div>
+
+            {listSavedBanner && (
+              <div className="text-xs font-semibold text-[#2A7D4F]">{listSavedBanner}</div>
+            )}
+          </form>
+        </div>
+
+        {/* Saved Custom School & Personal Spelling Lists */}
+        <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-4">
+          <div>
+            <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+              Active School &amp; Personal Lists ({customWordLists.length})
+            </h3>
+            <p className="text-xs text-[#516354] mt-0.5">
+              Includes parent-assigned school lists and personal CSV/TXT lists kids imported on their own profile.
+            </p>
+          </div>
+
+          {customWordLists.length === 0 ? (
+            <div className="py-10 px-4 text-center text-xs text-[#516354] bg-[#FBFDF7] rounded-xl border border-[#EDF3E7] space-y-1.5">
+              <div className="font-semibold text-[#1C2B1E]">No school or personal lists yet</div>
+              <p>
+                Upload a CSV/TXT file or paste this week’s words on the left—or try a 1-click sample list to preview how kids study offline.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+              {customWordLists.map((list) => {
+                const assignedLabel =
+                  list.childId === 'all'
+                    ? 'All Kids'
+                    : childrenList.find((c) => c.id === list.childId)?.name || 'Assigned Child';
+                const originLabel = list.createdBy === 'kid' ? 'Kid Personal' : 'Parent';
+                const roundCount = Math.ceil(list.words.length / MINI_ROUND_SIZE);
+                return (
+                  <div
+                    key={list.id}
+                    className={`p-4 rounded-xl border transition-colors space-y-2 ${
+                      editingListId === list.id
+                        ? 'bg-[#FEF5DF]/60 border-[#E09114]'
+                        : 'bg-[#FBFDF7] border-[#DCE5D5]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-display font-bold text-sm text-[#1C2B1E] truncate">
+                          {list.title}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#516354] font-mono tabular-nums mt-0.5">
+                          <span>{list.words.length} words</span>
+                          {roundCount > 1 && (
+                            <>
+                              <span>·</span>
+                              <span className="text-[#2A7D4F] font-semibold">
+                                {roundCount} rounds
+                              </span>
+                            </>
+                          )}
+                          <span>·</span>
+                          <span>{assignedLabel}</span>
+                          <span>·</span>
+                          <span className={list.createdBy === 'kid' ? 'text-[#1F6899] font-semibold' : ''}>
+                            {originLabel}
+                          </span>
+                          {list.testDate && (
+                            <>
+                              <span>·</span>
+                              <span className="inline-flex items-center gap-1 text-[#C27A0A]">
+                                <Calendar className="w-3 h-3" />
+                                {list.testDate}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Tooltip content="Export this list as a CSV file" align="right">
+                          <button
+                            type="button"
+                            aria-label={`Export ${list.title} as CSV`}
+                            onClick={() => {
+                              asmrAudio.playWoodTap(1);
+                              const slug =
+                                list.title
+                                  .toLowerCase()
+                                  .replace(/[^a-z0-9]+/g, '-')
+                                  .replace(/^-|-$/g, '') || 'spelling-list';
+                              triggerTextDownload(
+                                `${slug}.csv`,
+                                exportCustomListToCsv(list),
+                                'text/csv;charset=utf-8'
+                              );
+                            }}
+                            className="w-8 h-8 rounded-lg text-[#516354] hover:text-[#1F6899] hover:bg-[#EAF4FB] flex items-center justify-center cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                        </Tooltip>
+                        <Tooltip content="Edit this spelling list" align="right">
+                          <button
+                            type="button"
+                            aria-label={`Edit ${list.title}`}
+                            onClick={() => startEditSchoolList(list)}
+                            className="w-8 h-8 rounded-lg text-[#516354] hover:text-[#2A7D4F] hover:bg-[#E8F5EC] flex items-center justify-center cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </Tooltip>
+                        <Tooltip content="Delete this spelling list" align="right">
+                          <button
+                            type="button"
+                            aria-label={`Delete ${list.title}`}
+                            onClick={() => {
+                              if (editingListId === list.id) resetSchoolListForm();
+                              void deleteCustomWordList(list.id);
+                            }}
+                            className="w-8 h-8 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </Tooltip>
+                      </div>
+                    </div>
+                    <div className="text-xs text-[#516354] leading-relaxed line-clamp-2">
+                      {list.words.map((w) => w.word).join(' · ')}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Family Real-World Rewards Manager & Child Redemption Queue */}
       <section className="grid lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-5">

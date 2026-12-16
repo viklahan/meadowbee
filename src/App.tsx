@@ -13,7 +13,7 @@ import {
 import type { NavTab, PracticeMode, StageDefinition, WordEntry } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FamilyProvider, useFamily } from './context/FamilyContext';
-import { buildDailyWordList } from './data/wordBank';
+import { buildDailyWordList, TOTAL_WORD_COUNT } from './data/wordBank';
 import { getStageWords, MEADOW_STAGES } from './data/stagesAndGifts';
 import { asmrAudio } from './utils/asmrAudio';
 import { DailyMeadowView } from './components/DailyMeadowView';
@@ -57,6 +57,8 @@ const MeadowBeeShell: React.FC = () => {
     asmrAudio.playWoodTap(2);
     setActiveGameMode(null);
     setActiveStage(null);
+    // Leaving the Parent Hub re-locks it, so a child can't wander back in unlocked.
+    if (tab !== 'parent') setParentUnlocked(false);
     if (tab === 'parent') {
       if (parentUnlocked) {
         setActiveTab('parent');
@@ -259,7 +261,7 @@ const MeadowBeeShell: React.FC = () => {
       <footer className="border-t border-[#DCE5D5] bg-[#F2F6EC]/60 mt-8 mb-16 md:mb-0">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#516354]">
           <div>
-            MeadowBee · Kid-Safe Spelling Bee Practice · 4,000-Word Merriam-Webster Unabridged Curriculum
+            MeadowBee · Kid-Safe Spelling Bee Practice · {TOTAL_WORD_COUNT} hand-written practice words
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <PWAInstallButton variant="compact" />

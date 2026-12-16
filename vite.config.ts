@@ -18,7 +18,7 @@ export default defineConfig(() => {
           name: 'MeadowBee Spelling',
           short_name: 'MeadowBee',
           description:
-            'Kid-safe sunny storybook spelling bee app with 4,000 Merriam-Webster words, voice recognition, stage map, rewards vault, and Parent Hub.',
+            'Kid-safe sunny storybook spelling bee practice app with voice recognition, stage map, rewards vault, and Parent Hub.',
           theme_color: '#FBFDF7',
           background_color: '#FBFDF7',
           display: 'standalone',

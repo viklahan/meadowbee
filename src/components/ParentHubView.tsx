@@ -16,7 +16,7 @@ import {
 import type { BeeTier, ParentRewardIcon } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
-import { getTierCounts, TOTAL_WORD_COUNT } from '../data/wordBank';
+import { getTierCounts, HIDDEN_GENERATED_WORD_COUNT, TOTAL_WORD_COUNT } from '../data/wordBank';
 import { asmrAudio } from '../utils/asmrAudio';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { PWAInstallButton } from './PWAControls';
@@ -43,6 +43,8 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     user,
     cloudSyncing,
     authError,
+    syncError,
+    clearSyncError,
     settings,
     childrenList,
     activeChild,
@@ -62,6 +64,8 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     deleteParentReward,
     resolveRewardClaim,
   } = useFamily();
+  // Two-tap confirm: deleting a profile wipes that child's progress for good.
+  const [confirmDeleteChildId, setConfirmDeleteChildId] = useState<string | null>(null);
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
@@ -243,6 +247,22 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
       )}
 
+      {syncError && (
+        <div
+          role="status"
+          className="p-4 rounded-xl bg-[#FEF5DF] border border-[#EFE0B8] text-xs text-[#5C3D05] flex items-center justify-between gap-3"
+        >
+          <span>{syncError}</span>
+          <button
+            type="button"
+            onClick={clearSyncError}
+            className="shrink-0 font-semibold underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Child Profile Selector & Management */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -257,7 +277,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           </button>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {childrenList.map((child) => {
             const isSelected = child.id === activeChild.id;
             const cRank = getMeadowRank(child.points);
@@ -281,17 +301,38 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   </div>
                 </div>
                 {childrenList.length > 1 && (
-                  <Tooltip content="Remove this child profile">
+                  <Tooltip
+                    content={
+                      confirmDeleteChildId === child.id
+                        ? `Tap again to permanently delete ${child.name}'s profile and progress`
+                        : 'Remove this child profile'
+                    }
+                  >
                     <button
                       type="button"
-                      aria-label={`Remove ${child.name}`}
+                      aria-label={
+                        confirmDeleteChildId === child.id
+                          ? `Confirm: permanently remove ${child.name}`
+                          : `Remove ${child.name}`
+                      }
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (confirmDeleteChildId !== child.id) {
+                          setConfirmDeleteChildId(child.id);
+                          return;
+                        }
+                        setConfirmDeleteChildId(null);
                         void deleteChildProfile(child.id);
                       }}
-                      className="w-8 h-8 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center cursor-pointer"
+                      onBlur={() => setConfirmDeleteChildId((id) => (id === child.id ? null : id))}
+                      className={`h-8 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
+                        confirmDeleteChildId === child.id
+                          ? 'px-2 bg-[#D95B43] text-white text-[11px] font-semibold'
+                          : 'w-8 text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8]'
+                      }`}
                     >
                       <Trash2 className="w-4 h-4" />
+                      {confirmDeleteChildId === child.id && <span>Sure?</span>}
                     </button>
                   </Tooltip>
                 )}
@@ -432,8 +473,8 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
       </section>
 
-      {/* Two-Column Analytics: 7-Day Points Chart + 4,000-Word Tier Mastery */}
-      <section className="grid lg:grid-cols-12 gap-6">
+      {/* Two-Column Analytics: 7-Day Points Chart + Tier Mastery */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* 7-Day Points & Words Chart */}
         <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6">
           <div className="flex items-center justify-between mb-5">
@@ -478,10 +519,10 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-6 flex flex-col justify-between gap-6">
           <div>
             <h3 className="font-display text-lg font-bold text-[#1C2B1E] mb-1">
-              4,000-Word Tier Progress
+              Tier Progress
             </h3>
             <p className="text-xs text-[#516354] mb-4">
-              Mastery across Merriam-Webster Unabridged One, Two & Three Bee tiers
+              Mastery across One, Two & Three Bee tiers
             </p>
 
             <div className="space-y-4">
@@ -541,7 +582,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       </section>
 
       {/* Tricky Words Table + Parent PIN & Merriam-Webster Reference */}
-      <section className="grid lg:grid-cols-12 gap-6">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 bg-white border border-[#DCE5D5] rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -654,11 +695,24 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
           <div className="bg-[#F2F6EC] border border-[#DCE5D5] rounded-2xl p-5 space-y-2">
             <h3 className="font-display text-sm font-bold text-[#1C2B1E]">
-              Official Curriculum Source
+              About the Word List
             </h3>
             <p className="text-xs text-[#516354] leading-relaxed">
-              MeadowBee’s 4,000-word One Bee, Two Bee, and Three Bee progression follows the Scripps *Words of the Champions* study structure paired with Merriam-Webster Unabridged reference standards.
+              MeadowBee currently includes {TOTAL_WORD_COUNT} hand-written practice words ({HIDDEN_GENERATED_WORD_COUNT.toLocaleString()} auto-generated entries with placeholder definitions are hidden).
+              These are <strong>not</strong> the official contest list, and the definitions have not yet been checked against Merriam-Webster.
             </p>
+            <p className="text-xs text-[#516354] leading-relaxed">
+              Official study words (the School Spelling Bee Study List and <em>Words of the Champions</em>) come from Scripps, with Merriam-Webster Unabridged as the official dictionary. Check with your child’s school which list their bee uses.
+            </p>
+            <a
+              href="https://spellingbee.com/resources"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F6899] hover:underline pt-1 mr-4"
+            >
+              <span>Scripps study resources</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
             <a
               href="https://unabridged.merriam-webster.com/"
               target="_blank"
@@ -672,7 +726,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
       </section>
       {/* Family Real-World Rewards Manager & Child Redemption Queue */}
-      <section className="grid lg:grid-cols-12 gap-6">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -690,7 +744,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
           <form
             onSubmit={(e) => void handleAddReward(e)}
-            className="grid sm:grid-cols-12 gap-3 p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] items-end"
+            className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] items-end"
           >
             <div className="sm:col-span-5">
               <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Reward Title</label>

@@ -69,6 +69,8 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   const [completed, setCompleted] = useState(false);
 
   const startedAtRef = useRef(Date.now());
+  // Synchronous re-entry lock for check/advance (state guards lag one render).
+  const busyRef = useRef(false);
   const current = words[index];
 
   useEffect(() => {
@@ -100,6 +102,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
       const targetTile = placed[placedIdx];
       if (!targetTile) return;
       asmrAudio.playWoodTap(0);
+      if (feedback.kind === 'retry') setFeedback({ kind: 'idle', message: '' });
       setPlaced((prev) => prev.filter((_, i) => i !== placedIdx));
       setTiles((prev) => prev.map((t) => (t.id === targetTile.id ? { ...t, used: false } : t)));
     },
@@ -136,6 +139,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
     if (!matchTile) return;
 
     asmrAudio.playHoneyPlop();
+    if (feedback.kind === 'retry') setFeedback({ kind: 'idle', message: '' });
     setTiles(workingTiles.map((t) => (t.id === matchTile.id ? { ...t, used: true } : t)));
     setPlaced([...workingPlaced, matchTile]);
     setAttemptsOnWord((a) => a + 1);
@@ -145,6 +149,9 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
     if (!current || feedback.kind === 'success') return;
     const attempt = placed.map((t) => t.char).join('');
     if (attempt.length < current.word.length) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
 
     const isCorrect = attempt.toLowerCase() === current.word.toLowerCase();
     if (isCorrect) {
@@ -191,6 +198,9 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
         message: 'Almost! Tap any tile to move it back, listen closely, or use Reveal Letter.',
       });
     }
+    } finally {
+      busyRef.current = false;
+    }
   }, [
     attemptsOnWord,
     combo,
@@ -214,6 +224,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (completed || !current) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
 
       if (e.key === 'Backspace' && placed.length > 0 && feedback.kind !== 'success') {
         e.preventDefault();
@@ -234,6 +245,16 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   }, [completed, current, feedback.kind, handlePickTile, handleRemovePlaced, placed.length, tiles]);
 
   const handleNextWord = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await advanceWord();
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  const advanceWord = async () => {
     if (index + 1 >= words.length) {
       const durationSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
       await recordPracticeSession({
@@ -422,6 +443,8 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                 ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#1C2B1E]'
                 : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
             }`}
+            role="status"
+            aria-live="polite"
           >
             <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-sm">
               <span>{feedback.message}</span>
@@ -447,6 +470,9 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
         {/* Wooden Letter Tile Tray */}
         {feedback.kind !== 'success' ? (
           <>
+            <p className="text-center text-xs text-[#516354] mb-2">
+              Tap the tiles in order (or type on a keyboard). The word checks itself when every box is full. Tap a placed letter to send it back.
+            </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5 p-5 rounded-2xl bg-[#F2F6EC] border border-[#DCE5D5] mb-6">
               {tiles.map((tile) => (
                 <button

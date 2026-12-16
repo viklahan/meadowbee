@@ -101,7 +101,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({ onLaunchGame
             </button>
           </Tooltip>
 
-          <div className="inline-flex items-center gap-1 p-1 bg-[#F2F6EC] border border-[#DCE5D5] rounded-xl">
+          <div className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 bg-[#F2F6EC] border border-[#DCE5D5] rounded-xl">
             {(
               [
                 { id: 'daily', label: `Daily List (${dailyWords.length})` },
@@ -131,7 +131,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({ onLaunchGame
       </div>
 
       {/* 3 Mini-Game Cards */}
-      <div className="grid md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {games.map((g) => (
           <div
             key={g.mode}
@@ -179,7 +179,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({ onLaunchGame
             How Spelling Points Work
           </h3>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs text-[#516354]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs text-[#516354]">
           <div>
             <div className="font-mono font-bold text-[#1C2B1E] mb-0.5">One / Two / Three Bee</div>
             <p>Earn +10, +20, or +30 base points for every word spelled accurately.</p>

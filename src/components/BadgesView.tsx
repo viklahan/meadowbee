@@ -252,7 +252,7 @@ export const BadgesView: React.FC = () => {
               Your Treasure Chest locker is waiting for its first gift! Earn Spelling Points or clear a Boss Stage on the Meadow Map to collect treasures.
             </div>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {visibleGifts.map((gift) => {
                 const isOwned = ownedGiftSet.has(gift.id);
                 const isWearable = gift.category === 'costume' || Boolean(gift.wearable);
@@ -380,7 +380,7 @@ export const BadgesView: React.FC = () => {
               No family rewards are listed yet. Parents can add custom real-world rewards in the Parent Hub!
             </div>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {activeParentRewards.map((reward) => {
                 const canAfford = availablePoints >= reward.costPoints;
                 return (
@@ -483,7 +483,7 @@ export const BadgesView: React.FC = () => {
             <h2 className="font-display text-xl font-bold text-[#1C2B1E] mb-4">
               Meadow Rank Ladder
             </h2>
-            <div className="grid sm:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
               {MEADOW_RANKS.map((rank) => {
                 const reached = activeChild.points >= rank.minPoints;
                 const isCurrent = rank.name === currentRank.name;
@@ -559,7 +559,7 @@ export const BadgesView: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {visibleBadges.map(({ badge, currentVal, unlocked, pct }) => (
                 <div
                   key={badge.id}

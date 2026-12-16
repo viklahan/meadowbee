@@ -1,4 +1,5 @@
 import type { BeeTier, ChildProfile, WordEntry, WordProgress } from '../types';
+import { getTodayDateKey } from './badgesAndRanks';
 import { FEATURED_WORDS, type CuratedWordSeed } from './featuredWords';
 import { buildRawTierLists } from './lexiconRaw';
 import { enrichWordEntry } from './wordEnricher';
@@ -18,6 +19,15 @@ for (const item of FEATURED_WORDS) {
 
 const rawTiers = buildRawTierLists(featuredOne, featuredTwo, featuredThree);
 
+/**
+ * Only words whose content is real (contentSource 'curated') are shown to the child.
+ * The ~3,900 'generated' entries carry template/regex placeholder definitions,
+ * parts of speech, pronunciations and origins — practicing on those would teach wrong
+ * answers to the exact questions a speller may ask the pronouncer. Flip to true only
+ * for debugging; the real fix is importing a sourced list (see docs/WORD_SOURCES.md).
+ */
+export const INCLUDE_GENERATED_WORDS = false;
+
 const allWords: WordEntry[] = [];
 const byId = new Map<string, WordEntry>();
 const byTier: Record<BeeTier, WordEntry[]> = {
@@ -25,16 +35,25 @@ const byTier: Record<BeeTier, WordEntry[]> = {
   two_bee: [],
   three_bee: [],
 };
+let generatedHidden = 0;
 
 let globalIndex = 0;
 
 function pushTier(words: string[], tier: BeeTier) {
   for (const w of words) {
     const curated = featuredMap.get(w);
-    const entry = enrichWordEntry(w, tier, globalIndex++, curated);
+    // Index is still consumed for every word so IDs (w_0001_clover…) stay stable for
+    // progress already saved on devices and in Firestore.
+    // A curated entry's own tier wins: the raw lexicon de-dupes first-come, which filed
+    // e.g. "flamingo"/"gondola" (curated Two Bee) under One Bee.
+    const entry = enrichWordEntry(w, curated?.tier ?? tier, globalIndex++, curated);
+    if (entry.contentSource === 'generated' && !INCLUDE_GENERATED_WORDS) {
+      generatedHidden++;
+      continue;
+    }
     allWords.push(entry);
     byId.set(entry.id, entry);
-    byTier[tier].push(entry);
+    byTier[entry.tier].push(entry);
   }
 }
 
@@ -46,6 +65,8 @@ export const WORD_BANK: WordEntry[] = allWords;
 export const WORD_BANK_BY_TIER: Record<BeeTier, WordEntry[]> = byTier;
 
 export const TOTAL_WORD_COUNT = WORD_BANK.length;
+/** How many placeholder-content words are hidden (for honest UI copy). */
+export const HIDDEN_GENERATED_WORD_COUNT = generatedHidden;
 
 export function getWordById(id: string): WordEntry | undefined {
   return byId.get(id);
@@ -82,6 +103,15 @@ export function buildDailyWordList(
   // 1. Parent-assigned focus words
   for (const wordId of child.focusWordIds) {
     pushIfNew(byId.get(wordId));
+  }
+
+  // 1b. Words already completed TODAY stay on today's list (with their check-marks).
+  // Without this, a word mastered on its first try drops out at step 3 and a new word
+  // slides in, so the list reshuffles under the child and never "finishes".
+  if (child.dailyCompletedDate === getTodayDateKey()) {
+    for (const wordId of child.dailyCompletedWordIds) {
+      pushIfNew(byId.get(wordId));
+    }
   }
 
   // 2. Words needing review ('practicing' in active tier first, then any tier)

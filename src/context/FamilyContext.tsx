@@ -18,7 +18,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, googleProvider, OperationType, reportFirestoreError } from '../firebase';
 import type {
   BadgeDefinition,
   BeeTier,
@@ -178,6 +178,25 @@ function isYesterday(dateKey: string, todayKey: string): boolean {
   return diffDays === 1;
 }
 
+/**
+ * useState + a ref that is updated SYNCHRONOUSLY on every set. Async handlers read the
+ * ref, so back-to-back calls (double-taps, session→stage completion) always see the
+ * latest value instead of the value from the last render.
+ */
+function useSyncedState<T>(
+  initial: T
+): [T, (next: React.SetStateAction<T>) => void, React.MutableRefObject<T>] {
+  const [state, setState] = useState<T>(initial);
+  const ref = useRef<T>(state);
+  const set = useCallback((next: React.SetStateAction<T>) => {
+    const value =
+      typeof next === 'function' ? (next as (prev: T) => T)(ref.current) : next;
+    ref.current = value;
+    setState(value);
+  }, []);
+  return [state, set, ref];
+}
+
 export interface RecordWordResult {
   award: PointAwardBreakdown;
   dailyBonusAwarded: number;
@@ -189,6 +208,9 @@ interface FamilyContextValue {
   authReady: boolean;
   cloudSyncing: boolean;
   authError: string | null;
+  /** Last background cloud-sync failure (null when healthy). Shown in the Parent Hub. */
+  syncError: string | null;
+  clearSyncError: () => void;
   settings: ParentSettings;
   childrenList: ChildProfile[];
   activeChild: ChildProfile;
@@ -261,47 +283,51 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [settings, setSettings] = useState<ParentSettings>(initialLocal.settings);
-  const [childrenList, setChildrenList] = useState<ChildProfile[]>(initialLocal.children);
-  const [progressByChild, setProgressByChild] = useState<Record<string, Record<string, WordProgress>>>(
-    initialLocal.progressByChild
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  // State + synchronously-updated refs (see useSyncedState) for async handlers.
+  const [settings, setSettings, settingsRef] = useSyncedState<ParentSettings>(initialLocal.settings);
+  const [childrenList, setChildrenList, childrenRef] = useSyncedState<ChildProfile[]>(
+    initialLocal.children
   );
-  const [sessionsByChild, setSessionsByChild] = useState<Record<string, PracticeSession[]>>(
-    initialLocal.sessionsByChild
-  );
-  const [customRewards, setCustomRewards] = useState<ParentReward[]>(
+  const [progressByChild, setProgressByChild, progressRef] = useSyncedState<
+    Record<string, Record<string, WordProgress>>
+  >(initialLocal.progressByChild);
+  const [sessionsByChild, setSessionsByChild, sessionsRef] = useSyncedState<
+    Record<string, PracticeSession[]>
+  >(initialLocal.sessionsByChild);
+  const [customRewards, setCustomRewards, rewardsRef] = useSyncedState<ParentReward[]>(
     initialLocal.customRewards || DEFAULT_PARENT_REWARDS
   );
-  const [rewardClaims, setRewardClaims] = useState<RewardClaim[]>(initialLocal.rewardClaims || []);
+  const [rewardClaims, setRewardClaims, claimsRef] = useSyncedState<RewardClaim[]>(
+    initialLocal.rewardClaims || []
+  );
   const [recentBadgeUnlock, setRecentBadgeUnlock] = useState<BadgeDefinition | null>(null);
 
-  // Refs to access latest state cleanly inside async handlers
-  const childrenRef = useRef(childrenList);
-  const progressRef = useRef(progressByChild);
-  const sessionsRef = useRef(sessionsByChild);
-  const settingsRef = useRef(settings);
-  const rewardsRef = useRef(customRewards);
-  const claimsRef = useRef(rewardClaims);
-
   useEffect(() => {
-    childrenRef.current = childrenList;
-  }, [childrenList]);
-  useEffect(() => {
-    progressRef.current = progressByChild;
-  }, [progressByChild]);
-  useEffect(() => {
-    sessionsRef.current = sessionsByChild;
-  }, [sessionsByChild]);
-  useEffect(() => {
-    settingsRef.current = settings;
     asmrAudio.setEnabled(settings.soundEnabled);
-  }, [settings]);
-  useEffect(() => {
-    rewardsRef.current = customRewards;
-  }, [customRewards]);
-  useEffect(() => {
-    claimsRef.current = rewardClaims;
-  }, [rewardClaims]);
+  }, [settings.soundEnabled]);
+
+  const reportSyncFailure = useCallback(
+    (err: unknown, op: OperationType, path: string | null) => {
+      setSyncError(reportFirestoreError(err, op, path));
+    },
+    []
+  );
+
+  /**
+   * Fire-and-forget cloud write. Local state is already updated optimistically, so the
+   * caller must never wait on the network: Firestore write promises only resolve on
+   * server ack, which would freeze a game round while offline.
+   */
+  const syncToCloud = useCallback(
+    (op: OperationType, path: string | null, task: () => Promise<unknown>) => {
+      void task()
+        .then(() => setSyncError(null))
+        .catch((err) => reportSyncFailure(err, op, path));
+    },
+    [reportSyncFailure]
+  );
 
   // Persist local snapshot as fast offline cache + guest store
   useEffect(() => {
@@ -480,7 +506,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             query(
               collection(db, `users/${uid}/children/${child.id}/wordProgress`),
               where('ownerId', '==', uid),
-              limit(500)
+              limit(5000)
             )
           );
           const mapForChild: Record<string, WordProgress> = {};
@@ -503,7 +529,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             query(
               collection(db, `users/${uid}/children/${child.id}/sessions`),
               where('ownerId', '==', uid),
-              limit(100)
+              limit(1000)
             )
           );
           const listForChild: PracticeSession[] = [];
@@ -572,7 +598,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setProgressByChild(nextProgressMap);
       setSessionsByChild(nextSessionsMap);
     } catch (error) {
-      handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+      reportSyncFailure(error, OperationType.GET, `users/${uid}`);
     } finally {
       setCloudSyncing(false);
     }
@@ -631,7 +657,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         void updateDoc(doc(db, 'users', user.uid), {
           activeChildId: childId.slice(0, 64),
           updatedAt: serverTimestamp(),
-        }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+        }).catch((err) => reportSyncFailure(err, OperationType.UPDATE, path));
       }
     },
     [user]
@@ -647,7 +673,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       void updateDoc(doc(db, 'users', user.uid), {
         soundEnabled: nextEnabled,
         updatedAt: serverTimestamp(),
-      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+      }).catch((err) => reportSyncFailure(err, OperationType.UPDATE, path));
     }
   }, [user]);
 
@@ -657,14 +683,12 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setSettings((prev) => ({ ...prev, parentPin: newPin }));
       if (user) {
         const path = `users/${user.uid}`;
-        try {
+        syncToCloud(OperationType.UPDATE, path, async () => {
           await updateDoc(doc(db, 'users', user.uid), {
             parentPin: newPin,
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, path);
-        }
+        });
       }
     },
     [user]
@@ -700,7 +724,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user) {
         const path = `users/${user.uid}/children/${childId}`;
-        try {
+        syncToCloud(OperationType.CREATE, path, async () => {
           await setDoc(doc(db, 'users', user.uid, 'children', childId), {
             ownerId: user.uid,
             name: newChild.name,
@@ -729,9 +753,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             activeChildId: childId,
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, path);
-        }
+        });
       }
     },
     [user]
@@ -756,14 +778,12 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user) {
         const path = `users/${user.uid}/children/${childId}`;
-        try {
+        syncToCloud(OperationType.UPDATE, path, async () => {
           await updateDoc(doc(db, 'users', user.uid, 'children', childId), {
             ...sanitizedPatch,
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, path);
-        }
+        });
       }
     },
     [user]
@@ -781,15 +801,13 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user) {
         const path = `users/${user.uid}/children/${childId}`;
-        try {
+        syncToCloud(OperationType.DELETE, path, async () => {
           await deleteDoc(doc(db, 'users', user.uid, 'children', childId));
           await updateDoc(doc(db, 'users', user.uid), {
             activeChildId: nextActiveId,
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.DELETE, path);
-        }
+        });
       }
     },
     [user]
@@ -918,7 +936,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (user) {
         const wpPath = `users/${user.uid}/children/${child.id}/wordProgress/${params.entry.id}`;
         const childPath = `users/${user.uid}/children/${child.id}`;
-        try {
+        syncToCloud(OperationType.WRITE, existingWp ? childPath : wpPath, async () => {
           const wpDocRef = doc(db, 'users', user.uid, 'children', child.id, 'wordProgress', params.entry.id);
           if (existingWp) {
             await updateDoc(wpDocRef, {
@@ -955,9 +973,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             dailyCompletedDate: candidateChild.dailyCompletedDate,
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.WRITE, existingWp ? childPath : wpPath);
-        }
+        });
       }
 
       return { award, dailyBonusAwarded, newlyUnlockedBadges };
@@ -1015,7 +1031,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user) {
         const sessPath = `users/${user.uid}/children/${child.id}/sessions/${sessionId}`;
-        try {
+        syncToCloud(OperationType.CREATE, sessPath, async () => {
           await setDoc(doc(db, 'users', user.uid, 'children', child.id, 'sessions', sessionId), {
             ownerId: user.uid,
             childId: child.id,
@@ -1034,9 +1050,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               updatedAt: serverTimestamp(),
             });
           }
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, sessPath);
-        }
+        });
       }
     },
     [user]
@@ -1104,7 +1118,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user && passed) {
         const childPath = `users/${user.uid}/children/${child.id}`;
-        try {
+        syncToCloud(OperationType.UPDATE, childPath, async () => {
           await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
             points: candidateChild.points,
             todayPoints: candidateChild.todayPoints,
@@ -1113,9 +1127,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             unlockedBadgeIds: candidateChild.unlockedBadgeIds,
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, childPath);
-        }
+        });
       }
 
       return {
@@ -1169,7 +1181,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user) {
         const childPath = `users/${user.uid}/children/${child.id}`;
-        try {
+        syncToCloud(OperationType.UPDATE, childPath, async () => {
           await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
             spentPoints: updatedChild.spentPoints,
             ownedGiftIds: updatedChild.ownedGiftIds,
@@ -1177,9 +1189,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             equippedGardenIds: updatedChild.equippedGardenIds,
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, childPath);
-        }
+        });
       }
 
       return true;
@@ -1229,15 +1239,13 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user) {
         const childPath = `users/${user.uid}/children/${child.id}`;
-        try {
+        syncToCloud(OperationType.UPDATE, childPath, async () => {
           await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
             equippedCostumeId: nextCostume,
             equippedGardenIds: nextGarden,
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, childPath);
-        }
+        });
       }
     },
     [user]
@@ -1272,7 +1280,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user) {
         const path = `users/${user.uid}/customRewards/${rewardId}`;
-        try {
+        syncToCloud(OperationType.CREATE, path, async () => {
           await setDoc(doc(db, 'users', user.uid, 'customRewards', rewardId), {
             ownerId: user.uid,
             title: newReward.title,
@@ -1283,9 +1291,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, path);
-        }
+        });
       }
     },
     [user]
@@ -1296,11 +1302,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setCustomRewards((prev) => prev.filter((r) => r.id !== rewardId));
       if (user) {
         const path = `users/${user.uid}/customRewards/${rewardId}`;
-        try {
+        syncToCloud(OperationType.DELETE, path, async () => {
           await deleteDoc(doc(db, 'users', user.uid, 'customRewards', rewardId));
-        } catch (err) {
-          handleFirestoreError(err, OperationType.DELETE, path);
-        }
+        });
       }
     },
     [user]
@@ -1341,7 +1345,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user) {
         const claimPath = `users/${user.uid}/rewardClaims/${claimId}`;
-        try {
+        syncToCloud(OperationType.CREATE, claimPath, async () => {
           await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
             spentPoints: nextSpent,
             updatedAt: serverTimestamp(),
@@ -1357,9 +1361,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-        } catch (err) {
-          handleFirestoreError(err, OperationType.CREATE, claimPath);
-        }
+        });
       }
 
       return true;
@@ -1401,7 +1403,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (user) {
         const claimPath = `users/${user.uid}/rewardClaims/${claimId}`;
-        try {
+        syncToCloud(OperationType.UPDATE, claimPath, async () => {
           await updateDoc(doc(db, 'users', user.uid, 'rewardClaims', claimId), {
             status: decision,
             updatedAt: serverTimestamp(),
@@ -1412,9 +1414,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               updatedAt: serverTimestamp(),
             });
           }
-        } catch (err) {
-          handleFirestoreError(err, OperationType.UPDATE, claimPath);
-        }
+        });
       }
     },
     [user]
@@ -1429,6 +1429,8 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     authReady,
     cloudSyncing,
     authError,
+    syncError,
+    clearSyncError: () => setSyncError(null),
     settings,
     childrenList,
     activeChild,

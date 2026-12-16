@@ -144,7 +144,7 @@ export const MEADOW_STAGES: StageDefinition[] = [
   {
     id: 'stage_12',
     number: 12,
-    title: 'Crown of the 4,000 Words',
+    title: 'Crown of the Meadow',
     chapter: 'Sunbeam Summit',
     tier: 'three_bee',
     description: 'Grand Boss Bee Finale! Master 10 championship words to claim the Royal Champion Crown for Zinnia Bee.',
@@ -178,8 +178,16 @@ export function computeStageStars(correctCount: number, totalCount: number): num
 export function getStageWords(stage: StageDefinition): WordEntry[] {
   const pool = WORD_BANK_BY_TIER[stage.tier];
   if (!pool.length) return [];
-  const start = stage.sliceOffset % Math.max(1, pool.length - stage.wordCount);
-  return pool.slice(start, start + stage.wordCount);
+  // Lay a tier's stages back-to-back through its word pool so stages don't repeat each
+  // other; only wrap around (re-using earliest words, e.g. in a Boss review) when the
+  // tier's stages need more words than the pool holds. (The old fixed sliceOffset
+  // assumed ~1,333 words per tier and overlapped heavily on a small, real list.)
+  const start = MEADOW_STAGES.filter((s) => s.tier === stage.tier && s.number < stage.number).reduce(
+    (sum, s) => sum + s.wordCount,
+    0
+  );
+  const count = Math.min(stage.wordCount, pool.length);
+  return Array.from({ length: count }, (_, i) => pool[(start + i) % pool.length]);
 }
 
 export const DIGITAL_GIFTS: DigitalGift[] = [
@@ -291,7 +299,7 @@ export const DIGITAL_GIFTS: DigitalGift[] = [
   {
     id: 'garden_treehouse',
     name: 'Storybook Library Treehouse',
-    description: 'A cozy treetop nook stacked with 4,000 illustrated dictionary pages.',
+    description: 'A cozy treetop nook stacked with illustrated dictionary pages.',
     category: 'garden',
     costPoints: 320,
     accentColor: '#2A7D4F',

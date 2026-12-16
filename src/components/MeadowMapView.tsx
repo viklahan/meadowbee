@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Crown,
@@ -55,7 +55,7 @@ const CHAPTERS: Array<{
   {
     name: 'Sunbeam Summit',
     tierLabel: 'Three Bee · Stages 9–12',
-    tagline: 'Championship challenge peaks leading to the Grand Boss Crown of the 4,000 Words.',
+    tagline: 'Championship challenge peaks leading to the Grand Boss Crown.',
     accent: '#1F6899',
     softBg: '#E9F4FB',
     border: '#C4E0F2',
@@ -66,6 +66,13 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
   const { activeChild } = useFamily();
   const [selectedStage, setSelectedStage] = useState<StageDefinition | null>(null);
   const [selectedMode, setSelectedMode] = useState<PracticeMode>('voice_bee');
+  // Tapping a locked stage used to only play a sound; tell the child what unlocks it.
+  const [lockedHint, setLockedHint] = useState<string | null>(null);
+  useEffect(() => {
+    if (!lockedHint) return;
+    const t = window.setTimeout(() => setLockedHint(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [lockedHint]);
 
   const stageStars = activeChild.stageStars || {};
 
@@ -83,6 +90,9 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
     const unlocked = isStageUnlocked(stage, stageStars);
     if (!unlocked) {
       asmrAudio.playGentleRetry();
+      setLockedHint(
+        `Stage ${stage.number} is still locked. Earn at least 1 star on Stage ${stage.number - 1} to open it!`
+      );
       return;
     }
     asmrAudio.playHoneyPlop();
@@ -101,6 +111,15 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
 
   return (
     <div className="space-y-8">
+      {lockedHint && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed left-1/2 -translate-x-1/2 bottom-24 md:bottom-8 z-40 max-w-sm w-[calc(100%-2rem)] px-4 py-3 rounded-xl bg-[#1C2B1E] text-[#FBFDF7] text-sm font-medium text-center shadow-lg"
+        >
+          {lockedHint}
+        </div>
+      )}
       {/* Top Adventure Header & Frontier CTA */}
       <section className="bg-white border border-[#DCE5D5] rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
@@ -243,7 +262,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
                             </div>
 
                             {/* 3-Star Rating Row */}
-                            <div className="flex items-center gap-0.5 pt-1" aria-label={`${stars} of 3 stars`}>
+                            <div className="flex items-center gap-0.5 pt-1" role="img" title="1 star = 60% right · 2 stars = 80% · 3 stars = every word right" aria-label={`${stars} of 3 stars`}>
                               {[1, 2, 3].map((n) => (
                                 <Star
                                   key={n}
@@ -368,14 +387,16 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
               <div className="grid grid-cols-3 gap-2.5">
                 {(
                   [
-                    { id: 'voice_bee', label: 'Voice Bee', sub: '+5 bonus/word', icon: <Mic className="w-4 h-4" /> },
-                    { id: 'scramble', label: 'Scramble', sub: 'Wooden tiles', icon: <Puzzle className="w-4 h-4" /> },
-                    { id: 'flashcards', label: 'Flash Cards', sub: 'Listen & type', icon: <Layers className="w-4 h-4" /> },
+                    { id: 'voice_bee', label: 'Voice Bee', sub: '+5 bonus/word', hint: 'Hear the word, then spell it out loud or tap the letter pad, just like a real bee.', icon: <Mic className="w-4 h-4" /> },
+                    { id: 'scramble', label: 'Scramble', sub: 'Wooden tiles', hint: 'Put the mixed-up letter tiles in the right order.', icon: <Puzzle className="w-4 h-4" /> },
+                    { id: 'flashcards', label: 'Flash Cards', sub: 'Listen & type', hint: 'Listen to the word and type it. Flip the card for clues.', icon: <Layers className="w-4 h-4" /> },
                   ] as const
                 ).map((m) => (
                   <button
                     key={m.id}
                     type="button"
+                    title={m.hint}
+                    aria-pressed={selectedMode === m.id}
                     onClick={() => {
                       asmrAudio.playWoodTap(2);
                       setSelectedMode(m.id);

@@ -57,10 +57,10 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-[#516354] mb-1">
-            Merriam-Webster Unabridged Curriculum · {TOTAL_WORD_COUNT.toLocaleString()} Words · 400 Daily Lists
+            {TOTAL_WORD_COUNT.toLocaleString()} Hand-Written Practice Words
           </div>
           <h1 className="font-display text-3xl font-extrabold text-[#1C2B1E]">
-            4,000-Word Spelling Explorer
+            Spelling Word Explorer
           </h1>
         </div>
         <div className="text-xs text-[#516354] font-mono tabular-nums">
@@ -87,7 +87,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
 
         {/* Tier Segmented Tabs */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 p-1 bg-[#F2F6EC] rounded-xl border border-[#DCE5D5]">
+          <div className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 bg-[#F2F6EC] rounded-xl border border-[#DCE5D5]">
             {(
               [
                 { id: 'all', label: `All (${TOTAL_WORD_COUNT.toLocaleString()})` },
@@ -150,7 +150,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
           </button>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {pageItems.map((entry) => {
             const wp = progressMap[entry.id];
             const isStarred = activeChild.focusWordIds.includes(entry.id);

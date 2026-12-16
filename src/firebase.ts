@@ -60,6 +60,29 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+/**
+ * Non-throwing variant for background cloud sync. Local state is already updated
+ * optimistically, so a failed write must be logged and surfaced — never thrown into
+ * a kid's game loop (an unhandled rejection there freezes the round).
+ */
+export function reportFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): string {
+  try {
+    handleFirestoreError(error, operationType, path);
+  } catch {
+    // handleFirestoreError always throws after logging; swallow here on purpose.
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes('permission')
+    ? 'Cloud sync was refused by the server (permission check).'
+    : message.includes('offline')
+    ? 'Offline — progress is saved on this device and will sync when you reconnect.'
+    : 'Cloud sync hiccup — progress is saved on this device.';
+}
+
 export async function testConnection(): Promise<void> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));

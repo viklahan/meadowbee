@@ -328,6 +328,7 @@ export function enrichWordEntry(
       definition: override.definition,
       sentence: override.sentence,
       isSchoolStudyList: override.isSchoolStudyList,
+      contentSource: 'curated',
     };
   }
 
@@ -360,5 +361,6 @@ export function enrichWordEntry(
     wordHistory,
     definition,
     sentence,
+    contentSource: 'generated',
   };
 }

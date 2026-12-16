@@ -16,7 +16,18 @@ export interface WordEntry {
   wordHistory: string;
   definition: string;
   sentence: string;
+  /** UNVERIFIED: set true on every curated seed; does NOT mean the word is on the Scripps
+   *  School Spelling Bee Study List. Don't surface it in UI until set from a real list. */
   isSchoolStudyList?: boolean;
+  /**
+   * Where this entry's definition / part of speech / pronunciation / origin / sentence
+   * came from:
+   *  - 'curated'   hand-written entry in featuredWords.ts (authored, NOT yet checked
+   *                against Merriam-Webster)
+   *  - 'generated' produced by wordEnricher's regex/template heuristics — placeholder
+   *                text, NOT real dictionary data. Hidden from the app by default.
+   */
+  contentSource: 'curated' | 'generated';
 }
 
 export interface WordProgress {

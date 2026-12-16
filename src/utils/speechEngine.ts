@@ -87,6 +87,10 @@ export function parseSpokenSpelling(transcript: string, targetWord?: string): st
     working = working.slice(0, -1);
   }
 
+  if (target && isWholeWordWithoutSpelling(working, target)) {
+    return '';
+  }
+
   let result = '';
   for (let i = 0; i < working.length; i++) {
     const token = working[i];
@@ -120,6 +124,27 @@ export function parseSpokenSpelling(transcript: string, targetWord?: string): st
   }
 
   return result;
+}
+
+/**
+ * Decides whether the child just SAID the word instead of spelling it.
+ *
+ * Bug this guards (verified): transcript "clover" for target "clover" currently parses to
+ * "clover" and is graded CORRECT — the kid never spelled a single letter.
+ *
+ * Tension: Chrome's recognizer sometimes collapses quickly-spoken letters into one
+ * token (e.g. "c a t" -> "cat"), so a blunt rule can punish a kid who DID spell it.
+ *
+ * @param tokens  filler-stripped, lowercase tokens (leading/trailing repeat of the
+ *                word already removed when followed by spelled letters)
+ * @param target  the lowercase target word
+ * @returns true  -> treat as "not spelled" (parser returns '', game asks to spell it)
+ */
+export function isWholeWordWithoutSpelling(tokens: string[], target: string): boolean {
+  // TODO(V): your call — see the trade-off above. Returning false keeps today's behavior.
+  void tokens;
+  void target;
+  return false;
 }
 
 export function isSpeechRecognitionSupported(): boolean {

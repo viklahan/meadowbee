@@ -51,6 +51,16 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   const startedAtRef = useRef(Date.now());
   const inputRef = useRef<HTMLInputElement | null>(null);
   const advanceTimerRef = useRef<number | null>(null);
+  // Synchronous re-entry lock (state guards lag one render) + unmount flag so a
+  // late timer can't record a session for a round the child already left.
+  const busyRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const current = words[index];
 
@@ -89,6 +99,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   };
 
   const advanceToNext = async (nextCorrect: number, nextPoints: number) => {
+    if (!mountedRef.current) return;
     if (index + 1 >= words.length) {
       const durationSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
       await recordPracticeSession({
@@ -118,6 +129,9 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
     if (!current || status === 'correct') return;
     const cleaned = typed.trim().toLowerCase().replace(/[^a-z]/g, '');
     if (!cleaned) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
 
     const isCorrect = cleaned === current.word.toLowerCase();
 
@@ -151,10 +165,18 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
           : `+${earned} pts`
       );
 
+      if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
+      if (!mountedRef.current) return;
+      // Keep the lock held until the timer advances, so Enter/Skip can't double-advance.
+      busyRef.current = true;
       advanceTimerRef.current = window.setTimeout(() => {
+        advanceTimerRef.current = null;
         setPointToast(null);
-        void advanceToNext(nextCorrect, nextPoints);
+        void advanceToNext(nextCorrect, nextPoints).finally(() => {
+          busyRef.current = false;
+        });
       }, 950);
+      return;
     } else {
       asmrAudio.playGentleRetry();
       const nextAttempts = attemptsOnWord + 1;
@@ -184,13 +206,23 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       }
       inputRef.current?.focus();
     }
+    busyRef.current = false;
+    } catch (err) {
+      busyRef.current = false;
+      throw err;
+    }
   };
 
   const handleSkipWord = async () => {
-    if (!current || status === 'correct') return;
+    if (!current || status === 'correct' || busyRef.current) return;
+    busyRef.current = true;
     asmrAudio.playWoodTap(1);
     setCombo(0);
-    await advanceToNext(correctCount, sessionPoints);
+    try {
+      await advanceToNext(correctCount, sessionPoints);
+    } finally {
+      busyRef.current = false;
+    }
   };
 
   const handleRestart = () => {
@@ -481,7 +513,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
             <div className="flex items-center justify-between text-xs text-[#516354] pt-2 border-t border-[#EDF3E7]">
               <span>Need a hint? Flip card for Definition, Sentence & Word History.</span>
               {attemptsOnWord >= 2 && status !== 'correct' && (
-                <Tooltip content="Move to the next card without losing points">
+                <Tooltip content="Skip this word. No points for it, and your combo resets. It will come back for practice.">
                   <button
                     type="button"
                     onClick={() => void handleSkipWord()}

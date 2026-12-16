@@ -59,7 +59,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({ onStartMode })
     <div className="space-y-8">
       {/* Sunny Storybook Hero Banner */}
       <section className="relative overflow-hidden rounded-3xl border border-[#DCE5D5] bg-white">
-        <div className="grid lg:grid-cols-12 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* Left Content */}
           <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-between gap-6">
             <div>
@@ -69,7 +69,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({ onStartMode })
                   <ChildAvatarIcon avatarId={activeChild.avatarId} size="md" />
                   <div>
                     <div className="text-xs font-medium text-[#516354]">
-                      Active Speller · {activeTierMeta.label} · {TOTAL_WORD_COUNT.toLocaleString()} Merriam-Webster Words
+                      Active Speller · {activeTierMeta.label} · {TOTAL_WORD_COUNT.toLocaleString()} Practice Words
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className="font-display text-lg font-bold text-[#1C2B1E]">
@@ -269,12 +269,12 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({ onStartMode })
               Choose Your Spelling Bee Level
             </h2>
             <p className="text-sm text-[#516354]">
-              All 4,000 Merriam-Webster Unabridged words organized from beginner to champion.
+              Practice words organized from beginner to champion.
             </p>
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {(['one_bee', 'two_bee', 'three_bee'] as BeeTier[]).map((tier) => {
             const meta = TIER_META[tier];
             const isSelected = activeChild.activeTier === tier;
@@ -332,7 +332,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({ onStartMode })
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-3.5">
           {dailyWords.map((entry, idx) => {
             const wp = progressMap[entry.id];
             const isDoneToday = activeChild.dailyCompletedWordIds.includes(entry.id);
@@ -342,7 +342,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({ onStartMode })
             return (
               <div
                 key={entry.id}
-                className="bg-white border border-[#DCE5D5] rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-4 hover:border-[#B6C7AC] transition-colors"
+                className="bg-white border border-[#DCE5D5] rounded-2xl p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-3 min-w-0 hover:border-[#B6C7AC] transition-colors"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div
@@ -363,7 +363,10 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({ onStartMode })
                         /{entry.pronunciation}/
                       </span>
                     </div>
-                    <div className="text-xs text-[#516354] mt-0.5 truncate">
+                    <div
+                      className="text-xs text-[#516354] mt-0.5 truncate"
+                      title="Mastered = spelled right on the first try, or right twice. Practicing = still learning it. Parent Focus = a grown-up picked this word for you."
+                    >
                       {entry.partOfSpeech} · {entry.origin}
                       {wp?.status === 'mastered' ? ' · Mastered' : wp?.status === 'practicing' ? ' · Practicing' : ''}
                       {isFocus ? ' · Parent Focus' : ''} · +{tierMeta.basePoints} pts
@@ -418,7 +421,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({ onStartMode })
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <div className="text-xs font-medium text-[#516354] mb-1">
-                  {TIER_META[inspectWord.tier].label} · Daily List #{inspectWord.listNumber} · Merriam-Webster Unabridged
+                  {TIER_META[inspectWord.tier].label}
                 </div>
                 <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E]">
                   {inspectWord.word}

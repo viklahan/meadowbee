@@ -51,20 +51,28 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const [stageSummary, setStageSummary] = useState<StageCompletionSummary | null>(null);
   const [completed, setCompleted] = useState(false);
   const [feedback, setFeedback] = useState<{
-    kind: 'idle' | 'success' | 'retry';
+    kind: 'idle' | 'success' | 'retry' | 'revealed';
     message: string;
     pointsText?: string;
   }>({ kind: 'idle', message: '' });
 
   const recognizerRef = useRef<ReturnType<typeof createSpeechRecognizer>>(null);
   const startedAtRef = useRef(Date.now());
+  // Synchronous re-entry lock: state-based guards only update after the next render,
+  // so a double-click / held Enter could otherwise score or advance twice.
+  const busyRef = useRef(false);
   const micSupported = isSpeechRecognitionSupported();
   const current = words[index];
 
   const stopListening = useCallback(() => {
     if (recognizerRef.current) {
+      const rec = recognizerRef.current;
+      // Detach first so a late result from this recognizer can't write into the next word.
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
       try {
-        recognizerRef.current.stop();
+        rec.abort();
       } catch {
         // Ignore already-stopped error
       }
@@ -140,26 +148,31 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
 
   const handleAddLetter = useCallback(
     (char: string) => {
-      if (!current || feedback.kind === 'success') return;
+      if (!current || feedback.kind === 'success' || feedback.kind === 'revealed') return;
       if (spelled.length >= current.word.length + 6) return;
+      if (recognizerRef.current) stopListening();
       asmrAudio.playWoodTap(spelled.length);
       setSpelled((prev) => prev + char.toLowerCase());
       if (feedback.kind === 'retry') {
         setFeedback({ kind: 'idle', message: '' });
       }
     },
-    [current, feedback.kind, spelled.length]
+    [current, feedback.kind, spelled.length, stopListening]
   );
 
   const handleBackspace = useCallback(() => {
-    if (feedback.kind === 'success') return;
+    if (feedback.kind === 'success' || feedback.kind === 'revealed') return;
+    if (recognizerRef.current) stopListening();
     asmrAudio.playWoodTap(0);
     setSpelled((prev) => prev.slice(0, -1));
-  }, [feedback.kind]);
+  }, [feedback.kind, stopListening]);
 
   const handleSubmitSpelling = useCallback(async () => {
-    if (!current || !spelled.trim() || feedback.kind === 'success') return;
+    if (!current || !spelled.trim() || feedback.kind === 'success' || feedback.kind === 'revealed') return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     stopListening();
+    try {
 
     const cleaned = spelled.toLowerCase().replace(/[^a-z]/g, '');
     const isCorrect = cleaned === current.word.toLowerCase();
@@ -219,6 +232,9 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         message: hintMsg,
       });
     }
+    } finally {
+      busyRef.current = false;
+    }
   }, [attemptsOnWord, combo, current, feedback.kind, recordWordAttempt, spelled, stopListening]);
 
   // Physical keyboard support
@@ -226,9 +242,12 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (completed || !current) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Enter') {
+        if (e.target instanceof HTMLElement && e.target.closest('button, a, select, [role="button"]')) return;
         e.preventDefault();
-        if (feedback.kind === 'success') {
+        if (e.repeat) return;
+        if (feedback.kind === 'success' || feedback.kind === 'revealed') {
           void handleNextWord();
         } else {
           void handleSubmitSpelling();
@@ -242,6 +261,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
       }
       if (/^[a-zA-Z]$/.test(e.key)) {
         e.preventDefault();
+        if (e.repeat) return;
         handleAddLetter(e.key);
       }
     };
@@ -249,7 +269,29 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
+  const handleRevealWord = () => {
+    if (!current || busyRef.current) return;
+    stopListening();
+    asmrAudio.playPaperFlip();
+    setCombo(0);
+    setSpelled(current.word.toLowerCase());
+    setFeedback({
+      kind: 'revealed',
+      message: `This one was tricky! It's spelled ${current.word.toUpperCase().split('').join(' - ')}. It'll come back for practice soon.`,
+    });
+  };
+
   const handleNextWord = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await advanceWord();
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  const advanceWord = async () => {
     if (index + 1 >= words.length) {
       const durationSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
       await recordPracticeSession({
@@ -391,7 +433,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           {activeStage?.isBoss && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-0.5" aria-label={`Honey Shield: ${bossHearts} of 3 hearts`}>
+              <span className="inline-flex items-center gap-0.5" role="img" title="Honey Shield: each wrong try on a Boss stage costs a heart" aria-label={`Honey Shield: ${bossHearts} of 3 hearts`}>
                 {[1, 2, 3].map((n) => (
                   <Heart
                     key={n}
@@ -405,7 +447,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           {combo >= 2 && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-mono font-semibold text-[#2A7D4F] tabular-nums">
+              <span className="font-mono font-semibold text-[#2A7D4F] tabular-nums" title="Words right in a row. 3 in a row = 1.5x points, 5 in a row = 2x!">
                 {combo}x Combo
               </span>
             </>
@@ -472,7 +514,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             })}
           </div>
           {rawTranscript && (
-            <p className="text-center text-xs text-[#516354] mt-2">
+            <p className="text-center text-xs text-[#516354] mt-2" title="What the microphone heard. If it's wrong, fix it with the letter pad.">
               Heard: “{rawTranscript}”
             </p>
           )}
@@ -484,8 +526,12 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             className={`max-w-xl mx-auto mb-6 p-4 rounded-xl border text-center ${
               feedback.kind === 'success'
                 ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#1C2B1E]'
+                : feedback.kind === 'revealed'
+                ? 'bg-[#FEF5DF] border-[#EFE0B8] text-[#5C3D05]'
                 : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
             }`}
+            role="status"
+            aria-live="polite"
           >
             <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-sm">
               <span>{feedback.message}</span>
@@ -509,7 +555,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         )}
 
         {/* Voice Mic Button + Submit Controls */}
-        {feedback.kind !== 'success' ? (
+        {feedback.kind !== 'success' && feedback.kind !== 'revealed' ? (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Tooltip
@@ -550,6 +596,19 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                   <span>Check Spelling</span>
                 </button>
               </Tooltip>
+
+              {attemptsOnWord >= 3 && (
+                <Tooltip content="Stuck? See the spelling and move on. This word will come back for practice.">
+                  <button
+                    type="button"
+                    onClick={handleRevealWord}
+                    className="inline-flex items-center gap-2 px-5 py-3.5 min-h-[52px] rounded-2xl bg-white border border-[#DCE5D5] text-[#1C2B1E] font-display font-bold text-base hover:bg-[#FEF5DF] transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="w-5 h-5 text-[#C27A0A]" />
+                    <span>Show Me the Word</span>
+                  </button>
+                </Tooltip>
+              )}
             </div>
 
             {micError && (
@@ -579,6 +638,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                     <button
                       type="button"
                       onClick={() => {
+                        stopListening();
                         asmrAudio.playPaperFlip();
                         setSpelled('');
                         setRawTranscript('');

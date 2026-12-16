@@ -37,7 +37,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
                 Install MeadowBee on Android &amp; Tablets
               </h3>
               <p className="text-xs text-[#516354] mt-0.5 leading-relaxed">
-                Add MeadowBee to your home screen for full-screen standalone play and offline 4,000-word practice on car rides or flights.
+                Add MeadowBee to your home screen for full-screen standalone play and offline practice on car rides or flights.
               </p>
             </div>
           </div>
@@ -139,7 +139,7 @@ export const OfflineIndicator: React.FC = () => {
       className="fixed bottom-20 md:bottom-4 left-4 z-40 flex items-center gap-2 rounded-xl bg-[#C27A0A] px-3.5 py-2 text-xs font-semibold text-white shadow-lg"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span>Offline Mode · Practicing with saved 4,000-word library</span>
+      <span>Offline Mode · Practicing with saved word library</span>
     </div>
   );
 };

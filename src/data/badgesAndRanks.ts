@@ -24,7 +24,7 @@ export const TIER_META: Record<
   one_bee: {
     label: 'One Bee',
     shortLabel: '1 Bee',
-    subtitle: 'Foundational phonetic words & School Study starter list',
+    subtitle: 'Foundational phonetic words to start with',
     basePoints: 10,
     firstTryBonus: 5,
     accentColor: '#2A7D4F',
@@ -67,7 +67,7 @@ export const MEADOW_RANKS: MeadowRank[] = [
   { name: 'Pollen Scout', minPoints: 100, nextPoints: 300, tagline: 'Gathering bright words every day' },
   { name: 'Honey Builder', minPoints: 300, nextPoints: 700, tagline: 'Spinning tricky spellings into gold' },
   { name: 'Sunbeam Scholar', minPoints: 700, nextPoints: 1500, tagline: 'Fluent across syllables and origins' },
-  { name: 'Meadow Champion', minPoints: 1500, nextPoints: null, tagline: 'Master speller of the 4,000-word hive' },
+  { name: 'Meadow Champion', minPoints: 1500, nextPoints: null, tagline: 'Master speller of the whole hive' },
 ];
 
 export function getMeadowRank(points: number): MeadowRank {

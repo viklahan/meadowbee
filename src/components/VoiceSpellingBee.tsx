@@ -1,0 +1,628 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Check, Crown, Delete, Heart, Mic, MicOff, RotateCcw, Sparkles } from 'lucide-react';
+import type { StageCompletionSummary, StageDefinition, WordEntry } from '../types';
+import { useFamily } from '../context/FamilyContext';
+import { ASSETS, TIER_META } from '../data/badgesAndRanks';
+import { asmrAudio } from '../utils/asmrAudio';
+import {
+  createSpeechRecognizer,
+  isSpeechRecognitionSupported,
+  parseSpokenSpelling,
+  speakText,
+  stopSpeaking,
+} from '../utils/speechEngine';
+import { WordCluePanel } from './WordCluePanel';
+import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
+import { Tooltip } from './Tooltip';
+import { StageResultBanner } from './StageResultBanner';
+
+const LETTER_ROWS = [
+  ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
+  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
+  ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
+];
+
+interface VoiceSpellingBeeProps {
+  words: WordEntry[];
+  activeStage?: StageDefinition | null;
+  onBack: () => void;
+  onSwitchMode: (mode: 'flashcards' | 'scramble') => void;
+  onNextStage?: () => void;
+}
+
+export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
+  words,
+  activeStage = null,
+  onBack,
+  onSwitchMode,
+  onNextStage,
+}) => {
+  const { recordWordAttempt, recordPracticeSession, recordStageCompletion } = useFamily();
+  const [index, setIndex] = useState(0);
+  const [spelled, setSpelled] = useState('');
+  const [rawTranscript, setRawTranscript] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
+  const [attemptsOnWord, setAttemptsOnWord] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [sessionPoints, setSessionPoints] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [bossHearts, setBossHearts] = useState(3);
+  const [stageSummary, setStageSummary] = useState<StageCompletionSummary | null>(null);
+  const [completed, setCompleted] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    kind: 'idle' | 'success' | 'retry';
+    message: string;
+    pointsText?: string;
+  }>({ kind: 'idle', message: '' });
+
+  const recognizerRef = useRef<ReturnType<typeof createSpeechRecognizer>>(null);
+  const startedAtRef = useRef(Date.now());
+  const micSupported = isSpeechRecognitionSupported();
+  const current = words[index];
+
+  const stopListening = useCallback(() => {
+    if (recognizerRef.current) {
+      try {
+        recognizerRef.current.stop();
+      } catch {
+        // Ignore already-stopped error
+      }
+      recognizerRef.current = null;
+    }
+    setIsListening(false);
+  }, []);
+
+  useEffect(() => {
+    if (!current || completed) return;
+    stopListening();
+    setSpelled('');
+    setRawTranscript('');
+    setMicError(null);
+    setAttemptsOnWord(0);
+    setFeedback({ kind: 'idle', message: '' });
+    speakText(current.word);
+    return () => {
+      stopListening();
+      stopSpeaking();
+    };
+  }, [current, completed, stopListening]);
+
+  const handleToggleMic = () => {
+    if (!current || feedback.kind === 'success') return;
+
+    if (isListening) {
+      stopListening();
+      return;
+    }
+
+    stopSpeaking();
+    setMicError(null);
+    setRawTranscript('');
+
+    const rec = createSpeechRecognizer({
+      onStart: () => {
+        asmrAudio.playMicReady();
+        setIsListening(true);
+      },
+      onResult: (transcript) => {
+        setRawTranscript(transcript);
+        const parsed = parseSpokenSpelling(transcript, current.word);
+        if (parsed) {
+          setSpelled(parsed.slice(0, current.word.length + 6));
+          asmrAudio.playWoodTap(parsed.length);
+        }
+      },
+      onError: (code, friendlyMessage) => {
+        if (code !== 'aborted' && friendlyMessage) {
+          setMicError(friendlyMessage);
+        }
+        setIsListening(false);
+      },
+      onEnd: () => {
+        setIsListening(false);
+      },
+    });
+
+    if (!rec) {
+      setMicError('This browser does not support voice recognition—use the colorful letter pad below!');
+      return;
+    }
+
+    recognizerRef.current = rec;
+    try {
+      rec.start();
+    } catch {
+      setMicError('Could not start the microphone. You can tap the letter pad below to spell!');
+      setIsListening(false);
+    }
+  };
+
+  const handleAddLetter = useCallback(
+    (char: string) => {
+      if (!current || feedback.kind === 'success') return;
+      if (spelled.length >= current.word.length + 6) return;
+      asmrAudio.playWoodTap(spelled.length);
+      setSpelled((prev) => prev + char.toLowerCase());
+      if (feedback.kind === 'retry') {
+        setFeedback({ kind: 'idle', message: '' });
+      }
+    },
+    [current, feedback.kind, spelled.length]
+  );
+
+  const handleBackspace = useCallback(() => {
+    if (feedback.kind === 'success') return;
+    asmrAudio.playWoodTap(0);
+    setSpelled((prev) => prev.slice(0, -1));
+  }, [feedback.kind]);
+
+  const handleSubmitSpelling = useCallback(async () => {
+    if (!current || !spelled.trim() || feedback.kind === 'success') return;
+    stopListening();
+
+    const cleaned = spelled.toLowerCase().replace(/[^a-z]/g, '');
+    const isCorrect = cleaned === current.word.toLowerCase();
+
+    if (isCorrect) {
+      const nextCombo = combo + 1;
+      const firstTry = attemptsOnWord === 0;
+      asmrAudio.playSuccessChime(nextCombo);
+
+      const res = await recordWordAttempt({
+        entry: current,
+        correct: true,
+        mode: 'voice_bee',
+        firstTry,
+        comboCount: nextCombo,
+      });
+
+      const earned = res.award.totalPoints + res.dailyBonusAwarded;
+      setCombo(nextCombo);
+      setSessionPoints((p) => p + earned);
+      setCorrectCount((c) => c + 1);
+      setFeedback({
+        kind: 'success',
+        message: firstTry
+          ? `Bravo! You spelled "${current.word}" right on the first try!`
+          : `Awesome persistence! "${current.word}" is locked into your hive!`,
+        pointsText:
+          res.award.multiplier > 1
+            ? `+${earned} pts · ${res.award.multiplier}x Combo!`
+            : `+${earned} pts (includes +5 Voice Bee bonus)`,
+      });
+    } else {
+      asmrAudio.playGentleRetry();
+      setCombo(0);
+      setAttemptsOnWord((a) => a + 1);
+      if (activeStage?.isBoss) {
+        setBossHearts((h) => Math.max(0, h - 1));
+      }
+      await recordWordAttempt({
+        entry: current,
+        correct: false,
+        mode: 'voice_bee',
+        firstTry: false,
+        comboCount: 0,
+      });
+
+      // Encouraging letter-count / starting hint without harsh red buzzer
+      const startMatch = cleaned.startsWith(current.word[0].toLowerCase());
+      const hintMsg = !startMatch
+        ? `Good try! Listen to the first sound again—this word starts with "${current.word[0].toUpperCase()}".`
+        : cleaned.length !== current.word.length
+        ? `So close! "${cleaned}" has ${cleaned.length} letters, while our word has ${current.word.length} letters.`
+        : `Almost there! Tap "Slow" to listen carefully to each syllable and try again.`;
+
+      setFeedback({
+        kind: 'retry',
+        message: hintMsg,
+      });
+    }
+  }, [attemptsOnWord, combo, current, feedback.kind, recordWordAttempt, spelled, stopListening]);
+
+  // Physical keyboard support
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (completed || !current) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (feedback.kind === 'success') {
+          void handleNextWord();
+        } else {
+          void handleSubmitSpelling();
+        }
+        return;
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleBackspace();
+        return;
+      }
+      if (/^[a-zA-Z]$/.test(e.key)) {
+        e.preventDefault();
+        handleAddLetter(e.key);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  const handleNextWord = async () => {
+    if (index + 1 >= words.length) {
+      const durationSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+      await recordPracticeSession({
+        mode: 'voice_bee',
+        wordsPracticed: words.length,
+        correctCount,
+        pointsEarned: sessionPoints,
+        durationSec,
+      });
+      if (activeStage) {
+        const summary = await recordStageCompletion({
+          stage: activeStage,
+          correctCount,
+          totalCount: words.length,
+        });
+        setStageSummary(summary);
+      }
+      setCompleted(true);
+    } else {
+      asmrAudio.playPaperFlip();
+      setIndex((i) => i + 1);
+    }
+  };
+
+  const handleRestart = () => {
+    asmrAudio.playHoneyPlop();
+    startedAtRef.current = Date.now();
+    setIndex(0);
+    setCombo(0);
+    setSessionPoints(0);
+    setCorrectCount(0);
+    setBossHearts(3);
+    setStageSummary(null);
+    setCompleted(false);
+  };
+
+  if (!words.length) return null;
+
+  if (completed) {
+    return (
+      <div className="max-w-xl mx-auto bg-white border border-[#DCE5D5] rounded-2xl p-8 text-center">
+        <div className="w-20 h-20 mx-auto mb-4 rounded-full overflow-hidden border-2 border-[#E09114] bg-[#FEF5DF]">
+          <StorybookImage
+            src={ASSETS.mascotZinnia}
+            alt="Zinnia Bee cheering"
+            className="w-full h-full object-cover"
+          />
+        </div>
+        <h2 className="font-display text-2xl font-bold text-[#1C2B1E] mb-2">
+          Voice Spelling Bee Round Complete!
+        </h2>
+        <p className="text-sm text-[#516354] mb-6">
+          Zinnia Bee is buzzing with pride! You completed all {words.length} stage words.
+        </p>
+
+        {stageSummary && (
+          <StageResultBanner
+            summary={stageSummary}
+            hasNextStage={Boolean(onNextStage)}
+            onNextStage={onNextStage}
+            onBackToMap={onBack}
+          />
+        )}
+
+        <div className="grid grid-cols-2 gap-4 mb-6 text-left">
+          <div className="p-4 rounded-xl bg-[#FEF5DF] border border-[#EFE0B8]">
+            <div className="text-xs font-medium text-[#8A5A0A]">Spelling Points Earned</div>
+            <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+              +{sessionPoints} pts
+            </div>
+          </div>
+          <div className="p-4 rounded-xl bg-[#E8F5EC] border border-[#C6E5D0]">
+            <div className="text-xs font-medium text-[#2A7D4F]">Words Spelled Right</div>
+            <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+              {correctCount} / {words.length}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={handleRestart}
+            className="px-5 py-3 rounded-xl bg-[#E09114] text-white font-semibold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer"
+          >
+            Spell Another Round
+          </button>
+          <button
+            type="button"
+            onClick={() => onSwitchMode('scramble')}
+            className="px-5 py-3 rounded-xl bg-[#2A7D4F] text-white font-semibold text-sm hover:bg-[#226640] transition-colors cursor-pointer"
+          >
+            Play Letter Scramble
+          </button>
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-4 py-3 rounded-xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#E7EFE0] transition-colors cursor-pointer"
+          >
+            Back to Meadow
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const tierInfo = TIER_META[current.tier];
+
+  return (
+    <div className="max-w-3xl mx-auto">
+      <CelebrationPetals active={feedback.kind === 'success'} />
+
+      {/* Top HUD */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>{activeStage ? 'Back to Map' : 'Back to Meadow'}</span>
+        </button>
+
+        <div className="flex flex-wrap items-center gap-3 text-sm text-[#516354]">
+          <span className="font-medium text-[#1C2B1E] inline-flex items-center gap-1.5">
+            {activeStage?.isBoss && <Crown className="w-4 h-4 text-[#E09114]" />}
+            <span>
+              {activeStage ? `Stage ${activeStage.number}: ${activeStage.title}` : 'Voice Spelling Bee'}
+            </span>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono tabular-nums">
+            Word {index + 1} / {words.length}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono font-semibold text-[#C27A0A] tabular-nums">
+            +{sessionPoints} pts
+          </span>
+          {activeStage?.isBoss && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-0.5" aria-label={`Honey Shield: ${bossHearts} of 3 hearts`}>
+                {[1, 2, 3].map((n) => (
+                  <Heart
+                    key={n}
+                    className={`w-3.5 h-3.5 ${n <= bossHearts ? 'text-[#D95B43]' : 'text-[#DCE5D5]'}`}
+                    fill={n <= bossHearts ? 'currentColor' : 'none'}
+                  />
+                ))}
+              </span>
+            </>
+          )}
+          {combo >= 2 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono font-semibold text-[#2A7D4F] tabular-nums">
+                {combo}x Combo
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Progress Bar */}
+      <div className="w-full h-2.5 bg-[#E9F0E2] rounded-full overflow-hidden mb-6">
+        <div
+          className="h-full bg-[#2A7D4F] rounded-full transition-transform duration-300 origin-left"
+          style={{ transform: `scaleX(${(index + 1) / words.length})` }}
+        />
+      </div>
+
+      {/* Stage Card */}
+      <div className="bg-white border border-[#DCE5D5] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+        {/* Pronouncer Header */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
+          <div
+            className={`w-16 h-16 rounded-full overflow-hidden border-2 border-[#E5C97B] bg-[#FEF5DF] shrink-0 ${
+              feedback.kind === 'success' ? 'scale-110' : 'animate-float-gentle'
+            } transition-transform`}
+          >
+            <StorybookImage
+              src={ASSETS.mascotZinnia}
+              alt="Zinnia Bee pronouncer"
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="text-center sm:text-left">
+            <h2 className="font-display text-xl font-bold text-[#1C2B1E]">
+              Zinnia’s Meadow Stage
+            </h2>
+            <p className="text-xs text-[#516354]">
+              {tierInfo.label} · +{tierInfo.basePoints + 5} pts (+{tierInfo.firstTryBonus} first-try bonus) · Say each letter clearly!
+            </p>
+          </div>
+        </div>
+
+        {/* Official Pronouncer Clues (Pronunciation, Sentence, Word History, Definition) */}
+        <WordCluePanel key={current.id} entry={current} quizMode={true} defaultOpenClue="none" />
+
+        {/* Live Spelled Letters Display */}
+        <div className="my-7">
+          <div className="flex flex-wrap items-center justify-center gap-2 min-h-[64px]">
+            {Array.from({ length: Math.max(current.word.length, spelled.length) }).map((_, i) => {
+              const ch = spelled[i] || '';
+              const isSuccess = feedback.kind === 'success';
+              return (
+                <div
+                  key={i}
+                  className={`w-11 h-13 sm:w-12 sm:h-14 rounded-xl font-display text-2xl font-bold uppercase flex items-center justify-center transition-all duration-150 ${
+                    ch
+                      ? isSuccess
+                        ? 'bg-[#E8F5EC] border-2 border-[#2A7D4F] text-[#1C2B1E]'
+                        : 'bg-[#FEF5DF] border-2 border-[#E09114] text-[#1C2B1E]'
+                      : 'bg-[#F2F6EC] border-2 border-dashed border-[#C7D4BF] text-transparent'
+                  }`}
+                >
+                  {ch || '_'}
+                </div>
+              );
+            })}
+          </div>
+          {rawTranscript && (
+            <p className="text-center text-xs text-[#516354] mt-2">
+              Heard: “{rawTranscript}”
+            </p>
+          )}
+        </div>
+
+        {/* Feedback Area */}
+        {feedback.kind !== 'idle' && (
+          <div
+            className={`max-w-xl mx-auto mb-6 p-4 rounded-xl border text-center ${
+              feedback.kind === 'success'
+                ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#1C2B1E]'
+                : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-sm">
+              <span>{feedback.message}</span>
+              {feedback.pointsText && (
+                <span className="font-mono font-bold text-[#2A7D4F] bg-white px-2.5 py-0.5 rounded-lg border border-[#A7D7B8]">
+                  {feedback.pointsText}
+                </span>
+              )}
+            </div>
+            {feedback.kind === 'success' && (
+              <div className="mt-3 pt-3 border-t border-[#C6E5D0] text-left text-xs text-[#2B4230] space-y-1">
+                <div>
+                  <strong>Word History ({current.origin}):</strong> {current.wordHistory}
+                </div>
+                <div>
+                  <strong>Sentence:</strong> “{current.sentence}”
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Voice Mic Button + Submit Controls */}
+        {feedback.kind !== 'success' ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Tooltip
+                content={
+                  isListening
+                    ? 'Stop listening to the microphone'
+                    : 'Speak each letter clearly (e.g., C - L - O - V - E - R)'
+                }
+              >
+                <button
+                  type="button"
+                  onClick={handleToggleMic}
+                  className={`inline-flex items-center gap-2.5 px-6 py-3.5 min-h-[52px] rounded-2xl font-display font-bold text-base transition-all cursor-pointer ${
+                    isListening
+                      ? 'bg-[#D95B43] text-white shadow-[0_0_0_6px_rgba(217,91,67,0.18)]'
+                      : 'bg-[#2A7D4F] text-white hover:bg-[#226640]'
+                  }`}
+                >
+                  {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                  <span>
+                    {isListening
+                      ? 'Listening... Tap to Stop'
+                      : micSupported
+                      ? 'Tap & Spell Aloud'
+                      : 'Voice Unavailable (Use Pad)'}
+                  </span>
+                </button>
+              </Tooltip>
+
+              <Tooltip content="Submit your spelling (+5 Voice Bee bonus points)">
+                <button
+                  type="button"
+                  disabled={!spelled.trim()}
+                  onClick={() => void handleSubmitSpelling()}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 min-h-[52px] rounded-2xl bg-[#E09114] text-white font-display font-bold text-base hover:bg-[#C27A0A] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <Check className="w-5 h-5" />
+                  <span>Check Spelling</span>
+                </button>
+              </Tooltip>
+            </div>
+
+            {micError && (
+              <p className="text-center text-xs text-[#8A5A0A] bg-[#FEF5DF] border border-[#EFE0B8] rounded-xl px-4 py-2.5 max-w-lg mx-auto">
+                {micError}
+              </p>
+            )}
+
+            {/* Tactile Accessible Letter Pad (works alongside voice or in quiet rooms) */}
+            <div className="p-4 rounded-2xl bg-[#F2F6EC] border border-[#DCE5D5]">
+              <div className="flex items-center justify-between mb-3 px-1">
+                <span className="text-xs font-medium text-[#516354]">
+                  Tactile Letter Pad (tap letters or type on your keyboard)
+                </span>
+                <div className="flex items-center gap-2">
+                  <Tooltip content="Remove the last letter">
+                    <button
+                      type="button"
+                      onClick={handleBackspace}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FBFDF7] cursor-pointer"
+                    >
+                      <Delete className="w-3.5 h-3.5" />
+                      <span>Undo</span>
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Clear all entered letters">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        asmrAudio.playPaperFlip();
+                        setSpelled('');
+                        setRawTranscript('');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FBFDF7] cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Clear</span>
+                    </button>
+                  </Tooltip>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {LETTER_ROWS.map((row, rIdx) => (
+                  <div key={rIdx} className="flex items-center justify-center gap-1.5">
+                    {row.map((letter) => (
+                      <button
+                        key={letter}
+                        type="button"
+                        onClick={() => handleAddLetter(letter)}
+                        className="w-8 h-11 sm:w-11 sm:h-12 rounded-xl bg-white border border-[#D4DFCD] shadow-[0_2px_0_#CBD7C4] font-display text-base sm:text-lg font-bold uppercase text-[#1C2B1E] hover:bg-[#FEF5DF] active:translate-y-0.5 transition-all cursor-pointer"
+                      >
+                        {letter}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => void handleNextWord()}
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-[#2A7D4F] text-white font-semibold text-base hover:bg-[#226640] transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{index + 1 >= words.length ? 'See Round Summary' : 'Next Word'}</span>
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

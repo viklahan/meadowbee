@@ -1,0 +1,1471 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
+import type {
+  BadgeDefinition,
+  BeeTier,
+  ChildProfile,
+  ParentReward,
+  ParentRewardIcon,
+  ParentSettings,
+  PracticeMode,
+  PracticeSession,
+  RewardClaim,
+  StageCompletionSummary,
+  StageDefinition,
+  WordEntry,
+  WordProgress,
+} from '../types';
+import {
+  calculateSpellingPoints,
+  DAILY_LIST_COMPLETION_BONUS,
+  evaluateNewlyUnlockedBadges,
+  getTodayDateKey,
+  type PointAwardBreakdown,
+} from '../data/badgesAndRanks';
+import {
+  computeStageStars,
+  DEFAULT_PARENT_REWARDS,
+  getDigitalGiftById,
+} from '../data/stagesAndGifts';
+import { asmrAudio } from '../utils/asmrAudio';
+
+const LOCAL_STORAGE_KEY = 'meadowbee_family_v1';
+
+interface LocalSnapshot {
+  settings: ParentSettings;
+  children: ChildProfile[];
+  progressByChild: Record<string, Record<string, WordProgress>>;
+  sessionsByChild: Record<string, PracticeSession[]>;
+  customRewards?: ParentReward[];
+  rewardClaims?: RewardClaim[];
+}
+
+function normalizeChild(raw: Partial<ChildProfile> & { id: string }): ChildProfile {
+  const name = raw.id === 'child_maya' && raw.name === 'Maya' ? 'Myra' : String(raw.name || 'Myra');
+  const points = Math.max(0, Number(raw.points || 0));
+  const spentPoints = Math.min(points, Math.max(0, Number(raw.spentPoints || 0)));
+  return {
+    id: raw.id,
+    name,
+    age: Math.min(18, Math.max(3, Number(raw.age || 8))),
+    avatarId: raw.avatarId === 'barnaby' ? 'zinnia' : String(raw.avatarId || 'zinnia'),
+    activeTier: (raw.activeTier as BeeTier) || 'one_bee',
+    dailyGoal: ([5, 10, 15].includes(Number(raw.dailyGoal)) ? Number(raw.dailyGoal) : 10) as 5 | 10 | 15,
+    points,
+    spentPoints,
+    todayPoints: Math.max(0, Number(raw.todayPoints || 0)),
+    bestCombo: Math.max(0, Number(raw.bestCombo || 0)),
+    streakDays: Math.max(0, Number(raw.streakDays || 0)),
+    lastPracticeDate: String(raw.lastPracticeDate || ''),
+    unlockedBadgeIds: Array.isArray(raw.unlockedBadgeIds) ? raw.unlockedBadgeIds.map(String) : [],
+    focusWordIds: Array.isArray(raw.focusWordIds) ? raw.focusWordIds.map(String) : [],
+    dailyCompletedWordIds: Array.isArray(raw.dailyCompletedWordIds)
+      ? raw.dailyCompletedWordIds.map(String)
+      : [],
+    dailyCompletedDate: String(raw.dailyCompletedDate || getTodayDateKey()),
+    stageStars:
+      raw.stageStars && typeof raw.stageStars === 'object'
+        ? Object.fromEntries(
+            Object.entries(raw.stageStars).map(([k, v]) => [k, Math.min(3, Math.max(0, Number(v) || 0))])
+          )
+        : {},
+    ownedGiftIds: Array.isArray(raw.ownedGiftIds) ? raw.ownedGiftIds.map(String) : [],
+    equippedCostumeId: String(raw.equippedCostumeId || ''),
+    equippedGardenIds: Array.isArray(raw.equippedGardenIds)
+      ? raw.equippedGardenIds.map(String).slice(0, 6)
+      : [],
+  };
+}
+
+function createDefaultChild(): ChildProfile {
+  return normalizeChild({
+    id: 'child_myra',
+    name: 'Myra',
+    age: 8,
+    avatarId: 'zinnia',
+    activeTier: 'one_bee',
+    dailyGoal: 10,
+    dailyCompletedDate: getTodayDateKey(),
+  });
+}
+
+function createDefaultLocalState(): LocalSnapshot {
+  const starterChild = createDefaultChild();
+  return {
+    settings: {
+      displayName: 'Family Preview',
+      email: '',
+      parentPin: '1234',
+      soundEnabled: true,
+      activeChildId: starterChild.id,
+    },
+    children: [starterChild],
+    progressByChild: { [starterChild.id]: {} },
+    sessionsByChild: { [starterChild.id]: [] },
+    customRewards: DEFAULT_PARENT_REWARDS,
+    rewardClaims: [],
+  };
+}
+
+function loadLocalSnapshot(): LocalSnapshot {
+  if (typeof window === 'undefined') return createDefaultLocalState();
+  try {
+    const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (!raw) return createDefaultLocalState();
+    const parsed = JSON.parse(raw) as LocalSnapshot;
+    if (!parsed?.children?.length) return createDefaultLocalState();
+    return {
+      settings: parsed.settings,
+      children: parsed.children.map((c) => normalizeChild(c)),
+      progressByChild: parsed.progressByChild || {},
+      sessionsByChild: parsed.sessionsByChild || {},
+      customRewards: (() => {
+        if (!Array.isArray(parsed.customRewards) || parsed.customRewards.length === 0) {
+          return DEFAULT_PARENT_REWARDS;
+        }
+        // Gently merge new Slime & K-Pop starter rewards if only the original 3 defaults exist
+        const existingIds = new Set(parsed.customRewards.map((r) => r.id));
+        const hasOnlyOriginalStarter =
+          parsed.customRewards.length === 3 &&
+          existingIds.has('pr_storytime') &&
+          existingIds.has('pr_movie_night') &&
+          existingIds.has('pr_park_treat');
+        if (hasOnlyOriginalStarter) {
+          return DEFAULT_PARENT_REWARDS;
+        }
+        return parsed.customRewards;
+      })(),
+      rewardClaims: Array.isArray(parsed.rewardClaims) ? parsed.rewardClaims : [],
+    };
+  } catch {
+    return createDefaultLocalState();
+  }
+}
+
+function saveLocalSnapshot(snap: LocalSnapshot): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(snap));
+  } catch {
+    // Ignore storage quota errors in private browsing
+  }
+}
+
+function isYesterday(dateKey: string, todayKey: string): boolean {
+  if (!dateKey || dateKey.length !== 10) return false;
+  const d1 = new Date(`${dateKey}T12:00:00`);
+  const d2 = new Date(`${todayKey}T12:00:00`);
+  const diffDays = Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
+  return diffDays === 1;
+}
+
+export interface RecordWordResult {
+  award: PointAwardBreakdown;
+  dailyBonusAwarded: number;
+  newlyUnlockedBadges: BadgeDefinition[];
+}
+
+interface FamilyContextValue {
+  user: User | null;
+  authReady: boolean;
+  cloudSyncing: boolean;
+  authError: string | null;
+  settings: ParentSettings;
+  childrenList: ChildProfile[];
+  activeChild: ChildProfile;
+  availablePoints: number;
+  progressMap: Record<string, WordProgress>;
+  sessions: PracticeSession[];
+  allProgressByChild: Record<string, Record<string, WordProgress>>;
+  allSessionsByChild: Record<string, PracticeSession[]>;
+  customRewards: ParentReward[];
+  rewardClaims: RewardClaim[];
+  recentBadgeUnlock: BadgeDefinition | null;
+  dismissBadgeUnlock: () => void;
+  signInWithGoogle: () => Promise<void>;
+  signOutParent: () => Promise<void>;
+  selectChild: (childId: string) => void;
+  toggleSound: () => void;
+  updateParentPin: (newPin: string) => Promise<void>;
+  addChildProfile: (input: {
+    name: string;
+    age: number;
+    avatarId: string;
+    activeTier: BeeTier;
+    dailyGoal: 5 | 10 | 15;
+  }) => Promise<void>;
+  updateChildProfile: (
+    childId: string,
+    patch: Partial<Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds'>>
+  ) => Promise<void>;
+  deleteChildProfile: (childId: string) => Promise<void>;
+  toggleFocusWord: (childId: string, wordId: string) => Promise<void>;
+  recordWordAttempt: (params: {
+    entry: WordEntry;
+    correct: boolean;
+    mode: PracticeMode;
+    firstTry: boolean;
+    comboCount: number;
+  }) => Promise<RecordWordResult>;
+  recordPracticeSession: (params: {
+    mode: PracticeMode;
+    wordsPracticed: number;
+    correctCount: number;
+    pointsEarned: number;
+    durationSec: number;
+  }) => Promise<void>;
+  recordStageCompletion: (params: {
+    stage: StageDefinition;
+    correctCount: number;
+    totalCount: number;
+  }) => Promise<StageCompletionSummary>;
+  buyDigitalGift: (giftId: string) => Promise<boolean>;
+  toggleEquipGift: (giftId: string) => Promise<void>;
+  addParentReward: (input: {
+    title: string;
+    description: string;
+    costPoints: number;
+    iconKind: ParentRewardIcon;
+  }) => Promise<void>;
+  deleteParentReward: (rewardId: string) => Promise<void>;
+  requestParentReward: (rewardId: string) => Promise<boolean>;
+  resolveRewardClaim: (claimId: string, decision: 'approved' | 'refunded') => Promise<void>;
+}
+
+const FamilyContext = createContext<FamilyContextValue | null>(null);
+
+export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialLocal = useMemo(() => loadLocalSnapshot(), []);
+
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [cloudSyncing, setCloudSyncing] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [settings, setSettings] = useState<ParentSettings>(initialLocal.settings);
+  const [childrenList, setChildrenList] = useState<ChildProfile[]>(initialLocal.children);
+  const [progressByChild, setProgressByChild] = useState<Record<string, Record<string, WordProgress>>>(
+    initialLocal.progressByChild
+  );
+  const [sessionsByChild, setSessionsByChild] = useState<Record<string, PracticeSession[]>>(
+    initialLocal.sessionsByChild
+  );
+  const [customRewards, setCustomRewards] = useState<ParentReward[]>(
+    initialLocal.customRewards || DEFAULT_PARENT_REWARDS
+  );
+  const [rewardClaims, setRewardClaims] = useState<RewardClaim[]>(initialLocal.rewardClaims || []);
+  const [recentBadgeUnlock, setRecentBadgeUnlock] = useState<BadgeDefinition | null>(null);
+
+  // Refs to access latest state cleanly inside async handlers
+  const childrenRef = useRef(childrenList);
+  const progressRef = useRef(progressByChild);
+  const sessionsRef = useRef(sessionsByChild);
+  const settingsRef = useRef(settings);
+  const rewardsRef = useRef(customRewards);
+  const claimsRef = useRef(rewardClaims);
+
+  useEffect(() => {
+    childrenRef.current = childrenList;
+  }, [childrenList]);
+  useEffect(() => {
+    progressRef.current = progressByChild;
+  }, [progressByChild]);
+  useEffect(() => {
+    sessionsRef.current = sessionsByChild;
+  }, [sessionsByChild]);
+  useEffect(() => {
+    settingsRef.current = settings;
+    asmrAudio.setEnabled(settings.soundEnabled);
+  }, [settings]);
+  useEffect(() => {
+    rewardsRef.current = customRewards;
+  }, [customRewards]);
+  useEffect(() => {
+    claimsRef.current = rewardClaims;
+  }, [rewardClaims]);
+
+  // Persist local snapshot as fast offline cache + guest store
+  useEffect(() => {
+    saveLocalSnapshot({
+      settings,
+      children: childrenList,
+      progressByChild,
+      sessionsByChild,
+      customRewards,
+      rewardClaims,
+    });
+  }, [settings, childrenList, progressByChild, sessionsByChild, customRewards, rewardClaims]);
+
+  // Load cloud data for an authenticated parent
+  const loadCloudFamily = useCallback(async (firebaseUser: User) => {
+    const uid = firebaseUser.uid;
+    setCloudSyncing(true);
+    try {
+      const parentRef = doc(db, 'users', uid);
+      const parentSnap = await getDoc(parentRef);
+
+      let loadedSettings: ParentSettings;
+      if (parentSnap.exists()) {
+        const d = parentSnap.data();
+        loadedSettings = {
+          displayName: String(d.displayName || firebaseUser.displayName || 'Parent'),
+          email: String(d.email || firebaseUser.email || ''),
+          parentPin: typeof d.parentPin === 'string' && /^\d{4}$/.test(d.parentPin) ? d.parentPin : '1234',
+          soundEnabled: typeof d.soundEnabled === 'boolean' ? d.soundEnabled : true,
+          activeChildId: String(d.activeChildId || ''),
+        };
+      } else {
+        const starter = childrenRef.current[0] || createDefaultChild();
+        loadedSettings = {
+          displayName: (firebaseUser.displayName || 'Parent').slice(0, 80),
+          email: (firebaseUser.email || '').slice(0, 160),
+          parentPin: settingsRef.current.parentPin || '1234',
+          soundEnabled: settingsRef.current.soundEnabled,
+          activeChildId: starter.id,
+        };
+        await setDoc(parentRef, {
+          ownerId: uid,
+          displayName: loadedSettings.displayName,
+          email: loadedSettings.email,
+          parentPin: loadedSettings.parentPin,
+          soundEnabled: loadedSettings.soundEnabled,
+          activeChildId: loadedSettings.activeChildId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        await setDoc(doc(db, 'users', uid, 'children', starter.id), {
+          ownerId: uid,
+          name: starter.name.slice(0, 40),
+          age: starter.age,
+          avatarId: starter.avatarId,
+          activeTier: starter.activeTier,
+          dailyGoal: starter.dailyGoal,
+          points: starter.points,
+          spentPoints: starter.spentPoints,
+          todayPoints: starter.todayPoints,
+          bestCombo: starter.bestCombo,
+          streakDays: starter.streakDays,
+          lastPracticeDate: starter.lastPracticeDate,
+          unlockedBadgeIds: starter.unlockedBadgeIds.slice(0, 30),
+          focusWordIds: starter.focusWordIds.slice(0, 50),
+          dailyCompletedWordIds: starter.dailyCompletedWordIds.slice(0, 50),
+          dailyCompletedDate: starter.dailyCompletedDate || getTodayDateKey(),
+          stageStars: starter.stageStars,
+          ownedGiftIds: starter.ownedGiftIds.slice(0, 50),
+          equippedCostumeId: starter.equippedCostumeId,
+          equippedGardenIds: starter.equippedGardenIds.slice(0, 6),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        // Seed starter parent rewards into cloud on first login
+        await Promise.all(
+          DEFAULT_PARENT_REWARDS.map((r) =>
+            setDoc(doc(db, 'users', uid, 'customRewards', r.id), {
+              ownerId: uid,
+              title: r.title,
+              description: r.description,
+              costPoints: r.costPoints,
+              iconKind: r.iconKind,
+              active: r.active,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            })
+          )
+        );
+      }
+
+      // Fetch children list
+      const childrenSnap = await getDocs(
+        query(collection(db, `users/${uid}/children`), where('ownerId', '==', uid), limit(20))
+      );
+      const loadedChildren: ChildProfile[] = [];
+      const todayKey = getTodayDateKey();
+
+      childrenSnap.forEach((docSnap) => {
+        const d = docSnap.data();
+        const isSameDay = d.dailyCompletedDate === todayKey;
+        loadedChildren.push(
+          normalizeChild({
+            id: docSnap.id,
+            name: String(d.name || 'Speller'),
+            age: Number(d.age || 8),
+            avatarId: String(d.avatarId || 'zinnia'),
+            activeTier: (d.activeTier as BeeTier) || 'one_bee',
+            dailyGoal: Number(d.dailyGoal || 10) as 5 | 10 | 15,
+            points: Number(d.points || 0),
+            spentPoints: Number(d.spentPoints || 0),
+            todayPoints: isSameDay ? Number(d.todayPoints || 0) : 0,
+            bestCombo: Number(d.bestCombo || 0),
+            streakDays: Number(d.streakDays || 0),
+            lastPracticeDate: String(d.lastPracticeDate || ''),
+            unlockedBadgeIds: Array.isArray(d.unlockedBadgeIds) ? d.unlockedBadgeIds.map(String) : [],
+            focusWordIds: Array.isArray(d.focusWordIds) ? d.focusWordIds.map(String) : [],
+            dailyCompletedWordIds:
+              isSameDay && Array.isArray(d.dailyCompletedWordIds)
+                ? d.dailyCompletedWordIds.map(String)
+                : [],
+            dailyCompletedDate: todayKey,
+            stageStars: (d.stageStars as Record<string, number>) || {},
+            ownedGiftIds: Array.isArray(d.ownedGiftIds) ? d.ownedGiftIds.map(String) : [],
+            equippedCostumeId: String(d.equippedCostumeId || ''),
+            equippedGardenIds: Array.isArray(d.equippedGardenIds)
+              ? d.equippedGardenIds.map(String)
+              : [],
+          })
+        );
+      });
+
+      if (loadedChildren.length === 0) {
+        const fallbackChild = createDefaultChild();
+        await setDoc(doc(db, 'users', uid, 'children', fallbackChild.id), {
+          ownerId: uid,
+          name: fallbackChild.name,
+          age: fallbackChild.age,
+          avatarId: fallbackChild.avatarId,
+          activeTier: fallbackChild.activeTier,
+          dailyGoal: fallbackChild.dailyGoal,
+          points: 0,
+          spentPoints: 0,
+          todayPoints: 0,
+          bestCombo: 0,
+          streakDays: 0,
+          lastPracticeDate: '',
+          unlockedBadgeIds: [],
+          focusWordIds: [],
+          dailyCompletedWordIds: [],
+          dailyCompletedDate: todayKey,
+          stageStars: {},
+          ownedGiftIds: [],
+          equippedCostumeId: '',
+          equippedGardenIds: [],
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        loadedChildren.push(fallbackChild);
+      }
+
+      const validActiveId = loadedChildren.some((c) => c.id === loadedSettings.activeChildId)
+        ? loadedSettings.activeChildId
+        : loadedChildren[0].id;
+      loadedSettings.activeChildId = validActiveId;
+
+      // Load wordProgress and sessions per child + customRewards + rewardClaims
+      const nextProgressMap: Record<string, Record<string, WordProgress>> = {};
+      const nextSessionsMap: Record<string, PracticeSession[]> = {};
+
+      await Promise.all([
+        ...loadedChildren.map(async (child) => {
+          const wpSnap = await getDocs(
+            query(
+              collection(db, `users/${uid}/children/${child.id}/wordProgress`),
+              where('ownerId', '==', uid),
+              limit(500)
+            )
+          );
+          const mapForChild: Record<string, WordProgress> = {};
+          wpSnap.forEach((wpDoc) => {
+            const d = wpDoc.data();
+            mapForChild[wpDoc.id] = {
+              wordId: String(d.wordId || wpDoc.id),
+              word: String(d.word || ''),
+              tier: (d.tier as BeeTier) || 'one_bee',
+              attempts: Number(d.attempts || 0),
+              correctCount: Number(d.correctCount || 0),
+              streak: Number(d.streak || 0),
+              status: (d.status as WordProgress['status']) || 'new',
+              updatedAtMs: d.updatedAt?.toMillis?.() ?? Date.now(),
+            };
+          });
+          nextProgressMap[child.id] = mapForChild;
+
+          const sessSnap = await getDocs(
+            query(
+              collection(db, `users/${uid}/children/${child.id}/sessions`),
+              where('ownerId', '==', uid),
+              limit(100)
+            )
+          );
+          const listForChild: PracticeSession[] = [];
+          sessSnap.forEach((sDoc) => {
+            const d = sDoc.data();
+            listForChild.push({
+              id: sDoc.id,
+              dateKey: String(d.dateKey || todayKey),
+              mode: (d.mode as PracticeMode) || 'voice_bee',
+              wordsPracticed: Number(d.wordsPracticed || 1),
+              correctCount: Number(d.correctCount || 0),
+              pointsEarned: Number(d.pointsEarned || 0),
+              durationSec: Number(d.durationSec || 0),
+              createdAtMs: d.createdAt?.toMillis?.() ?? Date.now(),
+            });
+          });
+          listForChild.sort((a, b) => b.createdAtMs - a.createdAtMs);
+          nextSessionsMap[child.id] = listForChild;
+        }),
+        (async () => {
+          const rSnap = await getDocs(
+            query(collection(db, `users/${uid}/customRewards`), where('ownerId', '==', uid), limit(40))
+          );
+          const loadedRewards: ParentReward[] = [];
+          rSnap.forEach((rDoc) => {
+            const d = rDoc.data();
+            loadedRewards.push({
+              id: rDoc.id,
+              title: String(d.title || 'Family Reward'),
+              description: String(d.description || ''),
+              costPoints: Number(d.costPoints || 100),
+              iconKind: (d.iconKind as ParentRewardIcon) || 'star',
+              active: d.active !== false,
+              createdAtMs: d.createdAt?.toMillis?.() ?? Date.now(),
+            });
+          });
+          loadedRewards.sort((a, b) => a.costPoints - b.costPoints);
+          setCustomRewards(loadedRewards.length > 0 ? loadedRewards : DEFAULT_PARENT_REWARDS);
+        })(),
+        (async () => {
+          const cSnap = await getDocs(
+            query(collection(db, `users/${uid}/rewardClaims`), where('ownerId', '==', uid), limit(100))
+          );
+          const loadedClaims: RewardClaim[] = [];
+          cSnap.forEach((cDoc) => {
+            const d = cDoc.data();
+            loadedClaims.push({
+              id: cDoc.id,
+              childId: String(d.childId || ''),
+              childName: String(d.childName || 'Speller'),
+              rewardId: String(d.rewardId || ''),
+              rewardTitle: String(d.rewardTitle || 'Reward'),
+              costPoints: Number(d.costPoints || 0),
+              status: (d.status as RewardClaim['status']) || 'pending',
+              createdAtMs: d.createdAt?.toMillis?.() ?? Date.now(),
+              resolvedAtMs: d.updatedAt?.toMillis?.(),
+            });
+          });
+          loadedClaims.sort((a, b) => b.createdAtMs - a.createdAtMs);
+          setRewardClaims(loadedClaims);
+        })(),
+      ]);
+
+      setSettings(loadedSettings);
+      setChildrenList(loadedChildren);
+      setProgressByChild(nextProgressMap);
+      setSessionsByChild(nextSessionsMap);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+    } finally {
+      setCloudSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthReady(true);
+      if (firebaseUser) {
+        void loadCloudFamily(firebaseUser);
+      }
+    });
+    return unsubscribe;
+  }, [loadCloudFamily]);
+
+  const activeChild = useMemo(() => {
+    const found = childrenList.find((c) => c.id === settings.activeChildId);
+    return found || childrenList[0] || createDefaultChild();
+  }, [childrenList, settings.activeChildId]);
+
+  const availablePoints = Math.max(0, activeChild.points - activeChild.spentPoints);
+
+  const progressMap = useMemo(
+    () => progressByChild[activeChild.id] || {},
+    [progressByChild, activeChild.id]
+  );
+
+  const sessions = useMemo(
+    () => sessionsByChild[activeChild.id] || [],
+    [sessionsByChild, activeChild.id]
+  );
+
+  const signInWithGoogle = useCallback(async () => {
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to complete Google sign-in.';
+      if (!msg.includes('popup-closed-by-user')) {
+        setAuthError(msg);
+      }
+    }
+  }, []);
+
+  const signOutParent = useCallback(async () => {
+    setAuthError(null);
+    await signOut(auth);
+  }, []);
+
+  const selectChild = useCallback(
+    (childId: string) => {
+      setSettings((prev) => ({ ...prev, activeChildId: childId }));
+      if (user) {
+        const path = `users/${user.uid}`;
+        void updateDoc(doc(db, 'users', user.uid), {
+          activeChildId: childId.slice(0, 64),
+          updatedAt: serverTimestamp(),
+        }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+      }
+    },
+    [user]
+  );
+
+  const toggleSound = useCallback(() => {
+    const nextEnabled = !settingsRef.current.soundEnabled;
+    asmrAudio.setEnabled(nextEnabled);
+    if (nextEnabled) asmrAudio.playHoneyPlop();
+    setSettings((prev) => ({ ...prev, soundEnabled: nextEnabled }));
+    if (user) {
+      const path = `users/${user.uid}`;
+      void updateDoc(doc(db, 'users', user.uid), {
+        soundEnabled: nextEnabled,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    }
+  }, [user]);
+
+  const updateParentPin = useCallback(
+    async (newPin: string) => {
+      if (!/^\d{4}$/.test(newPin)) return;
+      setSettings((prev) => ({ ...prev, parentPin: newPin }));
+      if (user) {
+        const path = `users/${user.uid}`;
+        try {
+          await updateDoc(doc(db, 'users', user.uid), {
+            parentPin: newPin,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        }
+      }
+    },
+    [user]
+  );
+
+  const addChildProfile = useCallback(
+    async (input: {
+      name: string;
+      age: number;
+      avatarId: string;
+      activeTier: BeeTier;
+      dailyGoal: 5 | 10 | 15;
+    }) => {
+      const cleanName = input.name.trim().slice(0, 40) || 'Speller';
+      const cleanAge = Math.min(18, Math.max(3, Math.round(input.age || 8)));
+      const childId = `child_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const todayKey = getTodayDateKey();
+
+      const newChild = normalizeChild({
+        id: childId,
+        name: cleanName,
+        age: cleanAge,
+        avatarId: input.avatarId || 'zinnia',
+        activeTier: input.activeTier,
+        dailyGoal: input.dailyGoal,
+        dailyCompletedDate: todayKey,
+      });
+
+      setChildrenList((prev) => [...prev, newChild]);
+      setProgressByChild((prev) => ({ ...prev, [childId]: {} }));
+      setSessionsByChild((prev) => ({ ...prev, [childId]: [] }));
+      setSettings((prev) => ({ ...prev, activeChildId: childId }));
+
+      if (user) {
+        const path = `users/${user.uid}/children/${childId}`;
+        try {
+          await setDoc(doc(db, 'users', user.uid, 'children', childId), {
+            ownerId: user.uid,
+            name: newChild.name,
+            age: newChild.age,
+            avatarId: newChild.avatarId,
+            activeTier: newChild.activeTier,
+            dailyGoal: newChild.dailyGoal,
+            points: 0,
+            spentPoints: 0,
+            todayPoints: 0,
+            bestCombo: 0,
+            streakDays: 0,
+            lastPracticeDate: '',
+            unlockedBadgeIds: [],
+            focusWordIds: [],
+            dailyCompletedWordIds: [],
+            dailyCompletedDate: todayKey,
+            stageStars: {},
+            ownedGiftIds: [],
+            equippedCostumeId: '',
+            equippedGardenIds: [],
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          await updateDoc(doc(db, 'users', user.uid), {
+            activeChildId: childId,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, path);
+        }
+      }
+    },
+    [user]
+  );
+
+  const updateChildProfile = useCallback(
+    async (
+      childId: string,
+      patch: Partial<Pick<ChildProfile, 'name' | 'age' | 'avatarId' | 'activeTier' | 'dailyGoal' | 'focusWordIds'>>
+    ) => {
+      const sanitizedPatch: Record<string, unknown> = {};
+      if (patch.name !== undefined) sanitizedPatch.name = patch.name.trim().slice(0, 40) || 'Speller';
+      if (patch.age !== undefined) sanitizedPatch.age = Math.min(18, Math.max(3, Math.round(patch.age)));
+      if (patch.avatarId !== undefined) sanitizedPatch.avatarId = patch.avatarId;
+      if (patch.activeTier !== undefined) sanitizedPatch.activeTier = patch.activeTier;
+      if (patch.dailyGoal !== undefined) sanitizedPatch.dailyGoal = patch.dailyGoal;
+      if (patch.focusWordIds !== undefined) sanitizedPatch.focusWordIds = patch.focusWordIds.slice(0, 50);
+
+      setChildrenList((prev) =>
+        prev.map((c) => (c.id === childId ? { ...c, ...sanitizedPatch } : c))
+      );
+
+      if (user) {
+        const path = `users/${user.uid}/children/${childId}`;
+        try {
+          await updateDoc(doc(db, 'users', user.uid, 'children', childId), {
+            ...sanitizedPatch,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        }
+      }
+    },
+    [user]
+  );
+
+  const deleteChildProfile = useCallback(
+    async (childId: string) => {
+      if (childrenRef.current.length <= 1) return;
+      const remaining = childrenRef.current.filter((c) => c.id !== childId);
+      const nextActiveId =
+        settingsRef.current.activeChildId === childId ? remaining[0].id : settingsRef.current.activeChildId;
+
+      setChildrenList(remaining);
+      setSettings((prev) => ({ ...prev, activeChildId: nextActiveId }));
+
+      if (user) {
+        const path = `users/${user.uid}/children/${childId}`;
+        try {
+          await deleteDoc(doc(db, 'users', user.uid, 'children', childId));
+          await updateDoc(doc(db, 'users', user.uid), {
+            activeChildId: nextActiveId,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, path);
+        }
+      }
+    },
+    [user]
+  );
+
+  const toggleFocusWord = useCallback(
+    async (childId: string, wordId: string) => {
+      const target = childrenRef.current.find((c) => c.id === childId);
+      if (!target) return;
+      const exists = target.focusWordIds.includes(wordId);
+      const nextFocus = exists
+        ? target.focusWordIds.filter((id) => id !== wordId)
+        : [wordId, ...target.focusWordIds].slice(0, 50);
+      await updateChildProfile(childId, { focusWordIds: nextFocus });
+    },
+    [updateChildProfile]
+  );
+
+  const recordWordAttempt = useCallback(
+    async (params: {
+      entry: WordEntry;
+      correct: boolean;
+      mode: PracticeMode;
+      firstTry: boolean;
+      comboCount: number;
+    }): Promise<RecordWordResult> => {
+      const child =
+        childrenRef.current.find((c) => c.id === settingsRef.current.activeChildId) ||
+        childrenRef.current[0];
+      const todayKey = getTodayDateKey();
+      const childProgress = progressRef.current[child.id] || {};
+      const existingWp = childProgress[params.entry.id];
+
+      const nextAttempts = (existingWp?.attempts ?? 0) + 1;
+      const nextCorrect = (existingWp?.correctCount ?? 0) + (params.correct ? 1 : 0);
+      const nextWordStreak = params.correct ? (existingWp?.streak ?? 0) + 1 : 0;
+      const nextStatus: WordProgress['status'] =
+        nextCorrect >= 2 || (params.correct && params.mode !== 'flashcards' && params.firstTry)
+          ? 'mastered'
+          : 'practicing';
+
+      const updatedWp: WordProgress = {
+        wordId: params.entry.id,
+        word: params.entry.word,
+        tier: params.entry.tier,
+        attempts: nextAttempts,
+        correctCount: nextCorrect,
+        streak: nextWordStreak,
+        status: nextStatus,
+        updatedAtMs: Date.now(),
+      };
+
+      const award: PointAwardBreakdown = params.correct
+        ? calculateSpellingPoints({
+            tier: params.entry.tier,
+            mode: params.mode,
+            firstTry: params.firstTry,
+            comboCount: params.comboCount,
+          })
+        : { basePoints: 0, firstTryBonus: 0, voiceBonus: 0, multiplier: 1, totalPoints: 0 };
+
+      const sameDay = child.dailyCompletedDate === todayKey;
+      const baseDailyIds = sameDay ? child.dailyCompletedWordIds : [];
+      const alreadyCompletedToday = baseDailyIds.includes(params.entry.id);
+      const nextDailyIds =
+        params.correct && !alreadyCompletedToday
+          ? [...baseDailyIds, params.entry.id].slice(0, 50)
+          : baseDailyIds;
+
+      const justFinishedDailyGoal =
+        params.correct &&
+        baseDailyIds.length < child.dailyGoal &&
+        nextDailyIds.length >= child.dailyGoal;
+      const dailyBonusAwarded = justFinishedDailyGoal ? DAILY_LIST_COMPLETION_BONUS : 0;
+
+      const totalPointsAdded = award.totalPoints + dailyBonusAwarded;
+
+      let nextStreakDays = child.streakDays;
+      if (params.correct) {
+        if (child.lastPracticeDate === todayKey) {
+          nextStreakDays = Math.max(1, child.streakDays);
+        } else if (isYesterday(child.lastPracticeDate, todayKey)) {
+          nextStreakDays = child.streakDays + 1;
+        } else {
+          nextStreakDays = 1;
+        }
+      }
+
+      const nextChildProgressMap = {
+        ...childProgress,
+        [params.entry.id]: updatedWp,
+      };
+
+      const candidateChild: ChildProfile = {
+        ...child,
+        points: child.points + totalPointsAdded,
+        todayPoints: (sameDay ? child.todayPoints : 0) + totalPointsAdded,
+        bestCombo: Math.max(child.bestCombo, params.correct ? params.comboCount : 0),
+        streakDays: nextStreakDays,
+        lastPracticeDate: params.correct ? todayKey : child.lastPracticeDate,
+        dailyCompletedWordIds: nextDailyIds,
+        dailyCompletedDate: todayKey,
+      };
+
+      const newlyUnlockedBadges = evaluateNewlyUnlockedBadges({
+        child: candidateChild,
+        progressMap: nextChildProgressMap,
+        sessions: sessionsRef.current[child.id] || [],
+      });
+
+      if (newlyUnlockedBadges.length > 0) {
+        candidateChild.unlockedBadgeIds = [
+          ...child.unlockedBadgeIds,
+          ...newlyUnlockedBadges.map((b) => b.id),
+        ].slice(0, 30);
+        setRecentBadgeUnlock(newlyUnlockedBadges[0]);
+        asmrAudio.playBadgeFanfare();
+      }
+
+      setProgressByChild((prev) => ({
+        ...prev,
+        [child.id]: nextChildProgressMap,
+      }));
+      setChildrenList((prev) => prev.map((c) => (c.id === child.id ? candidateChild : c)));
+
+      if (user) {
+        const wpPath = `users/${user.uid}/children/${child.id}/wordProgress/${params.entry.id}`;
+        const childPath = `users/${user.uid}/children/${child.id}`;
+        try {
+          const wpDocRef = doc(db, 'users', user.uid, 'children', child.id, 'wordProgress', params.entry.id);
+          if (existingWp) {
+            await updateDoc(wpDocRef, {
+              attempts: updatedWp.attempts,
+              correctCount: updatedWp.correctCount,
+              streak: updatedWp.streak,
+              status: updatedWp.status,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            await setDoc(wpDocRef, {
+              ownerId: user.uid,
+              childId: child.id,
+              wordId: updatedWp.wordId,
+              word: updatedWp.word,
+              tier: updatedWp.tier,
+              attempts: updatedWp.attempts,
+              correctCount: updatedWp.correctCount,
+              streak: updatedWp.streak,
+              status: updatedWp.status,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+
+          await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
+            points: candidateChild.points,
+            todayPoints: candidateChild.todayPoints,
+            bestCombo: candidateChild.bestCombo,
+            streakDays: candidateChild.streakDays,
+            lastPracticeDate: candidateChild.lastPracticeDate,
+            unlockedBadgeIds: candidateChild.unlockedBadgeIds,
+            dailyCompletedWordIds: candidateChild.dailyCompletedWordIds,
+            dailyCompletedDate: candidateChild.dailyCompletedDate,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, existingWp ? childPath : wpPath);
+        }
+      }
+
+      return { award, dailyBonusAwarded, newlyUnlockedBadges };
+    },
+    [user]
+  );
+
+  const recordPracticeSession = useCallback(
+    async (params: {
+      mode: PracticeMode;
+      wordsPracticed: number;
+      correctCount: number;
+      pointsEarned: number;
+      durationSec: number;
+    }) => {
+      if (params.wordsPracticed <= 0) return;
+      const child =
+        childrenRef.current.find((c) => c.id === settingsRef.current.activeChildId) ||
+        childrenRef.current[0];
+      const sessionId = `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const dateKey = getTodayDateKey();
+
+      const newSession: PracticeSession = {
+        id: sessionId,
+        dateKey,
+        mode: params.mode,
+        wordsPracticed: Math.min(100, Math.max(1, params.wordsPracticed)),
+        correctCount: Math.min(100, Math.max(0, params.correctCount)),
+        pointsEarned: Math.min(50000, Math.max(0, params.pointsEarned)),
+        durationSec: Math.min(7200, Math.max(0, Math.round(params.durationSec))),
+        createdAtMs: Date.now(),
+      };
+
+      const nextSessions = [newSession, ...(sessionsRef.current[child.id] || [])];
+      setSessionsByChild((prev) => ({
+        ...prev,
+        [child.id]: nextSessions,
+      }));
+
+      const newlyUnlocked = evaluateNewlyUnlockedBadges({
+        child,
+        progressMap: progressRef.current[child.id] || {},
+        sessions: nextSessions,
+      });
+
+      let updatedBadgeIds = child.unlockedBadgeIds;
+      if (newlyUnlocked.length > 0) {
+        updatedBadgeIds = [...child.unlockedBadgeIds, ...newlyUnlocked.map((b) => b.id)].slice(0, 30);
+        setChildrenList((prev) =>
+          prev.map((c) => (c.id === child.id ? { ...c, unlockedBadgeIds: updatedBadgeIds } : c))
+        );
+        setRecentBadgeUnlock(newlyUnlocked[0]);
+        asmrAudio.playBadgeFanfare();
+      }
+
+      if (user) {
+        const sessPath = `users/${user.uid}/children/${child.id}/sessions/${sessionId}`;
+        try {
+          await setDoc(doc(db, 'users', user.uid, 'children', child.id, 'sessions', sessionId), {
+            ownerId: user.uid,
+            childId: child.id,
+            dateKey: newSession.dateKey,
+            mode: newSession.mode,
+            wordsPracticed: newSession.wordsPracticed,
+            correctCount: newSession.correctCount,
+            pointsEarned: newSession.pointsEarned,
+            durationSec: newSession.durationSec,
+            createdAt: serverTimestamp(),
+          });
+
+          if (newlyUnlocked.length > 0) {
+            await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
+              unlockedBadgeIds: updatedBadgeIds,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, sessPath);
+        }
+      }
+    },
+    [user]
+  );
+
+  // Record 12-stage Meadow Map completion, star rating, boss gift & bonus points
+  const recordStageCompletion = useCallback(
+    async (params: {
+      stage: StageDefinition;
+      correctCount: number;
+      totalCount: number;
+    }): Promise<StageCompletionSummary> => {
+      const child =
+        childrenRef.current.find((c) => c.id === settingsRef.current.activeChildId) ||
+        childrenRef.current[0];
+
+      const starsEarned = computeStageStars(params.correctCount, params.totalCount);
+      const previousStars = child.stageStars[params.stage.id] || 0;
+      const passed = starsEarned >= 1;
+      const isFirstClear = passed && previousStars === 0;
+      const bonusPoints = isFirstClear ? params.stage.firstClearBonus : 0;
+
+      const nextStageStars = {
+        ...child.stageStars,
+        [params.stage.id]: Math.max(previousStars, starsEarned),
+      };
+
+      let unlockedBossGiftId: string | undefined;
+      let nextOwnedGifts = child.ownedGiftIds;
+      if (passed && params.stage.bossGiftId && !child.ownedGiftIds.includes(params.stage.bossGiftId)) {
+        unlockedBossGiftId = params.stage.bossGiftId;
+        nextOwnedGifts = [...child.ownedGiftIds, params.stage.bossGiftId].slice(0, 50);
+      }
+
+      const todayKey = getTodayDateKey();
+      const sameDay = child.dailyCompletedDate === todayKey;
+
+      const candidateChild: ChildProfile = {
+        ...child,
+        points: child.points + bonusPoints,
+        todayPoints: (sameDay ? child.todayPoints : 0) + bonusPoints,
+        stageStars: nextStageStars,
+        ownedGiftIds: nextOwnedGifts,
+      };
+
+      const newlyUnlockedBadges = evaluateNewlyUnlockedBadges({
+        child: candidateChild,
+        progressMap: progressRef.current[child.id] || {},
+        sessions: sessionsRef.current[child.id] || [],
+      });
+
+      if (newlyUnlockedBadges.length > 0) {
+        candidateChild.unlockedBadgeIds = [
+          ...child.unlockedBadgeIds,
+          ...newlyUnlockedBadges.map((b) => b.id),
+        ].slice(0, 30);
+        setRecentBadgeUnlock(newlyUnlockedBadges[0]);
+      }
+
+      if (passed) {
+        asmrAudio.playBadgeFanfare();
+      }
+
+      setChildrenList((prev) => prev.map((c) => (c.id === child.id ? candidateChild : c)));
+
+      if (user && passed) {
+        const childPath = `users/${user.uid}/children/${child.id}`;
+        try {
+          await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
+            points: candidateChild.points,
+            todayPoints: candidateChild.todayPoints,
+            stageStars: candidateChild.stageStars,
+            ownedGiftIds: candidateChild.ownedGiftIds,
+            unlockedBadgeIds: candidateChild.unlockedBadgeIds,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, childPath);
+        }
+      }
+
+      return {
+        stage: params.stage,
+        starsEarned,
+        previousStars,
+        bonusPoints,
+        unlockedBossGiftId,
+        passed,
+      };
+    },
+    [user]
+  );
+
+  // Buy a digital gift from Zinnia's Treasure Chest using spendable points
+  const buyDigitalGift = useCallback(
+    async (giftId: string): Promise<boolean> => {
+      const gift = getDigitalGiftById(giftId);
+      if (!gift) return false;
+
+      const child =
+        childrenRef.current.find((c) => c.id === settingsRef.current.activeChildId) ||
+        childrenRef.current[0];
+
+      if (child.ownedGiftIds.includes(giftId)) return false;
+      const spendable = Math.max(0, child.points - child.spentPoints);
+      if (spendable < gift.costPoints) return false;
+
+      const nextSpent = child.spentPoints + gift.costPoints;
+      const nextOwned = [...child.ownedGiftIds, giftId].slice(0, 50);
+      const isWearable = gift.category === 'costume' || Boolean(gift.wearable);
+      const isShelfItem =
+        !isWearable &&
+        (gift.category === 'garden' || gift.category === 'slime' || gift.category === 'kpop');
+      const nextCostume = isWearable ? giftId : child.equippedCostumeId;
+      const nextGarden =
+        isShelfItem && !child.equippedGardenIds.includes(giftId)
+          ? [...child.equippedGardenIds, giftId].slice(-6)
+          : child.equippedGardenIds;
+
+      const updatedChild: ChildProfile = {
+        ...child,
+        spentPoints: nextSpent,
+        ownedGiftIds: nextOwned,
+        equippedCostumeId: nextCostume,
+        equippedGardenIds: nextGarden,
+      };
+
+      asmrAudio.playBadgeFanfare();
+      setChildrenList((prev) => prev.map((c) => (c.id === child.id ? updatedChild : c)));
+
+      if (user) {
+        const childPath = `users/${user.uid}/children/${child.id}`;
+        try {
+          await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
+            spentPoints: updatedChild.spentPoints,
+            ownedGiftIds: updatedChild.ownedGiftIds,
+            equippedCostumeId: updatedChild.equippedCostumeId,
+            equippedGardenIds: updatedChild.equippedGardenIds,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, childPath);
+        }
+      }
+
+      return true;
+    },
+    [user]
+  );
+
+  // Equip/unequip owned Zinnia costume or toggle Meadow Garden item
+  const toggleEquipGift = useCallback(
+    async (giftId: string) => {
+      const gift = getDigitalGiftById(giftId);
+      if (!gift) return;
+
+      const child =
+        childrenRef.current.find((c) => c.id === settingsRef.current.activeChildId) ||
+        childrenRef.current[0];
+      if (!child.ownedGiftIds.includes(giftId)) return;
+
+      let nextCostume = child.equippedCostumeId;
+      let nextGarden = child.equippedGardenIds;
+
+      const isWearable = gift.category === 'costume' || Boolean(gift.wearable);
+      const isShelfItem =
+        !isWearable &&
+        (gift.category === 'garden' || gift.category === 'slime' || gift.category === 'kpop');
+
+      if (isWearable) {
+        nextCostume = child.equippedCostumeId === giftId ? '' : giftId;
+      } else if (isShelfItem) {
+        const active = child.equippedGardenIds.includes(giftId);
+        nextGarden = active
+          ? child.equippedGardenIds.filter((id) => id !== giftId)
+          : [...child.equippedGardenIds, giftId].slice(-6);
+      } else {
+        asmrAudio.playHoneyPlop();
+        return;
+      }
+
+      asmrAudio.playWoodTap(4);
+      setChildrenList((prev) =>
+        prev.map((c) =>
+          c.id === child.id
+            ? { ...c, equippedCostumeId: nextCostume, equippedGardenIds: nextGarden }
+            : c
+        )
+      );
+
+      if (user) {
+        const childPath = `users/${user.uid}/children/${child.id}`;
+        try {
+          await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
+            equippedCostumeId: nextCostume,
+            equippedGardenIds: nextGarden,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, childPath);
+        }
+      }
+    },
+    [user]
+  );
+
+  // Parent creates a custom real-world family reward
+  const addParentReward = useCallback(
+    async (input: {
+      title: string;
+      description: string;
+      costPoints: number;
+      iconKind: ParentRewardIcon;
+    }) => {
+      const cleanTitle = input.title.trim().slice(0, 80);
+      if (!cleanTitle) return;
+      const cleanDesc = input.description.trim().slice(0, 200);
+      const cleanCost = Math.min(100000, Math.max(10, Math.round(input.costPoints || 100)));
+      const rewardId = `pr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+      const newReward: ParentReward = {
+        id: rewardId,
+        title: cleanTitle,
+        description: cleanDesc,
+        costPoints: cleanCost,
+        iconKind: input.iconKind || 'star',
+        active: true,
+        createdAtMs: Date.now(),
+      };
+
+      asmrAudio.playHoneyPlop();
+      setCustomRewards((prev) => [...prev, newReward].sort((a, b) => a.costPoints - b.costPoints));
+
+      if (user) {
+        const path = `users/${user.uid}/customRewards/${rewardId}`;
+        try {
+          await setDoc(doc(db, 'users', user.uid, 'customRewards', rewardId), {
+            ownerId: user.uid,
+            title: newReward.title,
+            description: newReward.description,
+            costPoints: newReward.costPoints,
+            iconKind: newReward.iconKind,
+            active: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, path);
+        }
+      }
+    },
+    [user]
+  );
+
+  const deleteParentReward = useCallback(
+    async (rewardId: string) => {
+      setCustomRewards((prev) => prev.filter((r) => r.id !== rewardId));
+      if (user) {
+        const path = `users/${user.uid}/customRewards/${rewardId}`;
+        try {
+          await deleteDoc(doc(db, 'users', user.uid, 'customRewards', rewardId));
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, path);
+        }
+      }
+    },
+    [user]
+  );
+
+  // Child requests a real-world parent reward (reserves points in spentPoints)
+  const requestParentReward = useCallback(
+    async (rewardId: string): Promise<boolean> => {
+      const reward = rewardsRef.current.find((r) => r.id === rewardId && r.active);
+      if (!reward) return false;
+
+      const child =
+        childrenRef.current.find((c) => c.id === settingsRef.current.activeChildId) ||
+        childrenRef.current[0];
+
+      const spendable = Math.max(0, child.points - child.spentPoints);
+      if (spendable < reward.costPoints) return false;
+
+      const claimId = `clm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const newClaim: RewardClaim = {
+        id: claimId,
+        childId: child.id,
+        childName: child.name,
+        rewardId: reward.id,
+        rewardTitle: reward.title,
+        costPoints: reward.costPoints,
+        status: 'pending',
+        createdAtMs: Date.now(),
+      };
+
+      const nextSpent = child.spentPoints + reward.costPoints;
+      asmrAudio.playSuccessChime(3);
+
+      setChildrenList((prev) =>
+        prev.map((c) => (c.id === child.id ? { ...c, spentPoints: nextSpent } : c))
+      );
+      setRewardClaims((prev) => [newClaim, ...prev]);
+
+      if (user) {
+        const claimPath = `users/${user.uid}/rewardClaims/${claimId}`;
+        try {
+          await updateDoc(doc(db, 'users', user.uid, 'children', child.id), {
+            spentPoints: nextSpent,
+            updatedAt: serverTimestamp(),
+          });
+          await setDoc(doc(db, 'users', user.uid, 'rewardClaims', claimId), {
+            ownerId: user.uid,
+            childId: newClaim.childId,
+            childName: newClaim.childName,
+            rewardId: newClaim.rewardId,
+            rewardTitle: newClaim.rewardTitle,
+            costPoints: newClaim.costPoints,
+            status: 'pending',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, claimPath);
+        }
+      }
+
+      return true;
+    },
+    [user]
+  );
+
+  // Parent approves or declines+refunds a child's real-world reward request
+  const resolveRewardClaim = useCallback(
+    async (claimId: string, decision: 'approved' | 'refunded') => {
+      const claim = claimsRef.current.find((c) => c.id === claimId);
+      if (!claim || claim.status !== 'pending') return;
+
+      const now = Date.now();
+      setRewardClaims((prev) =>
+        prev.map((c) =>
+          c.id === claimId ? { ...c, status: decision, resolvedAtMs: now } : c
+        )
+      );
+
+      let refundedSpent: number | null = null;
+      if (decision === 'refunded') {
+        const targetChild = childrenRef.current.find((c) => c.id === claim.childId);
+        if (targetChild) {
+          refundedSpent = Math.max(0, targetChild.spentPoints - claim.costPoints);
+          setChildrenList((prev) =>
+            prev.map((c) =>
+              c.id === claim.childId ? { ...c, spentPoints: refundedSpent! } : c
+            )
+          );
+        }
+      }
+
+      if (decision === 'approved') {
+        asmrAudio.playBadgeFanfare();
+      } else {
+        asmrAudio.playPaperFlip();
+      }
+
+      if (user) {
+        const claimPath = `users/${user.uid}/rewardClaims/${claimId}`;
+        try {
+          await updateDoc(doc(db, 'users', user.uid, 'rewardClaims', claimId), {
+            status: decision,
+            updatedAt: serverTimestamp(),
+          });
+          if (decision === 'refunded' && refundedSpent !== null) {
+            await updateDoc(doc(db, 'users', user.uid, 'children', claim.childId), {
+              spentPoints: refundedSpent,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, claimPath);
+        }
+      }
+    },
+    [user]
+  );
+
+  const dismissBadgeUnlock = useCallback(() => {
+    setRecentBadgeUnlock(null);
+  }, []);
+
+  const value: FamilyContextValue = {
+    user,
+    authReady,
+    cloudSyncing,
+    authError,
+    settings,
+    childrenList,
+    activeChild,
+    availablePoints,
+    progressMap,
+    sessions,
+    allProgressByChild: progressByChild,
+    allSessionsByChild: sessionsByChild,
+    customRewards,
+    rewardClaims,
+    recentBadgeUnlock,
+    dismissBadgeUnlock,
+    signInWithGoogle,
+    signOutParent,
+    selectChild,
+    toggleSound,
+    updateParentPin,
+    addChildProfile,
+    updateChildProfile,
+    deleteChildProfile,
+    toggleFocusWord,
+    recordWordAttempt,
+    recordPracticeSession,
+    recordStageCompletion,
+    buyDigitalGift,
+    toggleEquipGift,
+    addParentReward,
+    deleteParentReward,
+    requestParentReward,
+    resolveRewardClaim,
+  };
+
+  return <FamilyContext.Provider value={value}>{children}</FamilyContext.Provider>;
+};
+
+export function useFamily(): FamilyContextValue {
+  const ctx = useContext(FamilyContext);
+  if (!ctx) throw new Error('useFamily must be used within FamilyProvider');
+  return ctx;
+}

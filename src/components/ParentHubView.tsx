@@ -1,0 +1,889 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  Cloud,
+  CloudOff,
+  ExternalLink,
+  Gift,
+  KeyRound,
+  LogOut,
+  Plus,
+  RotateCcw,
+  Star,
+  Trash2,
+  UserPlus,
+} from 'lucide-react';
+import type { BeeTier, ParentRewardIcon } from '../types';
+import { useFamily } from '../context/FamilyContext';
+import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
+import { getTierCounts, TOTAL_WORD_COUNT } from '../data/wordBank';
+import { asmrAudio } from '../utils/asmrAudio';
+import { ChildAvatarIcon } from './MeadowArtwork';
+import { PWAInstallButton } from './PWAControls';
+import { Tooltip } from './Tooltip';
+
+function getLast7DateKeys(): { key: string; label: string }[] {
+  const days: { key: string; label: string }[] = [];
+  const weekdayFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date();
+    d.setDate(d.getDate() - offset);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    days.push({ key, label: weekdayFmt.format(d) });
+  }
+  return days;
+}
+
+export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
+  onReturnToKidMode,
+}) => {
+  const {
+    user,
+    cloudSyncing,
+    authError,
+    settings,
+    childrenList,
+    activeChild,
+    selectChild,
+    allProgressByChild,
+    allSessionsByChild,
+    customRewards,
+    rewardClaims,
+    signInWithGoogle,
+    signOutParent,
+    addChildProfile,
+    updateChildProfile,
+    deleteChildProfile,
+    toggleFocusWord,
+    updateParentPin,
+    addParentReward,
+    deleteParentReward,
+    resolveRewardClaim,
+  } = useFamily();
+
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newAge, setNewAge] = useState(8);
+  const [newAvatar, setNewAvatar] = useState<string>('clover');
+  const [newTier, setNewTier] = useState<BeeTier>('one_bee');
+  const [newGoal, setNewGoal] = useState<5 | 10 | 15>(10);
+
+  const [rewardTitle, setRewardTitle] = useState('');
+  const [rewardDesc, setRewardDesc] = useState('');
+  const [rewardCost, setRewardCost] = useState(150);
+  const [rewardIcon, setRewardIcon] = useState<ParentRewardIcon>('star');
+
+  const [pinDraft, setPinDraft] = useState(settings.parentPin);
+  const [pinSavedMsg, setPinSavedMsg] = useState(false);
+
+  const pendingClaims = useMemo(
+    () => rewardClaims.filter((c) => c.status === 'pending'),
+    [rewardClaims]
+  );
+
+  const selectedProgressMap = allProgressByChild[activeChild.id] || {};
+  const selectedSessions = allSessionsByChild[activeChild.id] || [];
+  const tierCounts = useMemo(() => getTierCounts(), []);
+
+  // Compute Parent Dashboard Analytics
+  const analytics = useMemo(() => {
+    const progressValues = Object.values(selectedProgressMap);
+    const masteredTotal = progressValues.filter((p) => p.status === 'mastered').length;
+    const totalAttempts = progressValues.reduce((sum, p) => sum + p.attempts, 0);
+    const totalCorrect = progressValues.reduce((sum, p) => sum + p.correctCount, 0);
+    const accuracyPct = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
+
+    const tierMastered: Record<BeeTier, number> = {
+      one_bee: progressValues.filter((p) => p.tier === 'one_bee' && p.status === 'mastered').length,
+      two_bee: progressValues.filter((p) => p.tier === 'two_bee' && p.status === 'mastered').length,
+      three_bee: progressValues.filter((p) => p.tier === 'three_bee' && p.status === 'mastered').length,
+    };
+
+    const days = getLast7DateKeys();
+    const dayPointsMap: Record<string, number> = {};
+    const dayWordsMap: Record<string, number> = {};
+    let weeklySeconds = 0;
+
+    const validKeySet = new Set(days.map((d) => d.key));
+    for (const s of selectedSessions) {
+      if (validKeySet.has(s.dateKey)) {
+        dayPointsMap[s.dateKey] = (dayPointsMap[s.dateKey] || 0) + s.pointsEarned;
+        dayWordsMap[s.dateKey] = (dayWordsMap[s.dateKey] || 0) + s.wordsPracticed;
+        weeklySeconds += s.durationSec;
+      }
+    }
+
+    const weeklySeries = days.map((d) => ({
+      ...d,
+      points: dayPointsMap[d.key] || 0,
+      words: dayWordsMap[d.key] || 0,
+    }));
+
+    const trickyWords = progressValues
+      .filter((p) => p.attempts > p.correctCount || p.status === 'practicing')
+      .sort((a, b) => {
+        const aAcc = a.correctCount / Math.max(1, a.attempts);
+        const bAcc = b.correctCount / Math.max(1, b.attempts);
+        return aAcc - bAcc;
+      })
+      .slice(0, 12);
+
+    return {
+      masteredTotal,
+      accuracyPct,
+      totalAttempts,
+      tierMastered,
+      weeklySeries,
+      weeklyMinutes: Math.max(0, Math.round(weeklySeconds / 60)),
+      trickyWords,
+    };
+  }, [selectedProgressMap, selectedSessions]);
+
+  const maxDayPoints = Math.max(50, ...analytics.weeklySeries.map((d) => d.points));
+  const rank = getMeadowRank(activeChild.points);
+
+  const handleCreateChild = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    asmrAudio.playHoneyPlop();
+    await addChildProfile({
+      name: newName,
+      age: newAge,
+      avatarId: newAvatar,
+      activeTier: newTier,
+      dailyGoal: newGoal,
+    });
+    setNewName('');
+    setShowAddForm(false);
+  };
+
+  const handleSavePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4}$/.test(pinDraft)) return;
+    await updateParentPin(pinDraft);
+    asmrAudio.playHoneyPlop();
+    setPinSavedMsg(true);
+    window.setTimeout(() => setPinSavedMsg(false), 2200);
+  };
+
+  const handleAddReward = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rewardTitle.trim()) return;
+    await addParentReward({
+      title: rewardTitle,
+      description: rewardDesc,
+      costPoints: rewardCost,
+      iconKind: rewardIcon,
+    });
+    setRewardTitle('');
+    setRewardDesc('');
+    setRewardCost(150);
+  };
+
+  return (
+    <div className="space-y-8">
+      {/* Top Parent Hub Header & Cloud Sync Banner */}
+      <section className="bg-white border border-[#DCE5D5] rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div>
+          <div className="text-xs font-medium text-[#516354] mb-1">
+            Parent Hub · Family Progress Tracker & Cloud Sync
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E]">
+            Progress Overview for {activeChild.name}
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {user ? (
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#E8F5EC] border border-[#C6E5D0]">
+              <Cloud className="w-4 h-4 text-[#2A7D4F]" />
+              <div className="text-xs">
+                <div className="font-semibold text-[#1C2B1E]">
+                  {cloudSyncing ? 'Syncing family data...' : 'Cloud Sync Active'}
+                </div>
+                <div className="text-[#516354]">{user.email}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void signOutParent()}
+                className="ml-2 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#C6E5D0] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FBFDF7] cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          ) : (
+            <Tooltip content="Sync family profiles, points & mastery across devices">
+              <button
+                type="button"
+                onClick={() => void signInWithGoogle()}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C2B1E] text-white text-xs font-semibold hover:bg-[#2C4230] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <CloudOff className="w-4 h-4 text-[#F5B82E]" />
+                <span>Sign In with Google for Cloud Sync</span>
+              </button>
+            </Tooltip>
+          )}
+
+          <button
+            type="button"
+            onClick={onReturnToKidMode}
+            className="px-4 py-2.5 rounded-xl bg-[#E09114] text-white text-xs font-semibold hover:bg-[#C27A0A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Return to Kid Meadow
+          </button>
+        </div>
+      </section>
+
+      {authError && (
+        <div className="p-4 rounded-xl bg-[#FCECE8] border border-[#F2C3B7] text-xs text-[#7F2D1D]">
+          {authError}
+        </div>
+      )}
+
+      {/* Child Profile Selector & Management */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-lg font-bold text-[#1C2B1E]">Child Profiles</h2>
+          <button
+            type="button"
+            onClick={() => setShowAddForm((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F2F6EC] border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#E7EFE0] cursor-pointer"
+          >
+            <UserPlus className="w-3.5 h-3.5 text-[#2A7D4F]" />
+            <span>Add Child Profile</span>
+          </button>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {childrenList.map((child) => {
+            const isSelected = child.id === activeChild.id;
+            const cRank = getMeadowRank(child.points);
+            return (
+              <div
+                key={child.id}
+                onClick={() => selectChild(child.id)}
+                className={`p-4 rounded-2xl border bg-white cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+                  isSelected ? 'border-2 border-[#2A7D4F]' : 'border-[#DCE5D5] hover:border-[#B6C7AC]'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <ChildAvatarIcon avatarId={child.avatarId} size="md" />
+                  <div className="min-w-0">
+                    <div className="font-display font-bold text-base text-[#1C2B1E] truncate">
+                      {child.name} · Age {child.age}
+                    </div>
+                    <div className="text-xs text-[#516354] font-mono tabular-nums">
+                      {child.points.toLocaleString()} pts · {TIER_META[child.activeTier].shortLabel} · {cRank.name}
+                    </div>
+                  </div>
+                </div>
+                {childrenList.length > 1 && (
+                  <Tooltip content="Remove this child profile">
+                    <button
+                      type="button"
+                      aria-label={`Remove ${child.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void deleteChildProfile(child.id);
+                      }}
+                      className="w-8 h-8 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </Tooltip>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {showAddForm && (
+          <form
+            onSubmit={(e) => void handleCreateChild(e)}
+            className="bg-white border border-[#DCE5D5] rounded-2xl p-5 grid sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Child’s Name</label>
+              <input
+                type="text"
+                required
+                maxLength={40}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="e.g., Leo"
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Age</label>
+              <input
+                type="number"
+                min={3}
+                max={18}
+                value={newAge}
+                onChange={(e) => setNewAge(Number(e.target.value))}
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Avatar</label>
+              <select
+                value={newAvatar}
+                onChange={(e) => setNewAvatar(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm"
+              >
+                {CHILD_AVATARS.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Starting Tier</label>
+              <select
+                value={newTier}
+                onChange={(e) => setNewTier(e.target.value as BeeTier)}
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm"
+              >
+                <option value="one_bee">One Bee (Beginner)</option>
+                <option value="two_bee">Two Bee (Intermediate)</option>
+                <option value="three_bee">Three Bee (Champion)</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Daily word goal"
+                value={newGoal}
+                onChange={(e) => setNewGoal(Number(e.target.value) as 5 | 10 | 15)}
+                className="px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono"
+              >
+                <option value={5}>5/day</option>
+                <option value={10}>10/day</option>
+                <option value={15}>15/day</option>
+              </select>
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 flex-1 px-4 py-2 rounded-xl bg-[#2A7D4F] text-white text-sm font-semibold hover:bg-[#226640] cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+
+      {/* 5 Glanceable KPI Metrics (Tabular Numerals) */}
+      <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4">
+          <div className="text-xs text-[#516354] font-medium">Spelling Points</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+            {activeChild.points.toLocaleString()}
+          </div>
+          <div className="text-xs text-[#C27A0A] mt-1">{rank.name}</div>
+        </div>
+
+        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4">
+          <div className="text-xs text-[#516354] font-medium">Words Mastered</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+            {analytics.masteredTotal}
+          </div>
+          <div className="text-xs text-[#516354] mt-1 tabular-nums">
+            of {TOTAL_WORD_COUNT.toLocaleString()} words
+          </div>
+        </div>
+
+        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4">
+          <div className="text-xs text-[#516354] font-medium">Overall Accuracy</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+            {analytics.accuracyPct}%
+          </div>
+          <div className="text-xs text-[#516354] mt-1 tabular-nums">
+            {analytics.totalAttempts} total attempts
+          </div>
+        </div>
+
+        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4">
+          <div className="text-xs text-[#516354] font-medium">Daily Streak</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+            {activeChild.streakDays}d
+          </div>
+          <div className="text-xs text-[#516354] mt-1 tabular-nums">
+            {activeChild.unlockedBadgeIds.length} badges unlocked
+          </div>
+        </div>
+
+        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4 col-span-2 md:col-span-1">
+          <div className="text-xs text-[#516354] font-medium">Weekly Practice</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+            {analytics.weeklyMinutes} min
+          </div>
+          <div className="text-xs text-[#516354] mt-1 tabular-nums">
+            {selectedSessions.length} logged rounds
+          </div>
+        </div>
+      </section>
+
+      {/* Two-Column Analytics: 7-Day Points Chart + 4,000-Word Tier Mastery */}
+      <section className="grid lg:grid-cols-12 gap-6">
+        {/* 7-Day Points & Words Chart */}
+        <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+                7-Day Spelling Points Activity
+              </h3>
+              <p className="text-xs text-[#516354]">
+                Points earned per day by {activeChild.name} across all mini-games
+              </p>
+            </div>
+            <span className="font-mono text-xs text-[#516354] tabular-nums">
+              Goal: {activeChild.dailyGoal} words/day
+            </span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-3 items-end h-44 pt-4">
+            {analytics.weeklySeries.map((day) => {
+              const heightPct = day.points > 0 ? Math.max(12, Math.round((day.points / maxDayPoints) * 100)) : 6;
+              return (
+                <div key={day.key} className="flex flex-col items-center justify-end h-full gap-2">
+                  <span className="font-mono text-[11px] font-semibold text-[#516354] tabular-nums">
+                    {day.points > 0 ? `+${day.points}` : '0'}
+                  </span>
+                  <div className="w-full max-w-[38px] flex-1 flex items-end">
+                    <div
+                      className={`w-full rounded-t-lg transition-all duration-300 ${
+                        day.points > 0 ? 'bg-[#E09114]' : 'bg-[#EDF3E7]'
+                      }`}
+                      style={{ height: `${heightPct}%` }}
+                      title={`${day.label}: ${day.points} pts, ${day.words} words`}
+                    />
+                  </div>
+                  <span className="text-xs font-medium text-[#516354]">{day.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Tier Mastery & Daily Goal Settings */}
+        <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-6 flex flex-col justify-between gap-6">
+          <div>
+            <h3 className="font-display text-lg font-bold text-[#1C2B1E] mb-1">
+              4,000-Word Tier Progress
+            </h3>
+            <p className="text-xs text-[#516354] mb-4">
+              Mastery across Merriam-Webster Unabridged One, Two & Three Bee tiers
+            </p>
+
+            <div className="space-y-4">
+              {(['one_bee', 'two_bee', 'three_bee'] as BeeTier[]).map((tier) => {
+                const count = analytics.tierMastered[tier];
+                const total = tierCounts[tier];
+                const pct = Math.min(100, Math.round((count / total) * 100));
+                const meta = TIER_META[tier];
+                return (
+                  <div key={tier}>
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="font-semibold text-[#1C2B1E]">{meta.label}</span>
+                      <span className="font-mono text-[#516354] tabular-nums">
+                        {count} / {total.toLocaleString()} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-2.5 bg-[#EDF3E7] rounded-full overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${Math.max(count > 0 ? 2 : 0, pct)}%`, backgroundColor: meta.accentColor }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Child Daily Goal & Active Tier Quick Controls */}
+          <div className="pt-4 border-t border-[#EDF3E7] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-semibold text-[#1C2B1E]">Daily Word Goal</div>
+              <div className="text-[11px] text-[#516354]">Adjust how many words appear each day</div>
+            </div>
+            <div className="inline-flex gap-1 p-1 bg-[#F2F6EC] rounded-xl border border-[#DCE5D5]">
+              {([5, 10, 15] as const).map((goal) => (
+                <Tooltip
+                  key={goal}
+                  content={`Set ${goal} words per day in ${activeChild.name}’s Daily List`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void updateChildProfile(activeChild.id, { dailyGoal: goal })}
+                    className={`px-3 py-1 rounded-lg font-mono text-xs font-semibold cursor-pointer ${
+                      activeChild.dailyGoal === goal
+                        ? 'bg-white text-[#1C2B1E] shadow-xs'
+                        : 'text-[#516354]'
+                    }`}
+                  >
+                    {goal}
+                  </button>
+                </Tooltip>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Tricky Words Table + Parent PIN & Merriam-Webster Reference */}
+      <section className="grid lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-8 bg-white border border-[#DCE5D5] rounded-2xl p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+                Words to Practice Together
+              </h3>
+              <p className="text-xs text-[#516354]">
+                Tricky or in-progress words — pin any word into {activeChild.name}’s Daily List
+              </p>
+            </div>
+          </div>
+
+          {analytics.trickyWords.length === 0 ? (
+            <div className="py-10 text-center text-sm text-[#516354] bg-[#FBFDF7] rounded-xl border border-[#EDF3E7]">
+              No tricky words logged yet. As {activeChild.name} practices in Voice Bee or Letter Scramble, words needing review will appear here automatically.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#DCE5D5] text-xs font-semibold text-[#516354]">
+                    <th className="py-2.5 pr-4">Word</th>
+                    <th className="py-2.5 px-3">Tier</th>
+                    <th className="py-2.5 px-3 text-right">Accuracy</th>
+                    <th className="py-2.5 px-3 text-right">Attempts</th>
+                    <th className="py-2.5 pl-3 text-right">Daily Focus</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EDF3E7] text-sm">
+                  {analytics.trickyWords.map((wp) => {
+                    const acc = Math.round((wp.correctCount / Math.max(1, wp.attempts)) * 100);
+                    const isPinned = activeChild.focusWordIds.includes(wp.wordId);
+                    return (
+                      <tr key={wp.wordId} className="hover:bg-[#FBFDF7]">
+                        <td className="py-3 pr-4 font-display font-bold text-[#1C2B1E]">{wp.word}</td>
+                        <td className="py-3 px-3 text-xs text-[#516354]">
+                          {TIER_META[wp.tier].shortLabel}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-[#1C2B1E]">
+                          {acc}%
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-[#516354]">
+                          {wp.attempts}
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          <Tooltip
+                            content={
+                              isPinned
+                                ? 'Remove from Daily Focus List'
+                                : 'Prioritize this word at the top of the Daily List'
+                            }
+                          >
+                            <button
+                              type="button"
+                              onClick={() => void toggleFocusWord(activeChild.id, wp.wordId)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                                isPinned
+                                  ? 'bg-[#FEF5DF] text-[#8A5A0A] border border-[#EFE0B8]'
+                                  : 'bg-[#F2F6EC] text-[#1C2B1E] hover:bg-[#E7EFE0]'
+                              }`}
+                            >
+                              <Star className="w-3 h-3" fill={isPinned ? 'currentColor' : 'none'} />
+                              <span>{isPinned ? 'Pinned' : 'Add to Daily'}</span>
+                            </button>
+                          </Tooltip>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Parent Gate PIN & Curriculum Citation */}
+        <div className="lg:col-span-4 space-y-4">
+          <form
+            onSubmit={(e) => void handleSavePin(e)}
+            className="bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-3"
+          >
+            <div className="flex items-center gap-2 text-[#1C2B1E]">
+              <KeyRound className="w-4 h-4 text-[#2A7D4F]" />
+              <h3 className="font-display text-base font-bold">Parent Gate PIN</h3>
+            </div>
+            <p className="text-xs text-[#516354]">
+              Change the 4-digit code used to unlock the Parent Hub from kid mode.
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={pinDraft}
+                onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                className="w-28 px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] font-mono text-base tracking-widest text-center"
+              />
+              <button
+                type="submit"
+                disabled={pinDraft.length !== 4}
+                className="px-4 py-2 rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] disabled:opacity-45 cursor-pointer"
+              >
+                Save PIN
+              </button>
+            </div>
+            {pinSavedMsg && (
+              <div className="text-xs font-medium text-[#2A7D4F]">PIN updated and synced.</div>
+            )}
+          </form>
+
+          <div className="bg-[#F2F6EC] border border-[#DCE5D5] rounded-2xl p-5 space-y-2">
+            <h3 className="font-display text-sm font-bold text-[#1C2B1E]">
+              Official Curriculum Source
+            </h3>
+            <p className="text-xs text-[#516354] leading-relaxed">
+              MeadowBee’s 4,000-word One Bee, Two Bee, and Three Bee progression follows the Scripps *Words of the Champions* study structure paired with Merriam-Webster Unabridged reference standards.
+            </p>
+            <a
+              href="https://unabridged.merriam-webster.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F6899] hover:underline pt-1"
+            >
+              <span>Visit Merriam-Webster Unabridged</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+      </section>
+      {/* Family Real-World Rewards Manager & Child Redemption Queue */}
+      <section className="grid lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-[#1C2B1E]">
+                <Gift className="w-4 h-4 text-[#E09114]" />
+                <h3 className="font-display text-lg font-bold">
+                  Family Real-World Rewards Store
+                </h3>
+              </div>
+              <p className="text-xs text-[#516354] mt-0.5">
+                Create custom real-world prizes kids can redeem with their earned Spelling Points.
+              </p>
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => void handleAddReward(e)}
+            className="grid sm:grid-cols-12 gap-3 p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] items-end"
+          >
+            <div className="sm:col-span-5">
+              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Reward Title</label>
+              <input
+                type="text"
+                required
+                maxLength={80}
+                value={rewardTitle}
+                onChange={(e) => setRewardTitle(e.target.value)}
+                placeholder="e.g., Pick Sunday Pancake Toppings"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Points Cost</label>
+              <input
+                type="number"
+                min={10}
+                max={100000}
+                step={10}
+                value={rewardCost}
+                onChange={(e) => setRewardCost(Number(e.target.value))}
+                className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Icon</label>
+              <select
+                value={rewardIcon}
+                onChange={(e) => setRewardIcon(e.target.value as ParentRewardIcon)}
+                className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+              >
+                <option value="star">Star</option>
+                <option value="slime">Slime</option>
+                <option value="kpop">K-Pop</option>
+                <option value="book">Story</option>
+                <option value="movie">Movie</option>
+                <option value="treat">Treat</option>
+                <option value="park">Outing</option>
+                <option value="craft">Craft</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <button
+                type="submit"
+                className="w-full inline-flex items-center justify-center gap-1 px-3 py-2 min-h-[36px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add</span>
+              </button>
+            </div>
+            <div className="sm:col-span-12 space-y-2.5">
+              <input
+                type="text"
+                maxLength={200}
+                value={rewardDesc}
+                onChange={(e) => setRewardDesc(e.target.value)}
+                placeholder="Optional cozy description (shown in your child's Rewards Vault)"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+              />
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <span className="text-[11px] font-medium text-[#516354]">Quick-fill ideas:</span>
+                {[
+                  {
+                    label: 'DIY Slime Kit (250 pts)',
+                    title: 'Pick a New Slime Jar or DIY Slime Kit',
+                    desc: 'Choose a fluffy, butter, or glitter slime jar—or make a custom batch at home!',
+                    cost: 250,
+                    icon: 'slime' as ParentRewardIcon,
+                  },
+                  {
+                    label: 'K-Pop Photocard Pack (300 pts)',
+                    title: 'K-Pop Photocard Pack or Mini Poster',
+                    desc: 'Earn a real-world pack of K-Pop photocards, deco stickers, or a mini poster.',
+                    cost: 300,
+                    icon: 'kpop' as ParentRewardIcon,
+                  },
+                  {
+                    label: 'K-Pop Album / Lightstick Goal (600 pts)',
+                    title: 'Special K-Pop Mini-Album or Merch Prize',
+                    desc: 'Big spelling milestone reward for conquering Boss Stages and building daily streaks!',
+                    cost: 600,
+                    icon: 'kpop' as ParentRewardIcon,
+                  },
+                ].map((idea) => (
+                  <button
+                    key={idea.label}
+                    type="button"
+                    onClick={() => {
+                      setRewardTitle(idea.title);
+                      setRewardDesc(idea.desc);
+                      setRewardCost(idea.cost);
+                      setRewardIcon(idea.icon);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-[#DCE5D5] text-[11px] font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] hover:border-[#EFE0B8] transition-colors cursor-pointer"
+                  >
+                    + {idea.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </form>
+
+          <div className="divide-y divide-[#EDF3E7]">
+            {customRewards.map((r) => (
+              <div key={r.id} className="py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-display font-bold text-sm text-[#1C2B1E] truncate">
+                    {r.title}
+                  </div>
+                  <div className="text-xs text-[#516354] truncate">
+                    <span className="font-mono font-semibold text-[#C27A0A] tabular-nums">
+                      {r.costPoints} pts
+                    </span>
+                    {r.description ? ` · ${r.description}` : ''}
+                  </div>
+                </div>
+                <Tooltip content="Remove this reward from the store">
+                  <button
+                    type="button"
+                    aria-label={`Remove ${r.title}`}
+                    onClick={() => void deleteParentReward(r.id)}
+                    className="w-8 h-8 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </Tooltip>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Pending Child Redemption Requests Queue */}
+        <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-4">
+          <div>
+            <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+              Pending Reward Requests ({pendingClaims.length})
+            </h3>
+            <p className="text-xs text-[#516354] mt-0.5">
+              Approve when delivered, or refund to return points back to your child’s balance.
+            </p>
+          </div>
+
+          {pendingClaims.length === 0 ? (
+            <div className="py-8 px-4 text-center text-xs text-[#516354] bg-[#FBFDF7] rounded-xl border border-[#EDF3E7]">
+              No pending requests right now. When {activeChild.name} redeems a family reward in the Rewards Vault, it will show up here for approval.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {pendingClaims.map((claim) => (
+                <div
+                  key={claim.id}
+                  className="p-4 rounded-xl bg-[#FEF5DF]/60 border border-[#EFE0B8] space-y-3"
+                >
+                  <div>
+                    <div className="text-xs font-semibold text-[#8A5A0A]">
+                      {claim.childName} requested · {claim.costPoints} pts
+                    </div>
+                    <div className="font-display text-base font-bold text-[#1C2B1E]">
+                      {claim.rewardTitle}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Tooltip content="Mark this reward as approved and delivered">
+                      <button
+                        type="button"
+                        onClick={() => void resolveRewardClaim(claim.id, 'approved')}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Approve &amp; Deliver</span>
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Decline request and refund points back to your child">
+                      <button
+                        type="button"
+                        onClick={() => void resolveRewardClaim(claim.id, 'refunded')}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#DCE5D5] text-[#516354] text-xs font-semibold hover:bg-[#F2F6EC] cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Refund Points</span>
+                      </button>
+                    </Tooltip>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Install MeadowBee Android PWA Card */}
+      <PWAInstallButton variant="card" />
+    </div>
+  );
+};

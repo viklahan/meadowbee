@@ -1,0 +1,227 @@
+import React, { useState } from 'react';
+import { BookOpen, History, MessageSquareQuote, Turtle, Volume2 } from 'lucide-react';
+import type { WordEntry } from '../types';
+import { maskWordInSentence, speakText } from '../utils/speechEngine';
+import { asmrAudio } from '../utils/asmrAudio';
+import { Tooltip } from './Tooltip';
+
+interface WordCluePanelProps {
+  entry: WordEntry;
+  /** When true (Voice Bee / Scramble), masks the target word inside the sentence & hides raw spelling */
+  quizMode?: boolean;
+  /** Which panels start expanded in quiz mode */
+  defaultOpenClue?: 'none' | 'definition' | 'sentence' | 'history';
+}
+
+export const WordCluePanel: React.FC<WordCluePanelProps> = ({
+  entry,
+  quizMode = false,
+  defaultOpenClue = 'none',
+}) => {
+  const [openClue, setOpenClue] = useState<'none' | 'definition' | 'sentence' | 'history'>(defaultOpenClue);
+  const [speakingKind, setSpeakingKind] = useState<string | null>(null);
+
+  const handleSpeak = (kind: string, text: string, slow = false) => {
+    asmrAudio.playHoneyPlop();
+    setSpeakingKind(kind);
+    speakText(text, {
+      slow,
+      onEnd: () => setSpeakingKind(null),
+    });
+  };
+
+  const displaySentence = quizMode ? maskWordInSentence(entry.sentence, entry.word) : entry.sentence;
+
+  if (!quizMode) {
+    // Full study view (Word Bank details / revealed feedback)
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => handleSpeak('word', entry.word, false)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E09114] text-white font-semibold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Volume2 className="w-4 h-4" />
+            <span>{speakingKind === 'word' ? 'Speaking...' : 'Hear Pronunciation'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSpeak('slow', entry.word, true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-medium text-sm hover:bg-[#E8F0DF] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Turtle className="w-4 h-4 text-[#2A7D4F]" />
+            <span>Slow & Clear</span>
+          </button>
+          <span className="font-mono text-sm text-[#516354] ml-1">
+            /{entry.pronunciation}/ · {entry.syllables}
+          </span>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="p-4 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5]">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-semibold text-[#516354] flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-[#2A7D4F]" />
+                Meaning · {entry.partOfSpeech}
+              </span>
+            </div>
+            <p className="text-sm text-[#1C2B1E] leading-relaxed">{entry.definition}</p>
+          </div>
+
+          <div className="p-4 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5]">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-semibold text-[#516354] flex items-center gap-1.5">
+                <MessageSquareQuote className="w-3.5 h-3.5 text-[#1F6899]" />
+                Word in a Sentence
+              </span>
+              <button
+                type="button"
+                onClick={() => handleSpeak('sentence', entry.sentence)}
+                className="text-xs font-semibold text-[#1F6899] hover:underline cursor-pointer"
+              >
+                Listen
+              </button>
+            </div>
+            <p className="text-sm text-[#1C2B1E] leading-relaxed italic">“{displaySentence}”</p>
+          </div>
+        </div>
+
+        <div className="p-4 rounded-xl bg-[#FEF5DF]/65 border border-[#EFE0B8]">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-semibold text-[#8A5A0A] flex items-center gap-1.5">
+              <History className="w-3.5 h-3.5" />
+              History of the Word · {entry.origin}
+            </span>
+            <button
+              type="button"
+              onClick={() => handleSpeak('history', `Origin: ${entry.origin}. ${entry.wordHistory}`)}
+              className="text-xs font-semibold text-[#8A5A0A] hover:underline cursor-pointer"
+            >
+              Listen
+            </button>
+          </div>
+          <p className="text-sm text-[#3E2C0A] leading-relaxed">{entry.wordHistory}</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Official Spelling Bee Pronouncer Clue Bar for active testing
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Tooltip content="Hear the word spoken at normal speed">
+          <button
+            type="button"
+            onClick={() => handleSpeak('word', entry.word, false)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#E09114] text-white font-semibold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Volume2 className="w-4 h-4" />
+            <span>{speakingKind === 'word' ? 'Speaking...' : 'Pronunciation'}</span>
+          </button>
+        </Tooltip>
+
+        <Tooltip content="Hear the word spoken slowly and clearly">
+          <button
+            type="button"
+            onClick={() => handleSpeak('slow', entry.word, true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-white text-[#1C2B1E] border border-[#DCE5D5] font-medium text-sm hover:bg-[#F2F6EC] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Turtle className="w-4 h-4 text-[#2A7D4F]" />
+            <span>Slow</span>
+          </button>
+        </Tooltip>
+
+        <Tooltip content="Hear & read an example sentence (target word stays hidden)">
+          <button
+            type="button"
+            onClick={() => {
+              const next = openClue === 'sentence' ? 'none' : 'sentence';
+              setOpenClue(next);
+              if (next === 'sentence') handleSpeak('sentence', entry.sentence);
+            }}
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              openClue === 'sentence'
+                ? 'bg-[#E9F4FB] border-[#9ECAE6] text-[#1F6899]'
+                : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:bg-[#F2F6EC]'
+            }`}
+          >
+            <MessageSquareQuote className="w-4 h-4" />
+            <span>Use in Sentence</span>
+          </button>
+        </Tooltip>
+
+        <Tooltip content="Discover where this word came from in history">
+          <button
+            type="button"
+            onClick={() => {
+              const next = openClue === 'history' ? 'none' : 'history';
+              setOpenClue(next);
+              if (next === 'history') handleSpeak('history', `Word history from ${entry.origin}. ${entry.wordHistory}`);
+            }}
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              openClue === 'history'
+                ? 'bg-[#FEF5DF] border-[#E5C97B] text-[#8A5A0A]'
+                : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:bg-[#F2F6EC]'
+            }`}
+          >
+            <History className="w-4 h-4" />
+            <span>Word History</span>
+          </button>
+        </Tooltip>
+
+        <Tooltip content="Hear & read what the word means">
+          <button
+            type="button"
+            onClick={() => {
+              const next = openClue === 'definition' ? 'none' : 'definition';
+              setOpenClue(next);
+              if (next === 'definition') handleSpeak('definition', `${entry.partOfSpeech}. ${entry.definition}`);
+            }}
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              openClue === 'definition'
+                ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#2A7D4F]'
+                : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:bg-[#F2F6EC]'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Definition</span>
+          </button>
+        </Tooltip>
+      </div>
+
+      {/* Phonetic guide line (safe clue without giving away exact spelling) */}
+      <p className="text-center text-xs text-[#516354] font-mono">
+        Pronunciation guide: /{entry.pronunciation}/ · {entry.partOfSpeech} · {entry.word.length} letters
+      </p>
+
+      {openClue !== 'none' && (
+        <div className="max-w-xl mx-auto p-4 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-left">
+          {openClue === 'sentence' && (
+            <div>
+              <div className="text-xs font-semibold text-[#1F6899] mb-1">Word in a Sentence</div>
+              <p className="text-sm text-[#1C2B1E] leading-relaxed">“{displaySentence}”</p>
+            </div>
+          )}
+          {openClue === 'history' && (
+            <div>
+              <div className="text-xs font-semibold text-[#8A5A0A] mb-1">
+                History of the Word · {entry.origin}
+              </div>
+              <p className="text-sm text-[#1C2B1E] leading-relaxed">{entry.wordHistory}</p>
+            </div>
+          )}
+          {openClue === 'definition' && (
+            <div>
+              <div className="text-xs font-semibold text-[#2A7D4F] mb-1">
+                Definition · {entry.partOfSpeech}
+              </div>
+              <p className="text-sm text-[#1C2B1E] leading-relaxed">{entry.definition}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

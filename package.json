@@ -11,7 +11,8 @@
     "preview": "vite preview --port=3001 --strictPort",
     "clean": "rm -rf dist dev-dist",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test src/**/*.test.ts",
+    "words:mw": "tsx scripts/enrich-from-mw.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

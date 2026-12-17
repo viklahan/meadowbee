@@ -1,5 +1,6 @@
 import type { BeeTier, WordEntry } from '../types';
 import { spellingKey } from '../utils/spelling';
+import { MW_REF_LABEL, type MwCluesFile } from './mwClues';
 
 /**
  * Scripps "Words of the Champions" list, as produced by scripts/parse-woc.py.
@@ -70,11 +71,44 @@ export function buildOfficialEntries(file: OfficialListFile): WordEntry[] {
   return out;
 }
 
+/**
+ * Copies Merriam-Webster clues (scripts/enrich-from-mw.ts output) onto official entries.
+ * Only 'filled' results add text; 'blocked' ones just record that MW had nothing.
+ */
+export function applyMwClues(entries: WordEntry[], file: MwCluesFile): WordEntry[] {
+  return entries.map((e) => {
+    const r = file.words[e.id];
+    if (!r) return e;
+    if (r.status === 'blocked') {
+      const dictionary =
+        r.refs.length > 1 ? "Merriam-Webster's School or Elementary Dictionary" : MW_REF_LABEL[r.refs[0]];
+      return { ...e, clueSource: { status: 'blocked', dictionary, fetchedAt: r.fetchedAt } };
+    }
+    return {
+      ...e,
+      partOfSpeech: r.partOfSpeech,
+      pronunciation: r.pronunciation,
+      syllables: r.syllables,
+      definition: r.definition,
+      wordHistory: r.etymology,
+      sentence: r.sentence,
+      clueSource: {
+        status: 'filled',
+        dictionary: MW_REF_LABEL[r.ref],
+        fetchedAt: r.fetchedAt,
+        ...(r.matchType === 'stem' ? { headword: r.matchedHeadword } : {}),
+      },
+    };
+  });
+}
+
 function loadFromPrivateData(): OfficialList | null {
   let modules: Record<string, unknown> = {};
+  let mwModules: Record<string, unknown> = {};
   try {
-    // Vite replaces this call at build time; under plain Node (tests) it throws → no list.
+    // Vite replaces these calls at build time; under plain Node (tests) they throw → no list.
     modules = import.meta.glob('../../data/private/woc-*.json', { eager: true, import: 'default' });
+    mwModules = import.meta.glob('../../data/private/mw-*.json', { eager: true, import: 'default' });
   } catch {
     return null;
   }
@@ -83,7 +117,10 @@ function loadFromPrivateData(): OfficialList | null {
   if (!latest) return null;
   const file = modules[latest] as OfficialListFile;
   const year = latest.match(/woc-(\d{4})\.json$/)?.[1] ?? '';
-  return { year, source: file.source, entries: buildOfficialEntries(file) };
+  let entries = buildOfficialEntries(file);
+  const mw = mwModules[latest.replace(/woc-(\d{4})\.json$/, 'mw-$1.json')] as MwCluesFile | undefined;
+  if (mw) entries = applyMwClues(entries, mw);
+  return { year, source: file.source, entries };
 }
 
 export const OFFICIAL_LIST: OfficialList | null = loadFromPrivateData();

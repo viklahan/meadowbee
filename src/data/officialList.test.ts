@@ -62,3 +62,43 @@ test('the real 2027 list (when present locally) has exactly 4,000 unique words',
   assert.equal(new Set(entries.map((e) => e.id)).size, 4000);
   for (const e of entries) assert.match(e.id, /^[a-zA-Z0-9_-]{1,64}$/, `firestore-safe id for ${e.word}`);
 });
+
+test('applyMwClues fills from MW, records blocked words, leaves unfetched ones alone', async () => {
+  const { applyMwClues, buildOfficialEntries } = await import('./officialList');
+  const entries = buildOfficialEntries({
+    source: 'test',
+    tiers: {
+      one_bee: [
+        { word: 'zorble', variants: [], page: 1 },
+        { word: 'zorbles', variants: [], page: 1 },
+        { word: 'qwyx', variants: [], page: 1 },
+        { word: 'unfetched', variants: [], page: 1 },
+      ],
+      two_bee: [],
+      three_bee: [],
+    },
+  });
+  const at = '2026-12-17T00:00:00.000Z';
+  const base = { ref: 'sd4' as const, fetchedAt: at, mwId: 'zorble', partOfSpeech: 'verb', etymology: 'made up', definition: 'to test' };
+  const [head, stem, blocked, none] = applyMwClues(entries, {
+    source: 'test',
+    generatedAt: at,
+    words: {
+      woc_zorble: { status: 'filled', ...base, matchType: 'headword', matchedHeadword: 'zorble', pronunciation: 'ˈzȯr-bəl', syllables: 'zor·ble', sentence: 'we zorble' },
+      woc_zorbles: { status: 'filled', ...base, matchType: 'stem', matchedHeadword: 'zorble', pronunciation: '', syllables: '', sentence: '' },
+      woc_qwyx: { status: 'blocked', refs: ['sd4', 'sd2'], fetchedAt: at, reason: 'no-match', suggestions: ['quix'] },
+    },
+  });
+  assert.equal(head.definition, 'to test');
+  assert.equal(head.wordHistory, 'made up');
+  assert.equal(head.origin, '');
+  assert.equal(head.clueSource?.status, 'filled');
+  assert.equal(head.clueSource?.headword, undefined);
+  assert.equal(head.contentSource, 'official');
+  assert.equal(stem.clueSource?.headword, 'zorble');
+  assert.equal(blocked.definition, '');
+  assert.equal(blocked.clueSource?.status, 'blocked');
+  assert.equal(blocked.clueSource!.dictionary, "Merriam-Webster's School or Elementary Dictionary");
+  assert.equal(none.clueSource, undefined);
+  assert.equal(none.definition, '');
+});

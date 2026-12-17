@@ -37,6 +37,19 @@ export interface WordEntry {
   alternateSpellings?: string[];
   /** Note printed in the source next to this entry, kept verbatim (e.g. "need to add"). */
   sourceNote?: string;
+  /**
+   * Where an official word's clue fields came from, when filled from a dictionary
+   * (data/private/mw-<year>.json via scripts/enrich-from-mw.ts). Absent = not fetched yet.
+   *  - status 'filled':  fields were copied from the named dictionary; `headword` is set
+   *                      when the entry is for a related form (e.g. plural → singular).
+   *  - status 'blocked': the dictionary had no usable entry → needs-source, fields stay ''.
+   */
+  clueSource?: {
+    status: 'filled' | 'blocked';
+    dictionary: string;
+    fetchedAt: string;
+    headword?: string;
+  };
 }
 
 export interface WordProgress {

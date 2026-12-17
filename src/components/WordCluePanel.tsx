@@ -51,7 +51,14 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     history: entry.wordHistory.trim() !== '' || entry.origin.trim() !== '',
     definition: entry.definition.trim() !== '',
   };
-  const NOT_YET = 'Not available yet: the official list prints spellings only.';
+  // Say WHY a clue is empty — never fill it.
+  const src = entry.clueSource;
+  const NOT_YET =
+    src?.status === 'blocked'
+      ? `Not in ${src.dictionary}: needs another source.`
+      : src?.status === 'filled'
+      ? `${src.dictionary} doesn't give this for the word.`
+      : 'Not loaded yet: the official list prints spellings only.';
   const withPos = (label: string) => (entry.partOfSpeech ? `${label} · ${entry.partOfSpeech}` : label);
   const withOrigin = (label: string) => (entry.origin ? `${label} · ${entry.origin}` : label);
   const guideParts = [
@@ -140,6 +147,19 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           </div>
           <p className="text-sm text-[#3E2C0A] leading-relaxed">{has.history ? entry.wordHistory : missing}</p>
         </div>
+
+        {src?.status === 'filled' && (
+          // Attribution required by the Merriam-Webster API terms. Study view only:
+          // the related headword would give the spelling away in quiz mode.
+          <p className="text-xs text-[#7B8B7D]">
+            Clues from{' '}
+            <a href="https://www.merriam-webster.com/" target="_blank" rel="noreferrer" className="underline">
+              {src.dictionary}
+            </a>
+            {src.headword ? ` (entry for “${src.headword}”)` : ''}
+            {` · fetched ${src.fetchedAt.slice(0, 10)}`}
+          </p>
+        )}
       </div>
     );
   }

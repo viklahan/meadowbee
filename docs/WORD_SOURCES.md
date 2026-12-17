@@ -4,7 +4,7 @@
 
 | What | Count | Status |
 |---|---|---|
-| **Official 2027 Words of the Champions** (`data/private/woc-2027.json`, gitignored) | 4,000 (1,000 / 2,000 / 1,000) | Shown when the file is present. Spellings, tiers and printed alternate spellings only; definitions, origins, sentences and pronunciations are **blank and labelled "not loaded yet"** until filled from Merriam-Webster. |
+| **Official 2027 Words of the Champions** (`data/private/woc-2027.json`, gitignored) | 4,000 (1,000 / 2,000 / 1,000) | Shown when the file is present. Spellings, tiers and printed alternate spellings only; definitions, word histories, examples and pronunciations come from Merriam-Webster once `npm run words:mw` has fetched them (see below); until then they are **blank and labelled "not loaded yet"**. |
 | Curated entries (`src/data/featuredWords.ts`) | 90 → 75 extras | 15 are also official words: they keep their id and hand-written clues but take the official tier. Clues are **not yet checked against Merriam-Webster**. |
 | Generated entries (`wordEnricher.ts` templates) | 3,910 | **Hidden** (`INCLUDE_GENERATED_WORDS = false`). Placeholder content; never used for official words. |
 
@@ -50,14 +50,40 @@ The Scripps lists are copyrighted (© The E.W. Scripps Company). This repo is **
 the PDF and JSON live in gitignored `data/private/` and must never be committed. Note that
 `npm run build` bundles the list into `dist/` — a build deployed publicly would distribute it.
 
-## Definitions: Merriam-Webster fill (not built yet — needs an API key)
+## Definitions: Merriam-Webster fill (built 2026-12-17)
 
-1. ~~Get the official list~~ done: `data/private/woc-2027.json`.
-2. `scripts/enrich-from-mw.ts` calls the M-W API using a key from `.env`, caches every
-   response to `data/private/mw-cache/<word>.json`, and builds entries stamped
-   `contentSource: 'merriam-webster'` with a fetch date. The 450-word list fits in one
-   day's quota; all 4,000 words take 4 days.
-3. A word with no M-W match is marked `blocked/needs-source`, never filled in.
+```
+npm run words:mw                     # up to 900 requests per key, resumes where it stopped
+npm run words:mw -- --tier one_bee   # one tier first
+npm run words:mw -- --offline        # rebuild the output from the cache, no requests
+```
+
+- **Keys** (`.env`, see `.env.example`): `MERRIAM_SCHOOL_KEY` (School Dictionary, `sd4`,
+  primary) and `MERRIAM_ELEMENTARY_KEY` (Elementary Dictionary, `sd2`, asked only when
+  School has no entry). Each key works for one dictionary only and has its own
+  1,000/day quota. Keys are read by the Node script only; they never reach the browser.
+- **Cache:** every response is saved raw to `data/private/mw-cache/<sd4|sd2>/<word>.json`;
+  re-runs never spend quota on a word twice. Key/quota errors are not cached, and the run
+  stops for that dictionary.
+- **Output:** `data/private/mw-<year>.json` (gitignored: MW content is not committed),
+  merged into the official words at dev/build time (`applyMwClues` in `officialList.ts`).
+- **Rules** (`src/data/mwClues.ts`, tested): only fields MW returns are filled. Etymology goes to
+  "History of the Word". Entries MW flags offensive are skipped. A pronunciation fragment
+  (`-ˈlish-nəst`) is dropped. An example is used only if it contains the exact word, so quiz
+  mode can hide it.
+- **Related forms:** when MW only has the base word (`abashed` → `abash`,
+  `abolitionists` → `abolitionist`) the definition and history are kept and the study view
+  says "entry for “abash”"; part of speech, pronunciation, syllables and example stay blank
+  because they belong to a different word.
+- **No entry in either dictionary** → `blocked` (needs-source), fields stay blank, the UI says
+  so. MW's spelling suggestions are kept in the output for review but never used as clues.
+- **Syllables** are MW's headword division points (`ac·cept·ance`): end-of-line breaks,
+  which mostly but not always match spoken syllables.
+- **Attribution:** filled words show "Clues from Merriam-Webster's … Dictionary" with a link
+  (study view only: the headword would give the spelling away in quiz mode).
+
+First trial (2026-12-17, first 25 One Bee words): 23 filled (2 via a related form), 2
+blocked (`adnate`, `adsum`, in neither dictionary). Examples are sparse: 4 of 23.
 
 ## Sources
 

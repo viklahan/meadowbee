@@ -71,10 +71,13 @@ npm run words:mw -- --offline        # rebuild the output from the cache, no req
   "History of the Word". Entries MW flags offensive are skipped. A pronunciation fragment
   (`-ˈlish-nəst`) is dropped. An example is used only if it contains the exact word, so quiz
   mode can hide it.
-- **Related forms:** when MW only has the base word (`abashed` → `abash`,
-  `abolitionists` → `abolitionist`) the definition and history are kept and the study view
-  says "entry for “abash”"; part of speech, pronunciation, syllables and example stay blank
-  because they belong to a different word.
+- **Related forms (strict, V 2026-12-17):** only **inflections** borrow the base word's entry:
+  plurals and -ed/-ing forms (`abashed` → `abash`, `alveoli` → `alveolus`, listed by MW or
+  regular). They keep definition and history, the study view says "entry for “abash”", and
+  part of speech, pronunciation, syllables and example stay blank. A **derived word** MW only
+  lists under another entry (`adulation` under `adulate`, `anatomical` under `anatomy`) is
+  `blocked` as `derived-form-only`: the base word's definition describes a different word.
+  In the first 900 Two Bee words this blocked 57 and kept 25.
 - **No entry in either dictionary** → `blocked` (needs-source), fields stay blank, the UI says
   so. MW's spelling suggestions are kept in the output for review but never used as clues.
 - **Syllables** are MW's headword division points (`ac·cept·ance`): end-of-line breaks,

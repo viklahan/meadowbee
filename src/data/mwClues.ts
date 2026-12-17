@@ -6,9 +6,12 @@
  *  - Only fields MW actually returns are filled; anything else stays ''.
  *  - A word with no usable MW entry is 'blocked' (needs-source), never filled.
  *  - Entries MW flags as offensive are skipped (kid app).
- *  - A "stem" match (e.g. "abolitionists" → entry "abolitionist") keeps definition
- *    and etymology, but NOT part of speech/pronunciation/syllables/sentence: those belong
- *    to a different word, and an unmasked example would leak most of the spelling.
+ *  - A "stem" match is used ONLY when the word is an inflection of the headword (plural,
+ *    -ed, -ing: "abolitionists" → "abolitionist", "alveoli" → "alveolus"). It keeps
+ *    definition and etymology, but NOT part of speech/pronunciation/syllables/sentence:
+ *    those belong to the headword, and an unmasked example would leak the spelling.
+ *  - A derived word that MW only lists under another entry ("adulation" under "adulate")
+ *    is blocked: the headword's definition describes a different word (V, 2026-12-17).
  *  - A sentence is used only if it contains the exact target word, so quiz mode can mask it.
  */
 
@@ -41,7 +44,9 @@ export interface MwBlocked {
   /** Dictionaries that were asked and had no usable entry. */
   refs: MwRef[];
   fetchedAt: string;
-  reason: 'no-match' | 'offensive-only';
+  reason: 'no-match' | 'offensive-only' | 'derived-form-only';
+  /** For 'derived-form-only': the MW entry the word is listed under (e.g. "adulate"). */
+  relatedHeadword?: string;
   /** MW's spelling suggestions, kept for the parent to review; never used as clues. */
   suggestions: string[];
 }
@@ -58,6 +63,8 @@ export interface MwCluesFile {
 interface MwEntry {
   meta?: { id?: string; stems?: string[]; offensive?: boolean };
   hwi?: { hw?: string; prs?: { mw?: string }[] };
+  ins?: { if?: string }[];
+  uros?: { ure?: string }[];
   fl?: string;
   def?: { sseq?: unknown[] }[];
   et?: unknown[];
@@ -112,6 +119,27 @@ function containsWord(sentence: string, word: string): boolean {
 }
 
 /**
+ * True when `word` is an inflected form of the entry's headword: listed by MW in `ins`
+ * (irregular plurals etc.), or a regular -s/-es/-ies/-ed/-ied/-ing form. A word MW lists
+ * as a run-on (`uros`, its own part of speech) is a derived word, never an inflection.
+ */
+export function isInflectionOf(word: string, entry: MwEntry): boolean {
+  const w = word.trim().toLowerCase();
+  const h = norm(entry.hwi?.hw ?? '');
+  if (!h || w === h) return false;
+  if ((entry.uros ?? []).some((u) => norm(u.ure ?? '') === w)) return false;
+  if ((entry.ins ?? []).some((i) => norm(i.if ?? '') === w)) return true;
+  const stem = h.endsWith('e') ? h.slice(0, -1) : h;
+  const last = h[h.length - 1];
+  const forms = [
+    h + 's', h + 'es', h + 'ed', h + 'd', h + 'ing', stem + 'ing', stem + 'ed',
+    h + last + 'ed', h + last + 'ing',
+    ...(h.endsWith('y') ? [h.slice(0, -1) + 'ies', h.slice(0, -1) + 'ied'] : []),
+  ];
+  return forms.includes(w);
+}
+
+/**
  * Picks clues for `word` from one MW API response body (already JSON-parsed).
  * Returns null when this dictionary has no usable entry (caller may try another ref).
  */
@@ -120,7 +148,7 @@ export function extractFromMw(
   body: unknown,
   ref: MwRef,
   fetchedAt: string
-): MwFilled | { none: true; offensiveOnly: boolean; suggestions: string[] } {
+): MwFilled | { none: true; offensiveOnly: boolean; suggestions: string[]; relatedHeadword?: string } {
   const arr = Array.isArray(body) ? body : [];
   const suggestions = arr.filter((x): x is string => typeof x === 'string');
   const all = arr.filter((x): x is MwEntry => !!x && typeof x === 'object');
@@ -128,14 +156,16 @@ export function extractFromMw(
   const target = word.trim().toLowerCase();
 
   const headword = safe.filter((e) => norm(e.hwi?.hw ?? '') === target);
-  const stem = safe.filter((e) => (e.meta?.stems ?? []).some((s) => s.toLowerCase() === target));
+  const listed = safe.filter((e) => (e.meta?.stems ?? []).some((s) => s.toLowerCase() === target));
+  const stem = listed.filter((e) => isInflectionOf(target, e));
   const matchType: 'headword' | 'stem' | null = headword.length ? 'headword' : stem.length ? 'stem' : null;
   const primary = matchType === 'headword' ? headword[0] : matchType === 'stem' ? stem[0] : undefined;
 
   const definition = primary?.shortdef?.[0] ? stripMwMarkup(primary.shortdef[0]) : '';
   if (!primary || !definition) {
     const offensiveOnly = all.length > 0 && safe.length === 0;
-    return { none: true, offensiveOnly, suggestions };
+    const derived = !headword.length && listed[0] ? norm(listed[0].hwi?.hw ?? '') : '';
+    return { none: true, offensiveOnly, suggestions, ...(derived ? { relatedHeadword: derived } : {}) };
   }
 
   const isHead = matchType === 'headword';

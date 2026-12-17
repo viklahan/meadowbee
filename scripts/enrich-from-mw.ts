@@ -91,6 +91,7 @@ async function resolve(word: string): Promise<MwResult | null> {
   const asked: MwRef[] = [];
   let suggestions: string[] = [];
   let offensiveOnly = true;
+  let relatedHeadword = '';
   let lastAt = '';
   for (const ref of ['sd4', 'sd2'] as MwRef[]) {
     const rec = await lookup(ref, word);
@@ -101,12 +102,14 @@ async function resolve(word: string): Promise<MwResult | null> {
     lastAt = rec.fetchedAt;
     if (!suggestions.length) suggestions = r.suggestions;
     offensiveOnly &&= r.offensiveOnly;
+    relatedHeadword ||= r.relatedHeadword ?? '';
   }
   return {
     status: 'blocked',
     refs: asked,
     fetchedAt: lastAt,
-    reason: offensiveOnly ? 'offensive-only' : 'no-match',
+    reason: offensiveOnly ? 'offensive-only' : relatedHeadword ? 'derived-form-only' : 'no-match',
+    ...(relatedHeadword ? { relatedHeadword } : {}),
     suggestions: suggestions.slice(0, 5),
   };
 }
@@ -121,6 +124,7 @@ async function main() {
   if (!OFFLINE && !KEYS.sd4) throw new Error('MERRIAM_SCHOOL_KEY missing from .env');
 
   const words: MwCluesFile['words'] = {};
+  const processed = new Set(entries.map((e) => e.id));
   let filled = 0, blocked = 0, pending = 0, stems = 0;
   for (const [i, e] of entries.entries()) {
     const r = await resolve(e.word);
@@ -136,7 +140,13 @@ async function main() {
   const out: MwCluesFile = {
     source: 'Merriam-Webster Dictionary API (School sd4, Elementary sd2 fallback)',
     generatedAt: new Date().toISOString(),
-    words: { ...(prev?.words ?? {}), ...words },
+    // Keep other tiers' results; for words processed this run, this run's answer wins —
+    // and a word that can't be decided now (e.g. a newer rule needs a lookup) is dropped
+    // rather than left showing stale clues.
+    words: {
+      ...Object.fromEntries(Object.entries(prev?.words ?? {}).filter(([id]) => !processed.has(id))),
+      ...words,
+    },
   };
   fs.writeFileSync(outPath, JSON.stringify(out, null, 1));
 

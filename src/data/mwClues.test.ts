@@ -71,3 +71,24 @@ test('offensive-only entries are never used', () => {
   const r = extractFromMw('zorble', [bad], 'sd4', AT);
   assert.ok('none' in r && r.offensiveOnly);
 });
+
+test('strict related forms: inflections pass, derived words are blocked', async () => {
+  const { isInflectionOf } = await import('./mwClues');
+  const entry = {
+    ...zorble,
+    meta: { ...zorble.meta, stems: ['zorble', 'zorbles', 'zorbling', 'zorblement', 'zorbli'] },
+    hwi: { hw: 'zor*ble' },
+    ins: [{ if: 'zor*bli' }],
+    uros: [{ ure: 'zor*ble*ment' }],
+  };
+  assert.equal(isInflectionOf('zorbles', entry), true); // regular plural
+  assert.equal(isInflectionOf('zorbling', entry), true); // e-drop + ing
+  assert.equal(isInflectionOf('zorbli', entry), true); // irregular, listed in ins
+  assert.equal(isInflectionOf('zorblement', entry), false); // run-on = derived word
+
+  const derived = extractFromMw('zorblement', [entry], 'sd4', AT);
+  assert.ok('none' in derived);
+  assert.equal(derived.relatedHeadword, 'zorble');
+  const plural = extractFromMw('zorbles', [entry], 'sd4', AT);
+  assert.ok('status' in plural && plural.matchType === 'stem');
+});

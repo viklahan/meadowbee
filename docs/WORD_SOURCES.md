@@ -41,8 +41,14 @@ bees require spoken hyphens/spaces/accents was **not verified** — tighten here
 
 All Words of the Champions words are in Merriam-Webster Unabridged, the Bee's official dictionary.
 
-**Check first:** which list does Myra's school or district bee actually use? Many local
-bees use the 450-word school list; some districts publish their own.
+**Myra's school (V, 2026-12-17):** the school handed out the 2027 Words of the Champions
+words-only PDF — byte-identical to `data/private/woc-2027.pdf`, so the app has exactly the
+school's list. Myra is in Grade 4. One/Two/Three Bee are *difficulty* levels, not grades.
+Scripps: the 450-word **School Spelling Bee Study List** (nested in WotC) is "divided into
+grade levels 1-8", and spellers "often start with the grade level that corresponds with
+their own" (WotC FAQ). This PDF does **not** mark those words ("study list can be found on
+page XX"), so MeadowBee cannot tell which words are Grade 4. Which levels a Grade 4 speller
+is tested on is the school's call — ask the teacher.
 
 ## Copyright caution
 
@@ -58,10 +64,15 @@ npm run words:mw -- --tier one_bee   # one tier first
 npm run words:mw -- --offline        # rebuild the output from the cache, no requests
 ```
 
-- **Keys** (`.env`, see `.env.example`): `MERRIAM_SCHOOL_KEY` (School Dictionary, `sd4`,
-  primary) and `MERRIAM_ELEMENTARY_KEY` (Elementary Dictionary, `sd2`, asked only when
-  School has no entry). Each key works for one dictionary only and has its own
-  1,000/day quota. Keys are read by the Node script only; they never reach the browser.
+- **Keys** (`.env`, see `.env.example`): `MERRIAM_ELEMENTARY_KEY` (Elementary Dictionary,
+  `sd2`, Grades 3–5) and `MERRIAM_SCHOOL_KEY` (School Dictionary, `sd4`, Grades 9–11). Each
+  key works for one dictionary only and has its own 1,000/day quota. Keys are read by the
+  Node script only; they never reach the browser.
+- **Elementary first** (V, 2026-12-17: Myra is in Grade 4). Every word asks Elementary
+  first; School is the fallback when Elementary has no usable entry. A word whose Elementary
+  lookup hasn't happened yet shows its School clue and is upgraded on a later run.
+  Trial on 20 One Bee words: Elementary had 15 (`adjacent`: "next to or near something"
+  vs School's "not distant"). Grade levels from the dictionaryapi.com product pages.
 - **Cache:** every response is saved raw to `data/private/mw-cache/<sd4|sd2>/<word>.json`;
   re-runs never spend quota on a word twice. Key/quota errors are not cached, and the run
   stops for that dictionary.

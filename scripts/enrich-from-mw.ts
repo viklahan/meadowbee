@@ -3,8 +3,10 @@
  *
  *   npx tsx scripts/enrich-from-mw.ts [--limit 900] [--tier one_bee] [--offline]
  *
- * - Keys come from .env: MERRIAM_SCHOOL_KEY (sd4, primary), MERRIAM_ELEMENTARY_KEY (sd2,
- *   fallback for words the School Dictionary lacks). Each key has its own daily quota
+ * - Keys come from .env: MERRIAM_ELEMENTARY_KEY (sd2, Grades 3–5, primary: Myra is in
+ *   Grade 4, V 2026-12-17) and MERRIAM_SCHOOL_KEY (sd4, Grades 9–11, fallback for words the
+ *   Elementary Dictionary lacks). Until a word's Elementary lookup has happened, its School
+ *   answer is used and later runs upgrade it. Each key has its own daily quota
  *   (1,000/day, non-commercial); --limit caps requests per key per run.
  * - Every successful response is cached raw in data/private/mw-cache/<ref>/<word>.json,
  *   so re-runs resume and never re-spend quota. Error/quota text is never cached.
@@ -86,16 +88,19 @@ async function lookup(ref: MwRef, word: string): Promise<CacheRecord | null> {
   return rec;
 }
 
-/** School first; Elementary only when School has no usable entry. */
+/** Elementary first (kid-level wording); School when Elementary has no usable entry. */
 async function resolve(word: string): Promise<MwResult | null> {
   const asked: MwRef[] = [];
   let suggestions: string[] = [];
   let offensiveOnly = true;
   let relatedHeadword = '';
   let lastAt = '';
-  for (const ref of ['sd4', 'sd2'] as MwRef[]) {
+  for (const ref of ['sd2', 'sd4'] as MwRef[]) {
     const rec = await lookup(ref, word);
-    if (!rec) return null; // can't decide yet: a dictionary we need wasn't reachable
+    if (!rec) {
+      if (ref === 'sd2') continue; // Elementary not asked yet: use School meanwhile, upgrade later
+      return null; // can't decide yet: School wasn't reachable
+    }
     const r = extractFromMw(word, rec.body, ref, rec.fetchedAt);
     if ('status' in r) return r;
     asked.push(ref);

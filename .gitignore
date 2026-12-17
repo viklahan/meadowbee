@@ -9,3 +9,7 @@ coverage/
 dev-dist/
 .playwright-mcp/
 data/private/
+
+# Scripps lists are copyrighted and this repo is public: never commit them
+docs/*words_of_the_champions*
+*.pdf

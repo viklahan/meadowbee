@@ -22,6 +22,7 @@ import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
+import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 
 const LETTER_ROWS = [
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
@@ -127,7 +128,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         setRawTranscript(transcript);
         const parsed = parseSpokenSpelling(transcript, current.word);
         if (parsed) {
-          setSpelled(parsed.slice(0, current.word.length + 6));
+          setSpelled(parsed.slice(0, spellingKey(current.word).length + 6));
           asmrAudio.playWoodTap(parsed.length);
         }
       },
@@ -159,7 +160,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const handleAddLetter = useCallback(
     (char: string) => {
       if (!current || feedback.kind === 'success' || feedback.kind === 'revealed') return;
-      if (spelled.length >= current.word.length + 6) return;
+      if (spelled.length >= spellingKey(current.word).length + 6) return;
       if (recognizerRef.current) stopListening();
       asmrAudio.playWoodTap(spelled.length);
       setSpelled((prev) => prev + char.toLowerCase());
@@ -185,7 +186,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     try {
 
     const cleaned = spelled.toLowerCase().replace(/[^a-z]/g, '');
-    const isCorrect = cleaned === current.word.toLowerCase();
+    const isCorrect = isAcceptedSpelling(cleaned, current);
 
     if (isCorrect) {
       const nextCombo = combo + 1;
@@ -237,11 +238,11 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
       });
 
       // Encouraging letter-count / starting hint without harsh red buzzer
-      const startMatch = cleaned.startsWith(current.word[0].toLowerCase());
+      const startMatch = cleaned.startsWith(spellingKey(current.word)[0]);
       const hintMsg = !startMatch
-        ? `Good try! Listen to the first sound again—this word starts with "${current.word[0].toUpperCase()}".`
-        : cleaned.length !== current.word.length
-        ? `So close! "${cleaned}" has ${cleaned.length} letters, while our word has ${current.word.length} letters.`
+        ? `Good try! Listen to the first sound again—this word starts with "${spellingKey(current.word)[0].toUpperCase()}".`
+        : cleaned.length !== spellingKey(current.word).length
+        ? `So close! "${cleaned}" has ${cleaned.length} letters, while our word has ${spellingKey(current.word).length} letters.`
         : `Almost there! Tap "Slow" to listen carefully to each syllable and try again.`;
 
       setFeedback({
@@ -291,10 +292,10 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     stopListening();
     asmrAudio.playPaperFlip();
     setCombo(0);
-    setSpelled(current.word.toLowerCase());
+    setSpelled(spellingKey(current.word));
     setFeedback({
       kind: 'revealed',
-      message: `This one was tricky! It's spelled ${current.word.toUpperCase().split('').join(' - ')}. It'll come back for practice soon.`,
+      message: `This one was tricky! It's spelled ${spellingKey(current.word).toUpperCase().split('').join(' - ')}${spellingKey(current.word) !== current.word.toLowerCase() ? ` (written "${current.word}")` : ''}. It'll come back for practice soon.`,
     });
   };
 
@@ -529,7 +530,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         {/* Live Spelled Letters Display */}
         <div className="my-7">
           <div className="flex flex-wrap items-center justify-center gap-2 min-h-[64px]">
-            {Array.from({ length: Math.max(current.word.length, spelled.length) }).map((_, i) => {
+            {Array.from({ length: Math.max(spellingKey(current.word).length, spelled.length) }).map((_, i) => {
               const ch = spelled[i] || '';
               const isSuccess = feedback.kind === 'success';
               return (
@@ -577,7 +578,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                   </span>
                 )}
               </div>
-              {feedback.kind === 'success' && (
+              {feedback.kind === 'success' && (current.wordHistory || current.sentence) && (
                 <div className="mt-3 pt-3 border-t border-[#C6E5D0] text-left text-xs text-[#2B4230] space-y-1">
                   <div>
                     <strong>Word History ({current.origin}):</strong> {current.wordHistory}

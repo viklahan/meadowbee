@@ -4,13 +4,31 @@
 
 | What | Count | Status |
 |---|---|---|
-| Curated entries (`src/data/featuredWords.ts`) | 90 (30 / 30 / 30) | Shown. Hand-written, **not yet checked against Merriam-Webster**. |
-| Generated entries (`wordEnricher.ts` templates) | 3,910 | **Hidden** (`INCLUDE_GENERATED_WORDS = false`). Placeholder definitions, guessed parts of speech, heuristic pronunciations. |
+| **Official 2027 Words of the Champions** (`data/private/woc-2027.json`, gitignored) | 4,000 (1,000 / 2,000 / 1,000) | Shown when the file is present. Spellings, tiers and printed alternate spellings only; definitions, origins, sentences and pronunciations are **blank and labelled "not loaded yet"** until filled from Merriam-Webster. |
+| Curated entries (`src/data/featuredWords.ts`) | 90 → 75 extras | 15 are also official words: they keep their id and hand-written clues but take the official tier. Clues are **not yet checked against Merriam-Webster**. |
+| Generated entries (`wordEnricher.ts` templates) | 3,910 | **Hidden** (`INCLUDE_GENERATED_WORDS = false`). Placeholder content; never used for official words. |
 
-`src/data/wordBank.test.ts` fails if any generated entry reaches the app.
+Without `data/private/woc-2027.json` (fresh clone, CI, `npm test`) the app falls back to the 90 hand-written words.
 
-The 4,000-word list in `lexiconRaw.ts` is **not** the official Scripps list. It mimics the
-Scripps structure (One/Two/Three Bee, 4,000 words) but the words themselves are filler.
+### Loading the official list
+
+1. Put the Scripps "words only" PDF at `data/private/woc-2027.pdf`.
+2. `pip install pymupdf`, then from `data/private/`: `python -P ../../scripts/parse-woc.py woc-2027.pdf woc-2027.json`
+3. `npm test` — `officialList.test.ts` asserts exactly 4,000 unique words, 1,000 / 2,000 / 1,000, Firestore-safe ids.
+4. Restart the dev server. Ids are `woc_<letters>` with no year, so progress carries over to next year's list.
+
+Validated 2026-12-16 two ways (PyMuPDF line boxes vs pdftotext layout split): both 4,000, zero
+mismatches; 58 "OR" alternates + 1 slash pair = 59 alternates in the JSON.
+
+**Quirks printed in the 2027 PDF, kept verbatim (not corrected):** `bolivar (need to add)`,
+`criticized OR criticized*` (identical variant), and "page XX" placeholders — the file looks like
+a near-final draft. Both entries carry a `sourceNote`.
+
+### Grading
+
+`src/utils/spelling.ts` grades on letters only: accents folded (château → chateau), case,
+spaces, hyphens and apostrophes dropped, and any printed alternate accepted. Whether real
+bees require spoken hyphens/spaces/accents was **not verified** — tighten here if needed.
 
 ## Where the real words come from
 
@@ -28,13 +46,13 @@ bees use the 450-word school list; some districts publish their own.
 
 ## Copyright caution
 
-The Scripps lists are copyrighted. Personal family study is fine. **Don't commit the list
-or M-W definitions to a public GitHub repo** — keep imported data in a gitignored file
-(e.g. `data/private/`) or keep the repo private.
+The Scripps lists are copyrighted (© The E.W. Scripps Company). This repo is **public**:
+the PDF and JSON live in gitignored `data/private/` and must never be committed. Note that
+`npm run build` bundles the list into `dist/` — a build deployed publicly would distribute it.
 
-## Import plan (not built yet)
+## Definitions: Merriam-Webster fill (not built yet — needs an API key)
 
-1. A parent pastes or downloads the official list → `data/private/wordlist.txt` (one word per line, with tier).
+1. ~~Get the official list~~ done: `data/private/woc-2027.json`.
 2. `scripts/enrich-from-mw.ts` calls the M-W API using a key from `.env`, caches every
    response to `data/private/mw-cache/<word>.json`, and builds entries stamped
    `contentSource: 'merriam-webster'` with a fetch date. The 450-word list fits in one

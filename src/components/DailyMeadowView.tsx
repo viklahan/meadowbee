@@ -735,15 +735,17 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                       <span className="font-display text-xl font-bold text-[#1C2B1E]">
                         {entry.word}
                       </span>
-                      <span className="font-mono text-xs text-[#516354]">
-                        /{entry.pronunciation}/
-                      </span>
+                      {entry.pronunciation && (
+                        <span className="font-mono text-xs text-[#516354]">
+                          /{entry.pronunciation}/
+                        </span>
+                      )}
                     </div>
                     <div
                       className="text-xs text-[#516354] mt-0.5 truncate"
                       title="Mastered = spelled right on the first try, or right twice. Practicing = still learning it. Parent Focus = a grown-up picked this word for you."
                     >
-                      {entry.partOfSpeech} · {entry.origin}
+                      {[entry.partOfSpeech, entry.origin].filter(Boolean).join(' · ') || 'Official list word'}
                       {wp?.status === 'mastered' ? ' · Mastered' : wp?.status === 'practicing' ? ' · Practicing' : ''}
                       {isFocus ? ' · Parent Focus' : ''} · +{tierMeta.basePoints} pts
                     </div>

@@ -4,6 +4,7 @@ import type { WordEntry } from '../types';
 import { maskWordInSentence, speakText } from '../utils/speechEngine';
 import { asmrAudio } from '../utils/asmrAudio';
 import { Tooltip } from './Tooltip';
+import { spellingKey } from '../utils/spelling';
 
 interface WordCluePanelProps {
   entry: WordEntry;
@@ -18,7 +19,18 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   quizMode = false,
   defaultOpenClue = 'none',
 }) => {
-  const [openClue, setOpenClue] = useState<'none' | 'definition' | 'sentence' | 'history'>(defaultOpenClue);
+  // Only start a clue open if it has content (official-list words have none yet).
+  const defaultHasContent =
+    defaultOpenClue === 'sentence'
+      ? entry.sentence.trim() !== ''
+      : defaultOpenClue === 'history'
+      ? entry.wordHistory.trim() !== '' || entry.origin.trim() !== ''
+      : defaultOpenClue === 'definition'
+      ? entry.definition.trim() !== ''
+      : false;
+  const [openClue, setOpenClue] = useState<'none' | 'definition' | 'sentence' | 'history'>(
+    defaultHasContent ? defaultOpenClue : 'none'
+  );
   const [speakingKind, setSpeakingKind] = useState<string | null>(null);
 
   const handleSpeak = (kind: string, text: string, slow = false) => {
@@ -31,6 +43,23 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   };
 
   const displaySentence = quizMode ? maskWordInSentence(entry.sentence, entry.word) : entry.sentence;
+
+  // Official-list words carry spellings only; their clue fields are '' until a real
+  // dictionary source fills them. Never speak or show invented text for a blank.
+  const has = {
+    sentence: entry.sentence.trim() !== '',
+    history: entry.wordHistory.trim() !== '' || entry.origin.trim() !== '',
+    definition: entry.definition.trim() !== '',
+  };
+  const NOT_YET = 'Not available yet: the official list prints spellings only.';
+  const withPos = (label: string) => (entry.partOfSpeech ? `${label} · ${entry.partOfSpeech}` : label);
+  const withOrigin = (label: string) => (entry.origin ? `${label} · ${entry.origin}` : label);
+  const guideParts = [
+    entry.pronunciation ? `/${entry.pronunciation}/` : '',
+    entry.partOfSpeech,
+    `${spellingKey(entry.word).length} letters`,
+  ].filter(Boolean);
+  const missing = <span className="italic text-[#7B8B7D]">{NOT_YET}</span>;
 
   if (!quizMode) {
     // Full study view (Word Bank details / revealed feedback)
@@ -53,9 +82,11 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
             <Turtle className="w-4 h-4 text-[#2A7D4F]" />
             <span>Slow & Clear</span>
           </button>
-          <span className="font-mono text-sm text-[#516354] ml-1">
-            /{entry.pronunciation}/ · {entry.syllables}
-          </span>
+          {(entry.pronunciation || entry.syllables) && (
+            <span className="font-mono text-sm text-[#516354] ml-1">
+              {[entry.pronunciation && `/${entry.pronunciation}/`, entry.syllables].filter(Boolean).join(' · ')}
+            </span>
+          )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -63,10 +94,10 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-semibold text-[#516354] flex items-center gap-1.5">
                 <BookOpen className="w-3.5 h-3.5 text-[#2A7D4F]" />
-                Meaning · {entry.partOfSpeech}
+                {withPos('Meaning')}
               </span>
             </div>
-            <p className="text-sm text-[#1C2B1E] leading-relaxed">{entry.definition}</p>
+            <p className="text-sm text-[#1C2B1E] leading-relaxed">{has.definition ? entry.definition : missing}</p>
           </div>
 
           <div className="p-4 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5]">
@@ -75,15 +106,19 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
                 <MessageSquareQuote className="w-3.5 h-3.5 text-[#1F6899]" />
                 Word in a Sentence
               </span>
-              <button
-                type="button"
-                onClick={() => handleSpeak('sentence', entry.sentence)}
-                className="text-xs font-semibold text-[#1F6899] hover:underline cursor-pointer"
-              >
-                Listen
-              </button>
+              {has.sentence && (
+                <button
+                  type="button"
+                  onClick={() => handleSpeak('sentence', entry.sentence)}
+                  className="text-xs font-semibold text-[#1F6899] hover:underline cursor-pointer"
+                >
+                  Listen
+                </button>
+              )}
             </div>
-            <p className="text-sm text-[#1C2B1E] leading-relaxed italic">“{displaySentence}”</p>
+            <p className="text-sm text-[#1C2B1E] leading-relaxed italic">
+              {has.sentence ? `“${displaySentence}”` : missing}
+            </p>
           </div>
         </div>
 
@@ -91,17 +126,19 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-semibold text-[#8A5A0A] flex items-center gap-1.5">
               <History className="w-3.5 h-3.5" />
-              History of the Word · {entry.origin}
+              {withOrigin('History of the Word')}
             </span>
-            <button
-              type="button"
-              onClick={() => handleSpeak('history', `Origin: ${entry.origin}. ${entry.wordHistory}`)}
-              className="text-xs font-semibold text-[#8A5A0A] hover:underline cursor-pointer"
-            >
-              Listen
-            </button>
+            {has.history && (
+              <button
+                type="button"
+                onClick={() => handleSpeak('history', `Origin: ${entry.origin}. ${entry.wordHistory}`)}
+                className="text-xs font-semibold text-[#8A5A0A] hover:underline cursor-pointer"
+              >
+                Listen
+              </button>
+            )}
           </div>
-          <p className="text-sm text-[#3E2C0A] leading-relaxed">{entry.wordHistory}</p>
+          <p className="text-sm text-[#3E2C0A] leading-relaxed">{has.history ? entry.wordHistory : missing}</p>
         </div>
       </div>
     );
@@ -133,15 +170,16 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           </button>
         </Tooltip>
 
-        <Tooltip content="Hear & read an example sentence (target word stays hidden)">
+        <Tooltip content={has.sentence ? 'Hear & read an example sentence (target word stays hidden)' : NOT_YET}>
           <button
             type="button"
+            disabled={!has.sentence}
             onClick={() => {
               const next = openClue === 'sentence' ? 'none' : 'sentence';
               setOpenClue(next);
               if (next === 'sentence') handleSpeak('sentence', entry.sentence);
             }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
               openClue === 'sentence'
                 ? 'bg-[#E9F4FB] border-[#9ECAE6] text-[#1F6899]'
                 : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:bg-[#F2F6EC]'
@@ -152,15 +190,16 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           </button>
         </Tooltip>
 
-        <Tooltip content="Discover where this word came from in history">
+        <Tooltip content={has.history ? 'Discover where this word came from in history' : NOT_YET}>
           <button
             type="button"
+            disabled={!has.history}
             onClick={() => {
               const next = openClue === 'history' ? 'none' : 'history';
               setOpenClue(next);
               if (next === 'history') handleSpeak('history', `Word history from ${entry.origin}. ${entry.wordHistory}`);
             }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
               openClue === 'history'
                 ? 'bg-[#FEF5DF] border-[#E5C97B] text-[#8A5A0A]'
                 : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:bg-[#F2F6EC]'
@@ -171,15 +210,16 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           </button>
         </Tooltip>
 
-        <Tooltip content="Hear & read what the word means">
+        <Tooltip content={has.definition ? 'Hear & read what the word means' : NOT_YET}>
           <button
             type="button"
+            disabled={!has.definition}
             onClick={() => {
               const next = openClue === 'definition' ? 'none' : 'definition';
               setOpenClue(next);
-              if (next === 'definition') handleSpeak('definition', `${entry.partOfSpeech}. ${entry.definition}`);
+              if (next === 'definition') handleSpeak('definition', [entry.partOfSpeech, entry.definition].filter(Boolean).join('. '));
             }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
               openClue === 'definition'
                 ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#2A7D4F]'
                 : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:bg-[#F2F6EC]'
@@ -193,7 +233,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
 
       {/* Phonetic guide line (safe clue without giving away exact spelling) */}
       <p className="text-center text-xs text-[#516354] font-mono">
-        Pronunciation guide: /{entry.pronunciation}/ · {entry.partOfSpeech} · {entry.word.length} letters
+        {entry.pronunciation ? 'Pronunciation guide: ' : ''}{guideParts.join(' · ')}
       </p>
 
       {openClue !== 'none' && (
@@ -207,7 +247,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           {openClue === 'history' && (
             <div>
               <div className="text-xs font-semibold text-[#8A5A0A] mb-1">
-                History of the Word · {entry.origin}
+                {withOrigin('History of the Word')}
               </div>
               <p className="text-sm text-[#1C2B1E] leading-relaxed">{entry.wordHistory}</p>
             </div>
@@ -215,7 +255,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           {openClue === 'definition' && (
             <div>
               <div className="text-xs font-semibold text-[#2A7D4F] mb-1">
-                Definition · {entry.partOfSpeech}
+                {withPos('Definition')}
               </div>
               <p className="text-sm text-[#1C2B1E] leading-relaxed">{entry.definition}</p>
             </div>

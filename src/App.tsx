@@ -27,7 +27,7 @@ import type {
 } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FamilyProvider, useFamily } from './context/FamilyContext';
-import { buildDailyWordList, TOTAL_WORD_COUNT } from './data/wordBank';
+import { buildDailyWordList, WORD_LIST_SUMMARY } from './data/wordBank';
 import { getStageWords, MEADOW_STAGES } from './data/stagesAndGifts';
 import { asmrAudio } from './utils/asmrAudio';
 import { DailyMeadowView } from './components/DailyMeadowView';
@@ -624,7 +624,7 @@ const MeadowBeeShell: React.FC = () => {
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#516354]">
           <div>
             <strong className="font-display font-bold text-[#1C2B1E]">MeadowBee</strong> · Part of{' '}
-            <strong className="font-semibold text-[#1C2B1E]">Beuk Studio</strong> · Kid-Safe Spelling Bee Practice · {TOTAL_WORD_COUNT} hand-written practice words
+            <strong className="font-semibold text-[#1C2B1E]">Beuk Studio</strong> · Kid-Safe Spelling Bee Practice · {WORD_LIST_SUMMARY}
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <PWAInstallButton variant="compact" />

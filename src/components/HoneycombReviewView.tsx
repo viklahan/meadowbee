@@ -441,7 +441,14 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
                       )}
 
                       <p className="text-xs text-[#516354] leading-relaxed">
-                        <span className="italic">{item.entry.partOfSpeech}</span> — {item.entry.definition}
+                        {item.entry.definition ? (
+                          <>
+                            {item.entry.partOfSpeech && <span className="italic">{item.entry.partOfSpeech} — </span>}
+                            {item.entry.definition}
+                          </>
+                        ) : (
+                          <span className="italic">Definition not loaded yet.</span>
+                        )}
                       </p>
 
                       {item.isRed && <MemoryTrickCard entry={item.entry} trick={item.trick} compact />}

@@ -25,6 +25,7 @@ import { MemoryTrickCard } from './MemoryTrickCard';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
+import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 
 interface FlashcardsGameProps {
   words: WordEntry[];
@@ -152,7 +153,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
     busyRef.current = true;
     try {
 
-    const isCorrect = cleaned === current.word.toLowerCase();
+    const isCorrect = isAcceptedSpelling(cleaned, current);
 
     if (isCorrect) {
       const nextCombo = combo + 1;
@@ -219,14 +220,14 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
         submittedAnswer: cleaned,
       });
 
-      const startsRight = cleaned.startsWith(current.word[0].toLowerCase());
+      const startsRight = cleaned.startsWith(spellingKey(current.word)[0]);
       if (!startsRight) {
         setFeedbackMsg(
-          `Good try! Listen closely—this word starts with "${current.word[0].toUpperCase()}".`
+          `Good try! Listen closely—this word starts with "${spellingKey(current.word)[0].toUpperCase()}".`
         );
-      } else if (cleaned.length !== current.word.length) {
+      } else if (cleaned.length !== spellingKey(current.word).length) {
         setFeedbackMsg(
-          `So close! Your answer has ${cleaned.length} letters, and this word has ${current.word.length} letters.`
+          `So close! Your answer has ${cleaned.length} letters, and this word has ${spellingKey(current.word).length} letters.`
         );
       } else {
         setFeedbackMsg('Almost there! Tap "Slow & Clear" or flip the card for a clue, then try again.');
@@ -419,7 +420,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
           <div className="absolute inset-0 backface-hidden overflow-y-auto bg-white border border-[#DCE5D5] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-[0_8px_24px_rgba(28,43,30,0.05)]">
             <div className="flex items-center justify-between text-xs text-[#516354]">
               <span>
-                {tierInfo.label} · {current.partOfSpeech} · {current.word.length} letters · +{tierInfo.basePoints} pts
+                {[tierInfo.label, current.partOfSpeech, `${spellingKey(current.word).length} letters`, `+${tierInfo.basePoints} pts`].filter(Boolean).join(' · ')}
               </span>
               <Tooltip content="Flip card for definition, sentence & word history without showing the spelling">
                 <button
@@ -474,7 +475,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
 
               {/* Letter Length Dots / Live Preview */}
               <div className="flex flex-wrap items-center justify-center gap-1.5" aria-hidden="true">
-                {Array.from({ length: current.word.length }).map((_, i) => {
+                {Array.from({ length: spellingKey(current.word).length }).map((_, i) => {
                   const ch = typed.trim()[i] || '';
                   return (
                     <span
@@ -574,7 +575,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                   Official Bee Clues
                 </span>
                 <span className="font-mono text-xs text-[#516354]">
-                  {current.partOfSpeech} · {current.word.length} letters
+                  {[current.partOfSpeech, `${spellingKey(current.word).length} letters`].filter(Boolean).join(' · ')}
                 </span>
               </div>
               <button
@@ -593,16 +594,17 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                   <span className="text-xs font-semibold text-[#2A7D4F]">Definition</span>
                   <button
                     type="button"
+                    disabled={!current.definition}
                     onClick={() => {
                       asmrAudio.playHoneyPlop();
                       speakText(current.definition);
                     }}
-                    className="text-xs font-semibold text-[#2A7D4F] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#2A7D4F] hover:underline cursor-pointer disabled:hidden"
                   >
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#1C2B1E] leading-relaxed">{current.definition}</p>
+                <p className="text-sm text-[#1C2B1E] leading-relaxed">{current.definition || <span className="italic text-[#7B8B7D]">Not available yet: the official list prints spellings only.</span>}</p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-[#DCE5D5]">
@@ -613,36 +615,38 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                   </span>
                   <button
                     type="button"
+                    disabled={!current.sentence}
                     onClick={() => {
                       asmrAudio.playHoneyPlop();
                       speakText(current.sentence);
                     }}
-                    className="text-xs font-semibold text-[#1F6899] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#1F6899] hover:underline cursor-pointer disabled:hidden"
                   >
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#1C2B1E] italic leading-relaxed">“{maskedSentence}”</p>
+                <p className="text-sm text-[#1C2B1E] italic leading-relaxed">{current.sentence ? `“${maskedSentence}”` : <span className="italic text-[#7B8B7D]">Not available yet: the official list prints spellings only.</span>}</p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#FEF5DF]/80 border border-[#EFE0B8]">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-semibold text-[#8A5A0A] flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5" />
-                    History of the Word · {current.origin}
+                    {current.origin ? `History of the Word · ${current.origin}` : 'History of the Word'}
                   </span>
                   <button
                     type="button"
+                    disabled={!current.wordHistory}
                     onClick={() => {
                       asmrAudio.playHoneyPlop();
                       speakText(`Origin: ${current.origin}. ${current.wordHistory}`);
                     }}
-                    className="text-xs font-semibold text-[#8A5A0A] hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#8A5A0A] hover:underline cursor-pointer disabled:hidden"
                   >
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#3E2C0A] leading-relaxed">{maskedHistory}</p>
+                <p className="text-sm text-[#3E2C0A] leading-relaxed">{current.wordHistory ? maskedHistory : <span className="italic text-[#7B8B7D]">Not available yet: the official list prints spellings only.</span>}</p>
               </div>
             </div>
 

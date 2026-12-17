@@ -26,8 +26,17 @@ export interface WordEntry {
    *                against Merriam-Webster)
    *  - 'generated' produced by wordEnricher's regex/template heuristics — placeholder
    *                text, NOT real dictionary data. Hidden from the app by default.
+   *  - 'official'  spelling + tier from the Scripps Words of the Champions list (loaded
+   *                from data/private/, never committed). The list prints spellings only,
+   *                so definition / partOfSpeech / pronunciation / origin / wordHistory /
+   *                sentence / syllables are '' until filled from a real dictionary
+   *                source. UI must treat '' as "not verified yet", never invent text.
    */
-  contentSource: 'curated' | 'generated';
+  contentSource: 'curated' | 'generated' | 'official';
+  /** Other spellings the source list accepts (e.g. "behaviour" for "behavior"). */
+  alternateSpellings?: string[];
+  /** Note printed in the source next to this entry, kept verbatim (e.g. "need to add"). */
+  sourceNote?: string;
 }
 
 export interface WordProgress {

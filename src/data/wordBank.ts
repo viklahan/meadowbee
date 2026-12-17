@@ -3,6 +3,8 @@ import { getTodayDateKey } from './badgesAndRanks';
 import { FEATURED_WORDS, type CuratedWordSeed } from './featuredWords';
 import { buildRawTierLists } from './lexiconRaw';
 import { enrichWordEntry } from './wordEnricher';
+import { OFFICIAL_LIST } from './officialList';
+import { spellingKey } from '../utils/spelling';
 
 const featuredMap = new Map<string, CuratedWordSeed>();
 const featuredOne: string[] = [];
@@ -28,13 +30,7 @@ const rawTiers = buildRawTierLists(featuredOne, featuredTwo, featuredThree);
  */
 export const INCLUDE_GENERATED_WORDS = false;
 
-const allWords: WordEntry[] = [];
-const byId = new Map<string, WordEntry>();
-const byTier: Record<BeeTier, WordEntry[]> = {
-  one_bee: [],
-  two_bee: [],
-  three_bee: [],
-};
+const curatedWords: WordEntry[] = [];
 let generatedHidden = 0;
 
 let globalIndex = 0;
@@ -51,9 +47,7 @@ function pushTier(words: string[], tier: BeeTier) {
       generatedHidden++;
       continue;
     }
-    allWords.push(entry);
-    byId.set(entry.id, entry);
-    byTier[entry.tier].push(entry);
+    curatedWords.push(entry);
   }
 }
 
@@ -61,7 +55,60 @@ pushTier(rawTiers.oneBee, 'one_bee');
 pushTier(rawTiers.twoBee, 'two_bee');
 pushTier(rawTiers.threeBee, 'three_bee');
 
+/**
+ * Combines the hand-written words with the official list (when present).
+ * - A hand-written word that is also official keeps its id (saved progress survives) but
+ *   takes the official tier and alternate spellings: the official list is authoritative.
+ * - Each tier lists official words first, in source order, then hand-written extras.
+ */
+export function mergeWordSources(curated: WordEntry[], official: WordEntry[]): WordEntry[] {
+  const curatedByKey = new Map(curated.map((w) => [spellingKey(w.word), w]));
+  const used = new Set<string>();
+  const merged: WordEntry[] = [];
+  for (const o of official) {
+    const key = spellingKey(o.word);
+    const c = curatedByKey.get(key);
+    if (c) {
+      used.add(key);
+      merged.push({
+        ...c,
+        tier: o.tier,
+        listNumber: o.listNumber,
+        alternateSpellings: o.alternateSpellings,
+        ...(o.sourceNote ? { sourceNote: o.sourceNote } : {}),
+      });
+    } else {
+      merged.push(o);
+    }
+  }
+  for (const c of curated) if (!used.has(spellingKey(c.word))) merged.push(c);
+  const tierOrder: BeeTier[] = ['one_bee', 'two_bee', 'three_bee'];
+  // Stable sort by tier keeps source order inside each tier.
+  return merged
+    .map((w, i) => ({ w, i }))
+    .sort((a, b) => tierOrder.indexOf(a.w.tier) - tierOrder.indexOf(b.w.tier) || a.i - b.i)
+    .map(({ w }) => w);
+}
+
+const allWords = mergeWordSources(curatedWords, OFFICIAL_LIST?.entries ?? []);
+const byId = new Map<string, WordEntry>(allWords.map((w) => [w.id, w]));
+const byTier: Record<BeeTier, WordEntry[]> = { one_bee: [], two_bee: [], three_bee: [] };
+for (const w of allWords) byTier[w.tier].push(w);
+
+/** Official list metadata for UI copy, or null when data/private has no list. */
+export const OFFICIAL_LIST_INFO = OFFICIAL_LIST
+  ? { year: OFFICIAL_LIST.year, count: OFFICIAL_LIST.entries.length }
+  : null;
+
 export const WORD_BANK: WordEntry[] = allWords;
+
+/** Honest one-line description of what the bank holds, for footers and headers. */
+export const WORD_LIST_SUMMARY = OFFICIAL_LIST_INFO
+  ? `${OFFICIAL_LIST_INFO.count.toLocaleString()} official ${OFFICIAL_LIST_INFO.year} Words of the Champions words` +
+    (allWords.length > OFFICIAL_LIST_INFO.count
+      ? ` + ${(allWords.length - OFFICIAL_LIST_INFO.count).toLocaleString()} hand-written extras`
+      : '')
+  : `${allWords.length} hand-written practice words`;
 export const WORD_BANK_BY_TIER: Record<BeeTier, WordEntry[]> = byTier;
 
 export const TOTAL_WORD_COUNT = WORD_BANK.length;

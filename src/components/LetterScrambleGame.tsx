@@ -16,6 +16,7 @@ import { CelebrationPetals } from './MeadowArtwork';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
+import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 
 interface TileItem {
   id: string;
@@ -85,7 +86,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
 
   useEffect(() => {
     if (!current || completed) return;
-    setTiles(buildScrambledTiles(current.word));
+    setTiles(buildScrambledTiles(spellingKey(current.word)));
     setPlaced([]);
     setAttemptsOnWord(0);
     setFeedback({ kind: 'idle', message: '' });
@@ -129,7 +130,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
 
   const handleRevealHint = () => {
     if (!current || feedback.kind === 'success') return;
-    const targetLetters = current.word.toLowerCase().split('');
+    const targetLetters = spellingKey(current.word).split('');
     // Find first mismatch or next empty position
     let mismatchIdx = placed.findIndex((t, i) => t.char !== targetLetters[i]);
     let workingPlaced = [...placed];
@@ -158,12 +159,12 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   const handleCheck = useCallback(async () => {
     if (!current || feedback.kind === 'success') return;
     const attempt = placed.map((t) => t.char).join('');
-    if (attempt.length < current.word.length) return;
+    if (attempt.length < spellingKey(current.word).length) return;
     if (busyRef.current) return;
     busyRef.current = true;
     try {
 
-    const isCorrect = attempt.toLowerCase() === current.word.toLowerCase();
+    const isCorrect = isAcceptedSpelling(attempt, current);
     if (isCorrect) {
       const nextCombo = combo + 1;
       const firstTry = attemptsOnWord === 0;
@@ -232,7 +233,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
 
   // Auto-check as soon as all slots are filled
   useEffect(() => {
-    if (current && placed.length === current.word.length && feedback.kind === 'idle') {
+    if (current && placed.length === spellingKey(current.word).length && feedback.kind === 'idle') {
       void handleCheck();
     }
   }, [current, placed.length, feedback.kind, handleCheck]);
@@ -447,7 +448,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
 
         {/* Answer Honeycomb Slots */}
         <div className="flex flex-wrap items-center justify-center gap-2.5 my-8 min-h-[68px]">
-          {Array.from({ length: current.word.length }).map((_, slotIdx) => {
+          {Array.from({ length: spellingKey(current.word).length }).map((_, slotIdx) => {
             const tile = placed[slotIdx];
             const isSuccess = feedback.kind === 'success';
             return (
@@ -491,7 +492,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                   </span>
                 )}
               </div>
-              {feedback.kind === 'success' && (
+              {feedback.kind === 'success' && (current.wordHistory || current.sentence) && (
                 <div className="mt-4 pt-3 border-t border-[#C6E5D0] text-left text-xs text-[#2B4230] space-y-1">
                   <div>
                     <strong>Word History ({current.origin}):</strong> {current.wordHistory}

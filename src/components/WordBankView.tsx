@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, Star, Upload, Volume2, X } from 'lucide-react';
 import type { BeeTier, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
-import { getTierCounts, TOTAL_WORD_COUNT, WORD_BANK } from '../data/wordBank';
+import { getTierCounts, OFFICIAL_LIST_INFO, TOTAL_WORD_COUNT, WORD_BANK, WORD_LIST_SUMMARY } from '../data/wordBank';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
 import { speakText } from '../utils/speechEngine';
@@ -59,7 +59,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-[#516354] mb-1">
-            MeadowBee · Part of Beuk Studio · {TOTAL_WORD_COUNT.toLocaleString()} Hand-Written Practice Words
+            MeadowBee · Part of Beuk Studio · {WORD_LIST_SUMMARY}
           </div>
           <h1 className="font-display text-3xl font-extrabold text-[#1C2B1E]">
             Spelling Word Explorer
@@ -187,7 +187,10 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
                       {entry.word}
                     </div>
                     <div className="font-mono text-xs text-[#516354]">
-                      /{entry.pronunciation}/ · {entry.syllables}
+                      {entry.contentSource === 'official' && !entry.pronunciation
+                        ? (OFFICIAL_LIST_INFO?.year ? `Official ${OFFICIAL_LIST_INFO.year} list` : 'Official list')
+                        : [entry.pronunciation && `/${entry.pronunciation}/`, entry.syllables].filter(Boolean).join(' · ')}
+                      {entry.alternateSpellings?.length ? ` · also ${entry.alternateSpellings.join(', ')}` : ''}
                     </div>
                   </div>
 
@@ -232,12 +235,14 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
                 </div>
 
                 <p className="text-xs text-[#516354] line-clamp-2 leading-relaxed">
-                  {entry.definition}
+                  {entry.definition || (
+                    <span className="italic">Definition not loaded yet (official list prints spellings only).</span>
+                  )}
                 </p>
 
                 <div className="flex items-center justify-between text-[11px] text-[#516354] pt-2 border-t border-[#EDF3E7]">
                   <span>
-                    {meta.shortLabel} · List #{entry.listNumber} · {entry.origin}
+                    {[meta.shortLabel, `List #${entry.listNumber}`, entry.origin].filter(Boolean).join(' · ')}
                   </span>
                   <span className="font-semibold text-[#2A7D4F]">
                     {wp?.status === 'mastered' ? 'Mastered' : wp?.status === 'practicing' ? 'Practicing' : `+${meta.basePoints} pts`}

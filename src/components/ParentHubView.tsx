@@ -22,7 +22,7 @@ import {
 import type { BeeTier, ChildProfile, CustomWordList, ParentRewardIcon } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
-import { getTierCounts, HIDDEN_GENERATED_WORD_COUNT, TOTAL_WORD_COUNT } from '../data/wordBank';
+import { getTierCounts, HIDDEN_GENERATED_WORD_COUNT, OFFICIAL_LIST_INFO, TOTAL_WORD_COUNT } from '../data/wordBank';
 import { asmrAudio } from '../utils/asmrAudio';
 import {
   exportCustomListToCsv,
@@ -1025,8 +1025,21 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               About the Word List
             </h3>
             <p className="text-xs text-[#516354] leading-relaxed">
-              MeadowBee currently includes {TOTAL_WORD_COUNT} hand-written practice words ({HIDDEN_GENERATED_WORD_COUNT.toLocaleString()} auto-generated entries with placeholder definitions are hidden).
-              These are <strong>not</strong> the official contest list, and the definitions have not yet been checked against Merriam-Webster.
+              {OFFICIAL_LIST_INFO ? (
+                <>
+                  MeadowBee includes the official {OFFICIAL_LIST_INFO.year} <em>Words of the Champions</em> list:{' '}
+                  {OFFICIAL_LIST_INFO.count.toLocaleString()} words across One, Two and Three Bee, spellings and accepted alternate
+                  spellings exactly as printed. The list prints spellings only, so definitions, origins and sentences for these
+                  words show as <strong>not loaded yet</strong> until they are filled from Merriam-Webster.{' '}
+                  {TOTAL_WORD_COUNT > OFFICIAL_LIST_INFO.count &&
+                    `${(TOTAL_WORD_COUNT - OFFICIAL_LIST_INFO.count).toLocaleString()} hand-written practice words are included too.`}
+                </>
+              ) : (
+                <>
+                  MeadowBee currently includes {TOTAL_WORD_COUNT} hand-written practice words ({HIDDEN_GENERATED_WORD_COUNT.toLocaleString()} auto-generated entries with placeholder definitions are hidden).
+                  These are <strong>not</strong> the official contest list, and the definitions have not yet been checked against Merriam-Webster.
+                </>
+              )}
             </p>
             <p className="text-xs text-[#516354] leading-relaxed">
               Official study words (the School Spelling Bee Study List and <em>Words of the Champions</em>) come from Scripps, with Merriam-Webster Unabridged as the official dictionary. Check with your child’s school which list their bee uses.

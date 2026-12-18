@@ -349,6 +349,14 @@ interface FamilyContextValue {
 /** Firebase auth error codes → words a parent can act on. */
 function friendlyAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code ?? '';
+  const rawMessage = err instanceof Error ? err.message : String(err ?? '');
+  if (code === 'auth/unauthorized-domain' || rawMessage.includes('auth/unauthorized-domain')) {
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    const projectId = auth.app.options.projectId || 'meadowbee-533ca';
+    return host
+      ? `Domain "${host}" isn’t authorized in Firebase project "${projectId}". Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`
+      : `This web address isn’t authorized in Firebase project "${projectId}". Add it under Firebase Console → Authentication → Settings → Authorized domains.`;
+  }
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
@@ -364,12 +372,6 @@ function friendlyAuthError(err: unknown): string {
       return 'Too many tries. Wait a few minutes and try again.';
     case 'auth/operation-not-allowed':
       return 'Email sign-in isn\u2019t switched on for MeadowBee yet. Ask the family admin.';
-    case 'auth/unauthorized-domain': {
-      const host = typeof window !== 'undefined' ? window.location.hostname : '';
-      return host
-        ? `This domain (${host}) isn’t authorized in Firebase yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.`
-        : 'This web address isn’t allowed to sign in yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.';
-    }
     case 'auth/network-request-failed':
       return 'No connection. Check your internet and try again.';
     default:

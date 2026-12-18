@@ -451,7 +451,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                       <span>Sign In with Google</span>
                     </button>
                   </Tooltip>
-                  <Tooltip content="Open Parent Hub locally using the 4-digit Parent PIN (default: 1234)" align="right">
+                  <Tooltip content="Open Parent Hub with your 4-digit Parent PIN" align="right">
                     <button
                       type="button"
                       onClick={() => {

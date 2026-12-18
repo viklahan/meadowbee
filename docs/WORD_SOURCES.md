@@ -41,9 +41,9 @@ bees require spoken hyphens/spaces/accents was **not verified** — tighten here
 
 All Words of the Champions words are in Merriam-Webster Unabridged, the Bee's official dictionary.
 
-**Myra's school (V, 2026-12-17):** the school handed out the 2027 Words of the Champions
+**The child's school (V, 2026-12-17):** the school handed out the 2027 Words of the Champions
 words-only PDF — byte-identical to `data/private/woc-2027.pdf`, so the app has exactly the
-school's list. Myra is in Grade 4. One/Two/Three Bee are *difficulty* levels, not grades.
+school's list. The speller is in Grade 4. One/Two/Three Bee are *difficulty* levels, not grades.
 Scripps: the 450-word **School Spelling Bee Study List** (nested in WotC) is "divided into
 grade levels 1-8", and spellers "often start with the grade level that corresponds with
 their own" (WotC FAQ). This PDF does **not** mark those words ("study list can be found on
@@ -68,7 +68,7 @@ npm run words:mw -- --offline        # rebuild the output from the cache, no req
   `sd2`, Grades 3–5) and `MERRIAM_SCHOOL_KEY` (School Dictionary, `sd4`, Grades 9–11). Each
   key works for one dictionary only and has its own 1,000/day quota. Keys are read by the
   Node script only; they never reach the browser.
-- **Elementary first** (V, 2026-12-17: Myra is in Grade 4). Every word asks Elementary
+- **Elementary first** (V, 2026-12-17: The speller is in Grade 4). Every word asks Elementary
   first; School is the fallback when Elementary has no usable entry. A word whose Elementary
   lookup hasn't happened yet shows its School clue and is upgraded on a later run.
   Trial on 20 One Bee words: Elementary had 15 (`adjacent`: "next to or near something"

@@ -268,7 +268,7 @@ function inferPosAndDefinition(word: string, tier: BeeTier): {
     {
       pos: 'noun',
       def: 'A distinctive English term featured in official school and regional spelling bees.',
-      sent: `Zinnia Bee clapped her wings when Myra spelled "${w}" smoothly on her first try.`,
+      sent: `Zinnia Bee clapped her wings when you spelled "${w}" smoothly on her first try.`,
     },
     {
       pos: 'noun',

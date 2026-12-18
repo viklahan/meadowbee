@@ -72,7 +72,7 @@ export const FEATURED_WORDS: CuratedWordSeed[] = [
     origin: 'Old English',
     wordHistory: 'Descended from Old English "papolstān," used centuries ago for smooth little stones tumbled round by rushing streams.',
     definition: 'A small, smooth stone worn round by water or wind.',
-    sentence: 'Myra tucked a shiny river pebble into her coat pocket for good luck.',
+    sentence: 'Lena tucked a shiny river pebble into her coat pocket for good luck.',
     isSchoolStudyList: true,
   },
   {

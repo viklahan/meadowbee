@@ -3,7 +3,7 @@
  *
  *   npx tsx scripts/enrich-from-mw.ts [--limit 900] [--tier one_bee] [--offline]
  *
- * - Keys come from .env: MERRIAM_ELEMENTARY_KEY (sd2, Grades 3–5, primary: Myra is in
+ * - Keys come from .env: MERRIAM_ELEMENTARY_KEY (sd2, Grades 3–5, primary: the speller is in
  *   Grade 4, V 2026-12-17) and MERRIAM_SCHOOL_KEY (sd4, Grades 9–11, fallback for words the
  *   Elementary Dictionary lacks). Until a word's Elementary lookup has happened, its School
  *   answer is used and later runs upgrade it. Each key has its own daily quota

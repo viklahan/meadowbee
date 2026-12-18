@@ -175,10 +175,10 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
               <div className="p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] space-y-1.5">
                 <div className="flex items-center gap-2 text-sm font-display font-bold text-[#1C2B1E]">
                   <Lock className="w-4 h-4 text-[#1F6899]" />
-                  <span>Parent Gate PIN (Default: 1234)</span>
+                  <span>Parent Gate PIN</span>
                 </div>
                 <p className="text-xs text-[#516354] leading-relaxed">
-                  The Parent Hub is protected by your 4-digit Parent PIN (default <strong>1234</strong>, changeable anytime in Parent Hub) plus a quick multiplication fallback if you ever forget your PIN.
+                  The Parent Hub is protected by your 4-digit Parent PIN (you choose it when you first set up the family, and can change it anytime in Parent Hub) plus a quick multiplication fallback if you ever forget your PIN.
                 </p>
               </div>
 

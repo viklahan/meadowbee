@@ -10,8 +10,6 @@ interface ParentGateModalProps {
 
 export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onCancel }) => {
   const { settings } = useFamily();
-  // Only advertise the factory PIN while it's still the factory PIN.
-  const usingDefaultPin = settings.parentPin === '1234';
   const [mode, setMode] = useState<'pin' | 'math'>('pin');
   const [pinInput, setPinInput] = useState('');
   const [mathInput, setMathInput] = useState('');
@@ -31,11 +29,8 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
         onSuccess();
       } else {
         asmrAudio.playGentleRetry();
-        setError(
-          usingDefaultPin
-            ? 'That PIN does not match. The starter PIN is 1234 — change it in the Parent Hub.'
-            : 'That PIN does not match. Try again, or use the quick math check.'
-        );
+        // Never reveal a PIN here: this screen exists to keep kids out.
+        setError('That PIN does not match. Try again, or use the quick math check.');
       }
     } else {
       if (Number(mathInput.trim()) === mathChallenge.answer) {
@@ -108,7 +103,7 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
           {mode === 'pin' ? (
             <div>
               <label htmlFor="parent-pin-input" className="block text-xs font-semibold text-[#1C2B1E] mb-1.5">
-                Enter your 4-digit Parent PIN{usingDefaultPin ? ' (starter PIN: 1234)' : ''}
+                Enter your 4-digit Parent PIN
               </label>
               <input
                 id="parent-pin-input"

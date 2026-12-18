@@ -1,6 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  reload,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   type User,
@@ -49,10 +54,13 @@ import {
   getDigitalGiftById,
 } from '../data/stagesAndGifts';
 import { asmrAudio } from '../utils/asmrAudio';
+import { isValidParentPin, type FamilyLoadStatus } from './familySetup';
 
 const LOCAL_STORAGE_KEY = 'meadowbee_family_v1';
 
 interface LocalSnapshot {
+  /** Firebase uid of the account this cache belongs to; another account never sees it. */
+  ownerUid?: string;
   settings: ParentSettings;
   children: ChildProfile[];
   progressByChild: Record<string, Record<string, WordProgress>>;
@@ -63,7 +71,7 @@ interface LocalSnapshot {
 }
 
 function normalizeChild(raw: Partial<ChildProfile> & { id: string }): ChildProfile {
-  const name = raw.id === 'child_maya' && raw.name === 'Maya' ? 'Myra' : String(raw.name || 'Myra');
+  const name = raw.id === 'child_maya' && raw.name === 'Maya' ? 'Myra' : String(raw.name || 'Speller');
   const points = Math.max(0, Number(raw.points || 0));
   const spentPoints = Math.min(points, Math.max(0, Number(raw.spentPoints || 0)));
   return {
@@ -100,10 +108,15 @@ function normalizeChild(raw: Partial<ChildProfile> & { id: string }): ChildProfi
   };
 }
 
-function createDefaultChild(): ChildProfile {
+/**
+ * Stand-in so `activeChild` is never undefined while there are no children yet. It is never
+ * written to Firestore and never rendered: the app gate (familySetup.ts) shows first-run setup
+ * until a real child exists.
+ */
+function placeholderChild(): ChildProfile {
   return normalizeChild({
-    id: 'child_myra',
-    name: 'Myra',
+    id: 'child_none',
+    name: 'Speller',
     age: 8,
     avatarId: 'zinnia',
     activeTier: 'one_bee',
@@ -113,18 +126,17 @@ function createDefaultChild(): ChildProfile {
 }
 
 function createDefaultLocalState(): LocalSnapshot {
-  const starterChild = createDefaultChild();
   return {
     settings: {
-      displayName: 'Family Preview',
+      displayName: '',
       email: '',
-      parentPin: '1234',
+      parentPin: '',
       soundEnabled: true,
-      activeChildId: starterChild.id,
+      activeChildId: '',
     },
-    children: [starterChild],
-    progressByChild: { [starterChild.id]: {} },
-    sessionsByChild: { [starterChild.id]: [] },
+    children: [],
+    progressByChild: {},
+    sessionsByChild: {},
     customRewards: DEFAULT_PARENT_REWARDS,
     rewardClaims: [],
     customWordLists: [],
@@ -139,6 +151,7 @@ function loadLocalSnapshot(): LocalSnapshot {
     const parsed = JSON.parse(raw) as LocalSnapshot;
     if (!parsed?.children?.length) return createDefaultLocalState();
     return {
+      ownerUid: typeof parsed.ownerUid === 'string' ? parsed.ownerUid : undefined,
       settings: parsed.settings,
       children: parsed.children.map((c) => normalizeChild(c)),
       progressByChild: parsed.progressByChild || {},
@@ -164,6 +177,15 @@ function loadLocalSnapshot(): LocalSnapshot {
     };
   } catch {
     return createDefaultLocalState();
+  }
+}
+
+function clearLocalSnapshot(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors in private browsing
   }
 }
 
@@ -212,6 +234,16 @@ export interface RecordWordResult {
 interface FamilyContextValue {
   user: User | null;
   authReady: boolean;
+  /** Cloud family load for the signed-in parent (drives the sign-in/setup gate). */
+  familyLoadStatus: FamilyLoadStatus;
+  /** Parent profile exists for this account (cloud, or this account's device cache). */
+  hasParentProfile: boolean;
+  /** First-run: create the parent profile with their own PIN, then their first child. */
+  completeFirstSetup: (input: {
+    /** Required only when the parent profile doesn't exist yet. */
+    parentPin?: string;
+    child: { name: string; age: number; avatarId: string; activeTier: BeeTier; dailyGoal: 5 | 10 | 15 };
+  }) => Promise<void>;
   cloudSyncing: boolean;
   authError: string | null;
   /** Last background cloud-sync failure (null when healthy). Shown in the Parent Hub. */
@@ -231,6 +263,15 @@ interface FamilyContextValue {
   recentBadgeUnlock: BadgeDefinition | null;
   dismissBadgeUnlock: () => void;
   signInWithGoogle: () => Promise<void>;
+  /** Verified email (Google accounts always; email/password after clicking the link). */
+  emailVerified: boolean;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  /** Creates the account and emails a verification link. */
+  createAccountWithEmail: (email: string, password: string) => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
+  /** After the user clicks the link: refresh the account (and its token) and continue. */
+  recheckEmailVerified: () => Promise<boolean>;
   signOutParent: () => Promise<void>;
   selectChild: (childId: string) => void;
   toggleSound: () => void;
@@ -302,6 +343,33 @@ interface FamilyContextValue {
   deleteCustomWordList: (listId: string) => Promise<void>;
 }
 
+/** Firebase auth error codes → words a parent can act on. */
+function friendlyAuthError(err: unknown): string {
+  const code = (err as { code?: string })?.code ?? '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'That email and password don\u2019t match an account.';
+    case 'auth/email-already-in-use':
+      return 'That email already has an account. Sign in instead, or reset the password.';
+    case 'auth/invalid-email':
+      return 'Enter a valid email address.';
+    case 'auth/weak-password':
+      return 'Choose a longer password.';
+    case 'auth/too-many-requests':
+      return 'Too many tries. Wait a few minutes and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email sign-in isn\u2019t switched on for MeadowBee yet. Ask the family admin.';
+    case 'auth/unauthorized-domain':
+      return 'This web address isn\u2019t allowed to sign in yet. Ask the family admin.';
+    case 'auth/network-request-failed':
+      return 'No connection. Check your internet and try again.';
+    default:
+      return err instanceof Error ? err.message : 'Sign-in failed. Try again.';
+  }
+}
+
 const FamilyContext = createContext<FamilyContextValue | null>(null);
 
 export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -309,6 +377,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [familyLoadStatus, setFamilyLoadStatus] = useState<FamilyLoadStatus>('idle');
+  const [hasParentProfile, setHasParentProfile] = useState(false);
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -363,7 +434,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Persist local snapshot as fast offline cache + guest store
   useEffect(() => {
+    if (!user) return; // signed out: nothing is cached on this device
     saveLocalSnapshot({
+      ownerUid: user.uid,
       settings,
       children: childrenList,
       progressByChild,
@@ -380,7 +453,21 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     customRewards,
     rewardClaims,
     customWordLists,
+    user,
   ]);
+
+  /** Forget every family in memory (sign-out, or a different account signed in). */
+  const resetFamilyState = useCallback(() => {
+    const empty = createDefaultLocalState();
+    setSettings(empty.settings);
+    setChildrenList([]);
+    setProgressByChild({});
+    setSessionsByChild({});
+    setCustomRewards(DEFAULT_PARENT_REWARDS);
+    setRewardClaims([]);
+    setCustomWordLists([]);
+    setHasParentProfile(false);
+  }, []);
 
   // Load cloud data for an authenticated parent
   const loadCloudFamily = useCallback(async (firebaseUser: User) => {
@@ -396,71 +483,20 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         loadedSettings = {
           displayName: String(d.displayName || firebaseUser.displayName || 'Parent'),
           email: String(d.email || firebaseUser.email || ''),
-          parentPin: typeof d.parentPin === 'string' && /^\d{4}$/.test(d.parentPin) ? d.parentPin : '1234',
+          parentPin: typeof d.parentPin === 'string' && /^\d{4}$/.test(d.parentPin) ? d.parentPin : '',
           soundEnabled: typeof d.soundEnabled === 'boolean' ? d.soundEnabled : true,
           activeChildId: String(d.activeChildId || ''),
         };
       } else {
-        const starter = childrenRef.current[0] || createDefaultChild();
+        // Brand-new account: create nothing here. The parent picks their own PIN and adds
+        // their first child in first-run setup (completeFirstSetup) - no pre-made child.
         loadedSettings = {
           displayName: (firebaseUser.displayName || 'Parent').slice(0, 80),
           email: (firebaseUser.email || '').slice(0, 160),
-          parentPin: settingsRef.current.parentPin || '1234',
+          parentPin: '',
           soundEnabled: settingsRef.current.soundEnabled,
-          activeChildId: starter.id,
+          activeChildId: '',
         };
-        await setDoc(parentRef, {
-          ownerId: uid,
-          displayName: loadedSettings.displayName,
-          email: loadedSettings.email,
-          parentPin: loadedSettings.parentPin,
-          soundEnabled: loadedSettings.soundEnabled,
-          activeChildId: loadedSettings.activeChildId,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-
-        await setDoc(doc(db, 'users', uid, 'children', starter.id), {
-          ownerId: uid,
-          name: starter.name.slice(0, 40),
-          age: starter.age,
-          avatarId: starter.avatarId,
-          activeTier: starter.activeTier,
-          dailyGoal: starter.dailyGoal,
-          points: starter.points,
-          spentPoints: starter.spentPoints,
-          todayPoints: starter.todayPoints,
-          bestCombo: starter.bestCombo,
-          streakDays: starter.streakDays,
-          lastPracticeDate: starter.lastPracticeDate,
-          unlockedBadgeIds: starter.unlockedBadgeIds.slice(0, 30),
-          focusWordIds: starter.focusWordIds.slice(0, 50),
-          dailyCompletedWordIds: starter.dailyCompletedWordIds.slice(0, 50),
-          dailyCompletedDate: starter.dailyCompletedDate || getTodayDateKey(),
-          stageStars: starter.stageStars,
-          ownedGiftIds: starter.ownedGiftIds.slice(0, 50),
-          equippedCostumeId: starter.equippedCostumeId,
-          equippedGardenIds: starter.equippedGardenIds.slice(0, 6),
-          kidPin: starter.kidPin || '',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-
-        // Seed starter parent rewards into cloud on first login
-        await Promise.all(
-          DEFAULT_PARENT_REWARDS.map((r) =>
-            setDoc(doc(db, 'users', uid, 'customRewards', r.id), {
-              ownerId: uid,
-              title: r.title,
-              description: r.description,
-              costPoints: r.costPoints,
-              iconKind: r.iconKind,
-              active: r.active,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            })
-          )
-        );
       }
 
       // Fetch children list
@@ -505,39 +541,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         );
       });
 
-      if (loadedChildren.length === 0) {
-        const fallbackChild = createDefaultChild();
-        await setDoc(doc(db, 'users', uid, 'children', fallbackChild.id), {
-          ownerId: uid,
-          name: fallbackChild.name,
-          age: fallbackChild.age,
-          avatarId: fallbackChild.avatarId,
-          activeTier: fallbackChild.activeTier,
-          dailyGoal: fallbackChild.dailyGoal,
-          points: 0,
-          spentPoints: 0,
-          todayPoints: 0,
-          bestCombo: 0,
-          streakDays: 0,
-          lastPracticeDate: '',
-          unlockedBadgeIds: [],
-          focusWordIds: [],
-          dailyCompletedWordIds: [],
-          dailyCompletedDate: todayKey,
-          stageStars: {},
-          ownedGiftIds: [],
-          equippedCostumeId: '',
-          equippedGardenIds: [],
-          kidPin: '',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        loadedChildren.push(fallbackChild);
-      }
-
       const validActiveId = loadedChildren.some((c) => c.id === loadedSettings.activeChildId)
         ? loadedSettings.activeChildId
-        : loadedChildren[0].id;
+        : loadedChildren[0]?.id ?? '';
       loadedSettings.activeChildId = validActiveId;
 
       // Load wordProgress and sessions per child + customRewards + rewardClaims
@@ -686,8 +692,12 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setChildrenList(loadedChildren);
       setProgressByChild(nextProgressMap);
       setSessionsByChild(nextSessionsMap);
+      setHasParentProfile(parentSnap.exists() && isValidParentPin(loadedSettings.parentPin));
+      setFamilyLoadStatus('loaded');
     } catch (error) {
       reportSyncFailure(error, OperationType.GET, `users/${uid}`);
+      // Keep whatever this account's device cache holds; the gate decides what to show.
+      setFamilyLoadStatus('failed');
     } finally {
       setCloudSyncing(false);
     }
@@ -695,18 +705,33 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (!firebaseUser) {
+        clearLocalSnapshot();
+        resetFamilyState();
+        setFamilyLoadStatus('idle');
+      } else if (initialLocal.ownerUid === firebaseUser.uid) {
+        // This device's cache is this account's: usable offline until the cloud answers.
+        setHasParentProfile(isValidParentPin(settingsRef.current.parentPin));
+        setFamilyLoadStatus('loading');
+      } else {
+        // Cache from another account (or none): never show it.
+        clearLocalSnapshot();
+        resetFamilyState();
+        setFamilyLoadStatus('loading');
+      }
       setUser(firebaseUser);
+      setEmailVerified(Boolean(firebaseUser?.emailVerified));
       setAuthReady(true);
-      if (firebaseUser) {
+      if (firebaseUser?.emailVerified) {
         void loadCloudFamily(firebaseUser);
       }
     });
     return unsubscribe;
-  }, [loadCloudFamily]);
+  }, [loadCloudFamily, resetFamilyState, initialLocal]);
 
   const activeChild = useMemo(() => {
     const found = childrenList.find((c) => c.id === settings.activeChildId);
-    return found || childrenList[0] || createDefaultChild();
+    return found || childrenList[0] || placeholderChild();
   }, [childrenList, settings.activeChildId]);
 
   const availablePoints = Math.max(0, activeChild.points - activeChild.spentPoints);
@@ -726,12 +751,65 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to complete Google sign-in.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError(msg);
+      const code = (err as { code?: string })?.code ?? '';
+      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+        setAuthError(friendlyAuthError(err));
       }
     }
   }, []);
+
+  const signInWithEmail = useCallback(async (email: string, password: string) => {
+    setAuthError(null);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+    }
+  }, []);
+
+  const createAccountWithEmail = useCallback(async (email: string, password: string) => {
+    setAuthError(null);
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      await sendEmailVerification(cred.user);
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+    }
+  }, []);
+
+  const sendPasswordReset = useCallback(async (email: string) => {
+    setAuthError(null);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+      throw err;
+    }
+  }, []);
+
+  const resendVerificationEmail = useCallback(async () => {
+    if (!auth.currentUser) return;
+    setAuthError(null);
+    try {
+      await sendEmailVerification(auth.currentUser);
+    } catch (err) {
+      setAuthError(friendlyAuthError(err));
+      throw err;
+    }
+  }, []);
+
+  const recheckEmailVerified = useCallback(async () => {
+    const current = auth.currentUser;
+    if (!current) return false;
+    await reload(current);
+    if (!current.emailVerified) return false;
+    // Firestore rules read email_verified from the ID token: force a fresh one.
+    await current.getIdToken(true);
+    setEmailVerified(true);
+    setFamilyLoadStatus('loading');
+    void loadCloudFamily(current);
+    return true;
+  }, [loadCloudFamily]);
 
   const signOutParent = useCallback(async () => {
     setAuthError(null);
@@ -869,6 +947,61 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     },
     [user]
+  );
+
+  const completeFirstSetup = useCallback(
+    async (input: {
+      parentPin?: string;
+      child: { name: string; age: number; avatarId: string; activeTier: BeeTier; dailyGoal: 5 | 10 | 15 };
+    }) => {
+      if (!user) throw new Error('Sign in before setting up the family.');
+      const uid = user.uid;
+      const parentRef = doc(db, 'users', uid);
+      // Parent profile first: child and reward writes are only allowed once it exists.
+      // Awaited (not background sync) so a failure is shown on the setup screen.
+      if (!hasParentProfile) {
+        const pin = input.parentPin ?? '';
+        if (!isValidParentPin(pin)) throw new Error('The parent PIN must be 4 digits.');
+        const existing = await getDoc(parentRef);
+        if (existing.exists()) {
+          await updateDoc(parentRef, { parentPin: pin, updatedAt: serverTimestamp() });
+        } else {
+          await setDoc(parentRef, {
+            ownerId: uid,
+            displayName: (user.displayName || 'Parent').slice(0, 80),
+            email: (user.email || '').slice(0, 160),
+            parentPin: pin,
+            soundEnabled: settingsRef.current.soundEnabled,
+            activeChildId: '',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          await Promise.all(
+            DEFAULT_PARENT_REWARDS.map((r) =>
+              setDoc(doc(db, 'users', uid, 'customRewards', r.id), {
+                ownerId: uid,
+                title: r.title,
+                description: r.description,
+                costPoints: r.costPoints,
+                iconKind: r.iconKind,
+                active: r.active,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              })
+            )
+          );
+        }
+        setSettings((prev) => ({
+          ...prev,
+          displayName: prev.displayName || (user.displayName || 'Parent').slice(0, 80),
+          email: prev.email || (user.email || '').slice(0, 160),
+          parentPin: pin,
+        }));
+        setHasParentProfile(true);
+      }
+      await addChildProfile(input.child);
+    },
+    [user, hasParentProfile, addChildProfile]
   );
 
   const updateChildProfile = useCallback(
@@ -1762,6 +1895,15 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     recentBadgeUnlock,
     dismissBadgeUnlock,
     signInWithGoogle,
+    emailVerified,
+    signInWithEmail,
+    createAccountWithEmail,
+    sendPasswordReset,
+    resendVerificationEmail,
+    recheckEmailVerified,
+    familyLoadStatus,
+    hasParentProfile,
+    completeFirstSetup,
     signOutParent,
     selectChild,
     toggleSound,

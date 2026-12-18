@@ -27,6 +27,7 @@ import type {
 } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FamilyProvider, useFamily } from './context/FamilyContext';
+import { FamilyGate } from './components/FamilyGate';
 import { buildDailyWordList, WORD_LIST_SUMMARY } from './data/wordBank';
 import { getStageWords, MEADOW_STAGES } from './data/stagesAndGifts';
 import { asmrAudio } from './utils/asmrAudio';
@@ -777,7 +778,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <FamilyProvider>
-        <MeadowBeeShell />
+        <FamilyGate>
+          <MeadowBeeShell />
+        </FamilyGate>
       </FamilyProvider>
     </ErrorBoundary>
   );

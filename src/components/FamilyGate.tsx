@@ -28,13 +28,32 @@ export const FamilyGate: React.FC<{ children: React.ReactNode }> = ({ children }
   });
   const words = useWordBank();
 
-  // The official list is fetched per account (only invited accounts can read it).
+  // The official list is cached locally in IndexedDB once downloaded (0 Firestore reads on repeat opens).
   // Keyed on uid + verification so a token refresh doesn't re-download mid-game.
   const uid = user?.uid ?? null;
   useEffect(() => {
     void loadOfficialListFor(user, emailVerified);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, emailVerified]);
+
+  // If a brand-new phone launch hit a cellular hiccup and landed on the 90-word offline fallback,
+  // automatically download the 4,075-word list the moment connectivity returns or the app resumes.
+  useEffect(() => {
+    if (!user || !emailVerified || words.status !== 'offline') return;
+    const retryIfOnline = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      void loadOfficialListFor(user, emailVerified, { forceRefresh: true });
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') retryIfOnline();
+    };
+    window.addEventListener('online', retryIfOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('online', retryIfOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [user, emailVerified, words.status]);
 
   if (
     import.meta.env.DEV &&

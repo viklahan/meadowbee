@@ -4,6 +4,12 @@ All notable changes to **MeadowBee (by Beuk Studio)** are documented here. Build
 
 ---
 
+## Build #10 — True Download-Once 4,075-Word Caching & Bulletproof Mobile PWA Updates
+- **Improved** official word-list loading (`officialListRemote.ts`) to be true **Download-Once Cache-First**: once all 4,075 words are stored in IndexedDB, phones open straight into all 4,075 words with **0 Firestore reads** on startup and perform a quiet background version check at most once every 7 days.
+- **Added** automatic Firebase ID-token refresh retry, per-chunk cellular retry, automatic reconnect recovery (`online` + app resume), and a one-tap **Retry 4,075-Word Download** button if a fresh install starts offline.
+- **Hardened** the mobile PWA updater (`appUpdater.ts` & `main.tsx`) to unregister stale Service Workers, clear only HTTP Cache Storage (preserving IndexedDB & login), and navigate via a cache-busting query param (`?_mbv=N`) that cleans itself up after booting.
+- **Added** a mobile-friendly **App Version & Offline Word Bank** card inside **Family Accounts** and **Help → Android & Offline** displaying the live Build #, cached word count, **Check for App Update**, and **Reload Word List** actions.
+
 ## Build #9 — Interactive Website Tour & Open-Source Storybook Showcase
 - **Added** interactive 7-chapter **Website Tour** modal (`WebsiteTourModal.tsx`) accessible via the **Tour** button on the welcome page, the `?tour=1` deep link, and **Take Visual Tour** inside the Help Guide.
 - **Added** Day/Night, Desktop/Mobile, and Voice Bee/Scramble chapter switchers with keyboard navigation (`←`, `→`, `Esc`).

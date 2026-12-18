@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildCacheBustedUpgradeUrl,
   isNewerBuild,
   parseVersionManifest,
   shouldAttemptUpgrade,
+  stripUpgradeQueryParam,
   UPGRADE_GUARD_COOLDOWN_MS,
 } from './appUpdater';
 
@@ -63,4 +65,11 @@ test('shouldAttemptUpgrade prevents reload loops within cooldown and allows newe
     shouldAttemptUpgrade({ targetBuild: 6, attemptedAtMs: now - 1_000 }, 7, now),
     true
   );
+});
+
+test('buildCacheBustedUpgradeUrl and stripUpgradeQueryParam round-trip cleanly while preserving other params', () => {
+  const busted = buildCacheBustedUpgradeUrl('https://meadowbee.amplify.app/?stickers=free#top', 10);
+  assert.equal(busted, 'https://meadowbee.amplify.app/?stickers=free&_mbv=10#top');
+  assert.equal(stripUpgradeQueryParam(busted), 'https://meadowbee.amplify.app/?stickers=free#top');
+  assert.equal(stripUpgradeQueryParam('https://meadowbee.amplify.app/?stickers=free'), null);
 });

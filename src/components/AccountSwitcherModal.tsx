@@ -19,6 +19,7 @@ import { useFamily } from '../context/FamilyContext';
 import { useTheme, type ThemePreference } from '../context/ThemeContext';
 import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
+import { AppStatusCard } from './AppStatusCard';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { HelpTip, Tooltip } from './Tooltip';
 
@@ -533,6 +534,11 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
               </button>
             ))}
           </div>
+        </section>
+
+        {/* SECTION 4: APP VERSION & OFFLINE WORD BANK */}
+        <section className="pt-5 mt-5 border-t border-[#EDF3E7] dark:border-[#24362A]">
+          <AppStatusCard />
         </section>
       </div>
     </div>

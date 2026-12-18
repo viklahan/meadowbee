@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WordEntry } from '../types';
-import { assembleChunks, chunkEntries, isPermissionDenied } from './officialListChunks.ts';
+import {
+  assembleChunks,
+  chunkEntries,
+  hasGoogleProvider,
+  isCacheFresh,
+  isPermissionDenied,
+  OFFICIAL_LIST_RECHECK_INTERVAL_MS,
+} from './officialListChunks.ts';
 import { buildOfficialEntries, officialWordId } from './officialList.ts';
 import {
   getTierCounts,
@@ -91,4 +98,22 @@ test('practice waits only while the list is unsettled', () => {
 
 test('official word ids ignore case and punctuation, so progress survives list years', () => {
   assert.equal(officialWordId('Zibbet'), officialWordId('zibbet'));
+});
+
+test('isCacheFresh skips Firestore checks within the 7-day window and refreshes after expiry', () => {
+  const now = 1_750_000_000_000;
+  assert.equal(isCacheFresh(undefined, now), false);
+  assert.equal(isCacheFresh(0, now), false);
+  assert.equal(isCacheFresh(now - 1_000, now), true);
+  assert.equal(isCacheFresh(now - (OFFICIAL_LIST_RECHECK_INTERVAL_MS - 1), now), true);
+  assert.equal(isCacheFresh(now - OFFICIAL_LIST_RECHECK_INTERVAL_MS, now), false);
+  // Future clock skew should safely trigger a check rather than staying pinned forever
+  assert.equal(isCacheFresh(now + 60_000, now), false);
+});
+
+test('hasGoogleProvider detects google.com among Firebase provider IDs', () => {
+  assert.equal(hasGoogleProvider(['google.com']), true);
+  assert.equal(hasGoogleProvider(['password', 'google.com']), true);
+  assert.equal(hasGoogleProvider(['password']), false);
+  assert.equal(hasGoogleProvider([]), false);
 });

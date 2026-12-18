@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { asmrAudio } from '../utils/asmrAudio';
+import { AppStatusCard } from './AppStatusCard';
 
 interface HelpGuideModalProps {
   initialSection?: 'kids' | 'parents' | 'app';
@@ -246,6 +247,8 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
                 In Voice Spelling Bee, tap the microphone and spell letters clearly out loud, or type anytime if you are in a quiet place. You can toggle gentle ASMR wooden clicks and harp chimes on or off in the bottom bar.
               </p>
             </div>
+
+            <AppStatusCard />
           </div>
         )}
 

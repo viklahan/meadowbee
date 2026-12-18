@@ -46,7 +46,34 @@ export function assembleChunks(
   return entries.length === meta.entryCount ? entries : null;
 }
 
+/**
+ * Once the official list is downloaded into IndexedDB, trust the local copy immediately
+ * on startup and only perform a lightweight background version check once every 7 days.
+ */
+export const OFFICIAL_LIST_RECHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Returns true when a cached official list was verified recently enough that we can skip
+ * hitting Firestore altogether (0 network reads on launch).
+ */
+export function isCacheFresh(
+  checkedAtMs: number | undefined,
+  nowMs: number = Date.now(),
+  maxAgeMs: number = OFFICIAL_LIST_RECHECK_INTERVAL_MS
+): boolean {
+  if (typeof checkedAtMs !== 'number' || !Number.isFinite(checkedAtMs) || checkedAtMs <= 0) {
+    return false;
+  }
+  const age = nowMs - checkedAtMs;
+  return age >= 0 && age < maxAgeMs;
+}
+
+export function hasGoogleProvider(providerIds: readonly (string | null | undefined)[]): boolean {
+  return providerIds.some((id) => id === 'google.com');
+}
+
 export function isPermissionDenied(error: unknown): boolean {
   const code = (error as { code?: string } | null)?.code ?? '';
   return code === 'permission-denied' || code === 'firestore/permission-denied';
 }
+

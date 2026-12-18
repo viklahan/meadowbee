@@ -3,7 +3,9 @@ import App from './App.tsx';
 import { UpdatingSplash } from './components/PreBootUpdater.tsx';
 import { PRODUCTION_APP_URL, isLocalhostOrigin } from './hooks/usePWAInstall';
 import {
+  buildCacheBustedUpgradeUrl,
   checkForPendingUpdate,
+  cleanUpgradeQueryParamFromUrl,
   evictAppCachesAndRefreshSw,
   getRunningBuildNumber,
   recordUpgradeAttempt,
@@ -21,8 +23,8 @@ async function triggerUpgradeReload(targetBuild: number): Promise<void> {
   const currentBuild = getRunningBuildNumber();
   recordUpgradeAttempt(targetBuild);
   root.render(<UpdatingSplash currentBuild={currentBuild} targetBuild={targetBuild} />);
-  await evictAppCachesAndRefreshSw();
-  window.location.reload();
+  await evictAppCachesAndRefreshSw({ unregisterSw: true });
+  window.location.replace(buildCacheBustedUpgradeUrl(window.location.href, targetBuild));
 }
 
 function setupLocalhostCleanup(): void {
@@ -121,6 +123,8 @@ function setupProductionServiceWorker(): void {
 }
 
 async function bootstrap(): Promise<void> {
+  cleanUpgradeQueryParamFromUrl();
+
   if (typeof window !== 'undefined' && isLocalhostOrigin(window.location.hostname)) {
     setupLocalhostCleanup();
     root.render(<App />);

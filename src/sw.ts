@@ -57,7 +57,7 @@ const sw = self as unknown as SwGlobalScope;
 const BUILD_NUMBER =
   typeof __MEADOWBEE_BUILD__ !== 'undefined' && typeof __MEADOWBEE_BUILD__.number === 'number'
     ? __MEADOWBEE_BUILD__.number
-    : 6;
+    : 10;
 
 const APP_CACHE = `meadowbee-app-b${BUILD_NUMBER}`;
 const PAGES_CACHE = `meadowbee-pages-b${BUILD_NUMBER}`;

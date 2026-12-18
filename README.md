@@ -14,7 +14,7 @@
 [![Interactive Tour](https://img.shields.io/badge/Interactive_Tour-7_Chapters-C27A0A?style=for-the-badge&logo=compass&logoColor=white)](https://meadowbee.amplify.app/?tour=1)
 [![Free Sticker Pack](https://img.shields.io/badge/Free_Stickers-12_Die--Cut_PNGs-D95B43?style=for-the-badge&logo=sparkles&logoColor=white)](https://meadowbee.amplify.app/?stickers=free)
 
-[![Build](https://img.shields.io/badge/Build-%239-E8B931?style=flat-square&labelColor=233827)](CHANGELOG.md)
+[![Build](https://img.shields.io/badge/Build-%2310-E8B931?style=flat-square&labelColor=233827)](CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-1F6899?style=flat-square&logo=react&logoColor=white)](docs/ARCHITECTURE.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](docs/ARCHITECTURE.md)
 [![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](docs/ARCHITECTURE.md)

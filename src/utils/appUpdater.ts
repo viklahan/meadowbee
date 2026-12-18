@@ -12,9 +12,15 @@ export interface UpgradeGuardRecord {
   attemptedAtMs: number;
 }
 
+export type ManualUpdateCheckResult =
+  | { status: 'updating'; runningBuild: number; liveBuild: number }
+  | { status: 'up-to-date'; runningBuild: number; liveBuild: number }
+  | { status: 'offline'; runningBuild: number };
+
 export const UPGRADE_GUARD_STORAGE_KEY = 'meadowbee_boot_upgrade_guard_v1';
 export const UPGRADE_GUARD_COOLDOWN_MS = 60_000;
 export const PREBOOT_FETCH_TIMEOUT_MS = 2_000;
+export const UPGRADE_QUERY_PARAM = '_mbv';
 
 export function getRunningBuildNumber(): number {
   if (typeof __MEADOWBEE_BUILD__ !== 'undefined' && typeof __MEADOWBEE_BUILD__.number === 'number') {
@@ -40,6 +46,47 @@ export function parseVersionManifest(raw: unknown): LiveVersionManifest | null {
 /** True strictly when the server build number is newer than the running bundle. */
 export function isNewerBuild(runningBuild: number, liveBuild: number): boolean {
   return Number.isInteger(liveBuild) && liveBuild > runningBuild;
+}
+
+/**
+ * Builds a cache-busting same-origin URL (`?_mbv=<targetBuild>`) so iOS Safari and
+ * Android Chrome installed PWAs cannot reload a stale disk-cached `index.html`.
+ */
+export function buildCacheBustedUpgradeUrl(currentHref: string, targetBuild: number): string {
+  try {
+    const url = new URL(currentHref);
+    url.searchParams.set(UPGRADE_QUERY_PARAM, String(targetBuild));
+    return url.toString();
+  } catch {
+    return currentHref;
+  }
+}
+
+/**
+ * Strips the temporary `_mbv` cache-busting param once the fresh build has mounted.
+ * Returns the cleaned URL string if the param was present, or null if untouched.
+ */
+export function stripUpgradeQueryParam(currentHref: string): string | null {
+  try {
+    const url = new URL(currentHref);
+    if (!url.searchParams.has(UPGRADE_QUERY_PARAM)) return null;
+    url.searchParams.delete(UPGRADE_QUERY_PARAM);
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function cleanUpgradeQueryParamFromUrl(): void {
+  if (typeof window === 'undefined' || !window.history?.replaceState) return;
+  const cleaned = stripUpgradeQueryParam(window.location.href);
+  if (cleaned) {
+    try {
+      window.history.replaceState(null, '', cleaned);
+    } catch {
+      // Ignore history API restrictions
+    }
+  }
 }
 
 /**
@@ -142,12 +189,16 @@ export async function checkForPendingUpdate(): Promise<LiveVersionManifest | nul
 }
 
 /**
- * Clears ONLY browser Cache Storage buckets (app assets & cached HTML) and triggers an
- * immediate Service Worker update. Preserves IndexedDB (Firebase Auth + 4,075-word
- * offline dictionary) and localStorage (user preferences) completely untouched.
+ * Clears ONLY browser Cache Storage buckets (app assets & cached HTML) and optionally
+ * unregisters stale Service Workers so the next navigation loads fresh from the server.
+ * Strictly preserves IndexedDB (Firebase Auth + 4,075-word offline dictionary) and
+ * localStorage (user preferences) completely untouched.
  */
-export async function evictAppCachesAndRefreshSw(): Promise<void> {
+export async function evictAppCachesAndRefreshSw(
+  options: { unregisterSw?: boolean } = {}
+): Promise<void> {
   if (typeof window === 'undefined') return;
+  const unregisterSw = options.unregisterSw ?? true;
 
   // 1. Delete all Cache Storage buckets (stale HTML / old JS / legacy Workbox precaches).
   if ('caches' in window) {
@@ -159,21 +210,61 @@ export async function evictAppCachesAndRefreshSw(): Promise<void> {
     }
   }
 
-  // 2. Ask the active Service Worker registration to check /sw.js immediately (1.5s cap).
+  // 2. Unregister stale Service Workers (or trigger update) with a 2s safety cap so mobile PWAs never hang.
   if ('serviceWorker' in navigator) {
     try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg) {
+      if (unregisterSw) {
+        const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.race([
-          reg.update().catch(() => undefined),
-          new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+          Promise.allSettled(regs.map((reg) => reg.unregister())),
+          new Promise<void>((resolve) => window.setTimeout(resolve, 2_000)),
         ]);
-        if (reg.waiting) {
-          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } else {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await Promise.race([
+            reg.update().catch(() => undefined),
+            new Promise<void>((resolve) => window.setTimeout(resolve, 1_500)),
+          ]);
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
         }
       }
     } catch {
       // Continue to reload cleanly
     }
   }
+}
+
+/**
+ * User-triggered update check (from mobile Family Accounts or Help).
+ * Bypasses the 60s cooldown guard, checks live /version.json, and if newer,
+ * cleanly unregisters old SWs, clears Cache Storage, and navigates to the new build.
+ */
+export async function forceCheckAndApplyUpdate(): Promise<ManualUpdateCheckResult> {
+  const runningBuild = getRunningBuildNumber();
+  const live = await fetchLiveVersionManifest(4_000);
+  if (!live) {
+    return { status: 'offline', runningBuild };
+  }
+  if (isNewerBuild(runningBuild, live.buildNumber)) {
+    recordUpgradeAttempt(live.buildNumber);
+    await evictAppCachesAndRefreshSw({ unregisterSw: true });
+    window.location.replace(buildCacheBustedUpgradeUrl(window.location.href, live.buildNumber));
+    return { status: 'updating', runningBuild, liveBuild: live.buildNumber };
+  }
+  clearUpgradeGuard();
+  return { status: 'up-to-date', runningBuild, liveBuild: live.buildNumber };
+}
+
+/**
+ * Hard-refreshes the installed PWA shell (unregisters SW + clears Cache Storage,
+ * preserving IndexedDB word list & login) and reloads from the server.
+ */
+export async function forceHardRefreshApp(): Promise<void> {
+  const runningBuild = getRunningBuildNumber();
+  clearUpgradeGuard();
+  await evictAppCachesAndRefreshSw({ unregisterSw: true });
+  window.location.replace(buildCacheBustedUpgradeUrl(window.location.href, runningBuild));
 }

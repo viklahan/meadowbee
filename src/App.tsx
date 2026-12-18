@@ -46,6 +46,7 @@ import { HoneycombReviewView } from './components/HoneycombReviewView';
 import { BadgeMedallion, CelebrationPetals } from './components/MeadowArtwork';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { Tooltip } from './components/Tooltip';
+import { LandingPage } from './components/LandingPage';
 
 const REVISION_ROUND_ORDER: PracticeMode[] = ['flashcards', 'scramble', 'voice_bee'];
 const REVISION_ROUND_LABELS: Record<PracticeMode, string> = {
@@ -773,11 +774,25 @@ const MeadowBeeShell: React.FC = () => {
   );
 };
 
+const SignedOutGate: React.FC = () => {
+  const { user, authReady, authError, signInWithGoogle } = useFamily();
+
+  if (!authReady) {
+    return <div className="min-h-dvh bg-[#FBFDF7]" aria-busy="true" />;
+  }
+
+  if (!user) {
+    return <LandingPage onSignIn={() => void signInWithGoogle()} authError={authError} />;
+  }
+
+  return <MeadowBeeShell />;
+};
+
 export default function App() {
   return (
     <ErrorBoundary>
       <FamilyProvider>
-        <MeadowBeeShell />
+        <SignedOutGate />
       </FamilyProvider>
     </ErrorBoundary>
   );

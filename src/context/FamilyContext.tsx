@@ -379,6 +379,12 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [authReady, setAuthReady] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
   const [familyLoadStatus, setFamilyLoadStatus] = useState<FamilyLoadStatus>('idle');
+  /**
+   * Bumped on every sign-in change. A family load that finishes after a newer one started
+   * (account A signs out / B signs in mid-load) must drop its results, or A's family would
+   * land in B's session and be cached on the device under B's uid.
+   */
+  const loadGenRef = useRef(0);
   const [hasParentProfile, setHasParentProfile] = useState(false);
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -472,6 +478,8 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Load cloud data for an authenticated parent
   const loadCloudFamily = useCallback(async (firebaseUser: User) => {
     const uid = firebaseUser.uid;
+    const gen = loadGenRef.current;
+    const isCurrent = () => loadGenRef.current === gen && auth.currentUser?.uid === uid;
     setCloudSyncing(true);
     try {
       const parentRef = doc(db, 'users', uid);
@@ -628,6 +636,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             });
           });
           loadedRewards.sort((a, b) => a.costPoints - b.costPoints);
+          if (!isCurrent()) return;
           setCustomRewards(loadedRewards.length > 0 ? loadedRewards : DEFAULT_PARENT_REWARDS);
         })(),
         (async () => {
@@ -650,6 +659,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             });
           });
           loadedClaims.sort((a, b) => b.createdAtMs - a.createdAtMs);
+          if (!isCurrent()) return;
           setRewardClaims(loadedClaims);
         })(),
         (async () => {
@@ -684,10 +694,12 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
           });
           loadedLists.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+          if (!isCurrent()) return;
           setCustomWordLists(loadedLists);
         })(),
       ]);
 
+      if (!isCurrent()) return;
       setSettings(loadedSettings);
       setChildrenList(loadedChildren);
       setProgressByChild(nextProgressMap);
@@ -695,6 +707,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setHasParentProfile(parentSnap.exists() && isValidParentPin(loadedSettings.parentPin));
       setFamilyLoadStatus('loaded');
     } catch (error) {
+      if (!isCurrent()) return;
       reportSyncFailure(error, OperationType.GET, `users/${uid}`);
       // Keep whatever this account's device cache holds; the gate decides what to show.
       setFamilyLoadStatus('failed');
@@ -705,6 +718,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      loadGenRef.current += 1; // any in-flight load belongs to the previous session
       if (!firebaseUser) {
         clearLocalSnapshot();
         resetFamilyState();
@@ -807,6 +821,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     await current.getIdToken(true);
     setEmailVerified(true);
     setFamilyLoadStatus('loading');
+    loadGenRef.current += 1;
     void loadCloudFamily(current);
     return true;
   }, [loadCloudFamily]);

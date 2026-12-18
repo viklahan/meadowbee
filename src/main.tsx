@@ -31,6 +31,36 @@ if (typeof window !== 'undefined' && isLocalhostOrigin(window.location.hostname)
   if (isStandalone) {
     window.location.replace(PRODUCTION_APP_URL);
   }
+} else if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  // Automatically pick up new production builds on both desktop browsers and installed phone PWAs
+  // so an older cached Service Worker can never trap the app on an outdated bundle or Firebase config.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadedForUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloadedForUpdate) return;
+    reloadedForUpdate = true;
+    window.location.reload();
+  });
+
+  let lastUpdateCheck = 0;
+  const checkForSwUpdate = () => {
+    const now = Date.now();
+    if (now - lastUpdateCheck < 60_000) return;
+    lastUpdateCheck = now;
+    void navigator.serviceWorker
+      .getRegistration()
+      .then((reg) => reg?.update())
+      .catch(() => {
+        // Offline or transient network error — keep using cached offline bundle
+      });
+  };
+
+  window.addEventListener('load', checkForSwUpdate);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkForSwUpdate();
+    }
+  });
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

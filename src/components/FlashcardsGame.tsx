@@ -663,7 +663,13 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">“{sentenceInfo.masked}”</p>
+                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">
+                  {liveLoading && sentenceInfo.isFallback ? (
+                    <span className="text-[#7B8B7D] dark:text-[#8CA38D]">Looking up a dictionary example sentence…</span>
+                  ) : (
+                    <>“{sentenceInfo.masked}”</>
+                  )}
+                </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border border-[#EFE0B8] dark:border-[#5A461C]">
@@ -684,7 +690,15 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">{historyInfo.hasHistory ? historyInfo.text : <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
+                <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">
+                  {historyInfo.hasHistory ? (
+                    historyInfo.text
+                  ) : (
+                    <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">
+                      {liveLoading ? 'Looking up word history…' : 'Not found in online dictionaries right now.'}
+                    </span>
+                  )}
+                </p>
               </div>
             </div>
 

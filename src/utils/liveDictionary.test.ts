@@ -5,10 +5,12 @@ import {
   detectPrimaryOrigin,
   extractWiktionaryEtymology,
   mergeLiveLookup,
+  needsLiveLookup,
+  pickBestExampleSentence,
   stripHtmlTags,
   type LiveWordLookup,
 } from './liveDictionary';
-import { formatWordHistory } from './clueSafety';
+import { formatWordHistory, maskSpellingLeak } from './clueSafety';
 
 const blankOfficialWord: WordEntry = {
   id: 'woc_abaft',
@@ -108,7 +110,52 @@ test('mergeLiveLookup preserves curated or Merriam-Webster fields without overwr
   assert.equal(merged.clueSource?.dictionary, 'Merriam-Webster');
 });
 
-test('stripHtmlTags removes Wiktionary link markup cleanly', () => {
-  const html = '<a rel="mw:WikiLink" href="/wiki/behind">Behind</a>; toward the <a href="/wiki/stern">stern</a>.';
+test('stripHtmlTags removes Wiktionary link markup and MediaWiki style blocks cleanly', () => {
+  const html =
+    '<a rel="mw:WikiLink" href="/wiki/behind">Behind</a>; toward the <a href="/wiki/stern">stern</a>. <style data-mw-deduplicate="TemplateStyles:r90144991">.mw-parser-output .defdate{font-size:smaller}</style>';
   assert.equal(stripHtmlTags(html), 'Behind; toward the stern.');
+});
+
+test('pickBestExampleSentence skips citations and unsafe quotes and chooses a clean sentence that masks cleanly', () => {
+  const picked = pickBestExampleSentence(
+    [
+      '1773, James Cook, An Account of a Voyage Around the World, Volume 3, p. 558, water abaft the foremast.',
+      'The prisoner stood abaft the iron bars.',
+      'The captain stood <b>abaft</b> the <a href="/wiki/wheelhouse">wheelhouse</a>.',
+    ],
+    'abaft'
+  );
+  assert.equal(picked, 'The captain stood abaft the wheelhouse.');
+  assert.equal(maskSpellingLeak(picked, 'abaft'), 'The captain stood ______ the wheelhouse.');
+});
+
+test('needsLiveLookup triggers when sentence is blank even if definition and history exist', () => {
+  const noSentence: WordEntry = {
+    ...blankOfficialWord,
+    definition: 'Toward the stern.',
+    wordHistory: 'From Old English.',
+    sentence: '',
+  };
+  assert.equal(needsLiveLookup(noSentence), true);
+
+  const complete: WordEntry = {
+    ...noSentence,
+    sentence: 'The sailor stood abaft the mast.',
+  };
+  assert.equal(needsLiveLookup(complete), false);
+});
+
+test('maskSpellingLeak hides inflected forms like silent-e drop, y-to-ies, and doubled consonants', () => {
+  assert.equal(
+    maskSpellingLeak('They were bamboozling the whole audience.', 'bamboozle'),
+    'They were ______ the whole audience.'
+  );
+  assert.equal(
+    maskSpellingLeak('Bright butterflies fluttered past the clover.', 'butterfly'),
+    'Bright ______ fluttered past the clover.'
+  );
+  assert.equal(
+    maskSpellingLeak('The frog hopped across the mossy stone.', 'hop'),
+    'The frog ______ across the mossy stone.'
+  );
 });

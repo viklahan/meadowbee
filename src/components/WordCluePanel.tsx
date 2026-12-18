@@ -135,7 +135,11 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
               </button>
             </div>
             <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed italic">
-              “{displaySentence}”
+              {lookingUp && sentenceInfo.isFallback ? (
+                <span className="text-[#7B8B7D] dark:text-[#8CA38D]">Looking up a dictionary example sentence…</span>
+              ) : (
+                <>“{displaySentence}”</>
+              )}
             </p>
           </div>
         </div>
@@ -310,7 +314,15 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
                   Listen again
                 </button>
               </div>
-              <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">“{displaySentence}”</p>
+              <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">
+                {lookingUp && sentenceInfo.isFallback ? (
+                  <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">
+                    Looking up a dictionary example sentence…
+                  </span>
+                ) : (
+                  <>“{displaySentence}”</>
+                )}
+              </p>
             </div>
           )}
           {openClue === 'history' && (

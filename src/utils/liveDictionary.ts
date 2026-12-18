@@ -1,5 +1,5 @@
 import type { WordEntry } from '../types';
-import { cleanArchaicChars } from './clueSafety';
+import { cleanArchaicChars, maskSpellingLeak } from './clueSafety';
 
 export interface LiveWordLookup {
   word: string;
@@ -14,7 +14,7 @@ export interface LiveWordLookup {
   fetchedAt: string;
 }
 
-const CACHE_KEY = 'meadowbee_live_dict_v1';
+const CACHE_KEY = 'meadowbee_live_dict_v2';
 const MAX_CACHE_ENTRIES = 800;
 
 const memoryCache = new Map<string, LiveWordLookup | null>();
@@ -68,11 +68,14 @@ export function getCachedLiveLookup(word: string): LiveWordLookup | null | undef
 export function needsLiveLookup(entry: WordEntry | null | undefined): boolean {
   if (!entry) return false;
   if (entry.contentSource === 'curated') return false;
-  return !entry.definition.trim() || !entry.wordHistory.trim();
+  return !entry.definition.trim() || !entry.sentence.trim() || !entry.wordHistory.trim();
 }
 
 export function stripHtmlTags(html: string): string {
   return html
+    // Remove <style>...</style> and <script>...</script> contents first so MediaWiki CSS never leaks
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -83,6 +86,65 @@ export function stripHtmlTags(html: string): string {
     .replace(/\s+/g, ' ')
     .replace(/\s+([,.;:!?])/g, '$1')
     .trim();
+}
+
+const UNSAFE_KID_TERMS =
+  /\b(?:fuck\w*|shit\w*|bitch\w*|bastard\w*|damn\w*|hell\b|asshole\w*|slut\w*|whore\w*|porn\w*|sex\w*|rape\w*|murder\w*|suicid\w*|cocaine|heroin|meth\b|drunk\w*|alcohol\w*|prisoner|incarcerat\w*|slaughter\w*|corpse|kill(?:ed|ing|er)?|shoot(?:ing)?|bloody|nazi\w*|prostitut\w*|nude|naked)\b/i;
+
+const CITATION_NOISE =
+  /^(?:\d{3,4}\b|c\.\s*\d{3,4}|circa\s*\d{3,4})|\b(?:page\s+\d+|pp?\.\s*\d+|vol(?:ume)?\.?\s*\d+|chapter\s+\d+|edition|isbn|https?:\/\/|www\.)/i;
+
+/**
+ * Picks the cleanest, most natural, kid-safe dictionary example sentence for a word,
+ * filtering out bibliographic citations, markup artifacts, fragments, and adult quotes.
+ */
+export function pickBestExampleSentence(candidates: string[], word: string): string {
+  const target = word.trim();
+  if (!target || candidates.length === 0) return '';
+
+  let bestSentence = '';
+  let bestScore = -Infinity;
+
+  for (const raw of candidates) {
+    if (!raw || raw.includes('\n')) continue;
+    const cleaned = stripHtmlTags(raw)
+      .replace(/^[\s*•\-–—]+/, '')
+      .replace(/\s*\[…\]\s*/g, ' ')
+      .replace(/\s*\[\.\.\.\]\s*/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (cleaned.length < 18 || cleaned.length > 175) continue;
+    if (CITATION_NOISE.test(cleaned)) continue;
+    if (UNSAFE_KID_TERMS.test(cleaned)) continue;
+    if (/\[[^\]]{2,}\]/.test(cleaned)) continue;
+
+    // Verify our quiz masker actually detects and hides the target word (or its inflection)
+    const masked = maskSpellingLeak(cleaned, target);
+    if (!masked.includes('______')) continue;
+
+    let score = 0;
+    // Prefer complete sentences with normal capitalization and punctuation
+    if (/^[A-Z“"']/.test(cleaned)) score += 20;
+    if (/[.!?]["”']?$/.test(cleaned)) score += 25;
+    // Prefer the exact base word over inflections
+    if (new RegExp(`\\b${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(cleaned)) {
+      score += 18;
+    }
+    // Ideal kid-readable sentence length: 32–115 chars
+    if (cleaned.length >= 32 && cleaned.length <= 115) score += 20;
+    else if (cleaned.length <= 145) score += 8;
+    // Slightly penalize heavy quote/semicolon clutter
+    if (cleaned.includes(';')) score -= 6;
+    if ((cleaned.match(/,/g) ?? []).length > 3) score -= 8;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestSentence = cleaned;
+    }
+  }
+
+  return bestSentence;
 }
 
 /**
@@ -194,7 +256,7 @@ async function fetchFreeDictionary(word: string): Promise<Partial<LiveWordLookup
     const first = data[0];
     let definition = '';
     let partOfSpeech = '';
-    let sentence = '';
+    const candidateExamples: string[] = [];
 
     for (const entry of data) {
       for (const meaning of entry.meanings ?? []) {
@@ -205,18 +267,19 @@ async function fetchFreeDictionary(word: string): Promise<Partial<LiveWordLookup
             definition = d;
             partOfSpeech = meaning.partOfSpeech?.trim() ?? '';
           }
-          if (!sentence && ex && ex.toLowerCase().includes(word.toLowerCase())) {
-            sentence = ex;
+          if (ex) {
+            candidateExamples.push(ex);
           }
         }
       }
     }
 
+    const sentence = pickBestExampleSentence(candidateExamples, word);
     const phonetic = (first.phonetic || first.phonetics?.find((p) => p.text)?.text || '')
       .replace(/^\/|\/$/g, '')
       .trim();
 
-    if (!definition) return null;
+    if (!definition && !sentence) return null;
     return {
       definition,
       partOfSpeech,
@@ -232,7 +295,11 @@ async function fetchFreeDictionary(word: string): Promise<Partial<LiveWordLookup
 
 interface WiktRestEntry {
   partOfSpeech?: string;
-  definitions?: Array<{ definition?: string; examples?: string[] }>;
+  definitions?: Array<{
+    definition?: string;
+    examples?: string[];
+    parsedExamples?: Array<{ example?: string }>;
+  }>;
 }
 
 async function fetchWiktionaryDefinition(word: string): Promise<Partial<LiveWordLookup> | null> {
@@ -247,7 +314,7 @@ async function fetchWiktionaryDefinition(word: string): Promise<Partial<LiveWord
 
     let definition = '';
     let partOfSpeech = '';
-    let sentence = '';
+    const candidateExamples: string[] = [];
 
     for (const item of enList) {
       for (const def of item.definitions ?? []) {
@@ -256,25 +323,107 @@ async function fetchWiktionaryDefinition(word: string): Promise<Partial<LiveWord
           definition = cleanDef;
           partOfSpeech = (item.partOfSpeech ?? '').toLowerCase();
         }
-        if (!sentence && Array.isArray(def.examples)) {
+        if (Array.isArray(def.parsedExamples)) {
+          for (const pe of def.parsedExamples) {
+            if (pe?.example) candidateExamples.push(pe.example);
+          }
+        }
+        if (Array.isArray(def.examples)) {
           for (const ex of def.examples) {
-            const cleanEx = stripHtmlTags(ex);
-            if (cleanEx && cleanEx.length <= 220 && cleanEx.toLowerCase().includes(word.toLowerCase())) {
-              sentence = cleanEx;
-              break;
-            }
+            if (ex) candidateExamples.push(ex);
           }
         }
       }
     }
 
-    if (!definition) return null;
+    const sentence = pickBestExampleSentence(candidateExamples, word);
+    if (!definition && !sentence) return null;
     return {
       definition,
       partOfSpeech,
       sentence,
       sourceName: 'Wiktionary',
       sourceUrl: `https://en.wiktionary.org/wiki/${encodeURIComponent(word)}`,
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface FreeDictV1Sense {
+  definition?: string;
+  examples?: string[];
+  quotes?: Array<{ text?: string }>;
+  subsenses?: FreeDictV1Sense[];
+}
+
+interface FreeDictV1Response {
+  entries?: Array<{
+    partOfSpeech?: string;
+    pronunciations?: Array<{ text?: string; tags?: string[] }>;
+    senses?: FreeDictV1Sense[];
+  }>;
+  source?: { url?: string };
+}
+
+async function fetchFreeDictionaryApiV1(word: string): Promise<Partial<LiveWordLookup> | null> {
+  try {
+    const res = await fetch(`https://freedictionaryapi.com/api/v1/entries/en/${encodeURIComponent(word)}`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as FreeDictV1Response;
+    const entries = data?.entries;
+    if (!Array.isArray(entries) || entries.length === 0) return null;
+
+    let definition = '';
+    let partOfSpeech = '';
+    let pronunciation = '';
+    const exampleCandidates: string[] = [];
+    const quoteCandidates: string[] = [];
+
+    const collectSense = (sense: FreeDictV1Sense, pos: string) => {
+      const defText = (sense.definition ?? '').trim();
+      if (!definition && defText.length >= 4) {
+        definition = defText;
+        partOfSpeech = pos;
+      }
+      for (const ex of sense.examples ?? []) {
+        if (ex) exampleCandidates.push(ex);
+      }
+      for (const q of sense.quotes ?? []) {
+        if (q?.text) quoteCandidates.push(q.text);
+      }
+      for (const sub of sense.subsenses ?? []) {
+        collectSense(sub, pos);
+      }
+    };
+
+    for (const entry of entries) {
+      const pos = (entry.partOfSpeech ?? '').toLowerCase();
+      if (!pronunciation && Array.isArray(entry.pronunciations)) {
+        const us = entry.pronunciations.find((p) => p.tags?.some((t) => /american|us/i.test(t)) && p.text);
+        const anyPron = us || entry.pronunciations.find((p) => p.text);
+        if (anyPron?.text) {
+          pronunciation = anyPron.text.replace(/^\/|\/$/g, '').trim();
+        }
+      }
+      for (const sense of entry.senses ?? []) {
+        collectSense(sense, pos);
+      }
+    }
+
+    // Prefer direct usage examples over literary quotes
+    const sentence =
+      pickBestExampleSentence(exampleCandidates, word) ||
+      pickBestExampleSentence(quoteCandidates, word);
+
+    if (!definition && !sentence) return null;
+    return {
+      definition,
+      partOfSpeech,
+      sentence,
+      pronunciation,
+      sourceName: 'Free Dictionary (Wiktionary)',
+      sourceUrl: data.source?.url || `https://en.wiktionary.org/wiki/${encodeURIComponent(word)}`,
     };
   } catch {
     return null;
@@ -332,9 +481,9 @@ async function fetchWikipediaSummary(word: string): Promise<Partial<LiveWordLook
 }
 
 /**
- * Fetches definition, example sentence, and word history (etymology) for a word
- * from CORS-enabled open dictionary & encyclopedia APIs (Free Dictionary, Wiktionary, Wikipedia),
- * with in-memory + localStorage caching and in-flight deduplication.
+ * Fetches definition, kid-safe example sentence, and word history (etymology) for a word
+ * from CORS-enabled open dictionary & encyclopedia APIs (Free Dictionary API, Wiktionary,
+ * FreeDictionaryAPI, and Wikipedia), with in-memory + localStorage caching and deduplication.
  */
 export async function lookupLiveWord(rawWord: string): Promise<LiveWordLookup | null> {
   ensureStorageLoaded();
@@ -349,21 +498,48 @@ export async function lookupLiveWord(rawWord: string): Promise<LiveWordLookup | 
   if (existingPromise) return existingPromise;
 
   const task = (async (): Promise<LiveWordLookup | null> => {
-    // Query Free Dictionary and Wiktionary etymology in parallel for speed.
+    // Query Free Dictionary and Wiktionary etymology in parallel first.
     const [dictRes, etymRes] = await Promise.all([
       fetchFreeDictionary(key),
       fetchWiktionaryEtymology(key),
     ]);
 
-    let defData = dictRes;
-    if (!defData?.definition) {
-      defData = await fetchWiktionaryDefinition(key);
+    let definition = dictRes?.definition ?? '';
+    let partOfSpeech = dictRes?.partOfSpeech ?? '';
+    let sentence = dictRes?.sentence ?? '';
+    let pronunciation = dictRes?.pronunciation ?? '';
+    let sourceName = dictRes?.sourceName ?? '';
+    let sourceUrl = dictRes?.sourceUrl ?? '';
+
+    const absorb = (extra: Partial<LiveWordLookup> | null) => {
+      if (!extra) return;
+      if (!definition && extra.definition) {
+        definition = extra.definition;
+        if (!partOfSpeech && extra.partOfSpeech) partOfSpeech = extra.partOfSpeech;
+        if (!sourceName && extra.sourceName) sourceName = extra.sourceName;
+        if (!sourceUrl && extra.sourceUrl) sourceUrl = extra.sourceUrl;
+      }
+      if (!partOfSpeech && extra.partOfSpeech) partOfSpeech = extra.partOfSpeech;
+      if (!sentence && extra.sentence) sentence = extra.sentence;
+      if (!pronunciation && extra.pronunciation) pronunciation = extra.pronunciation;
+      if (!sourceName && extra.sourceName) sourceName = extra.sourceName;
+      if (!sourceUrl && extra.sourceUrl) sourceUrl = extra.sourceUrl;
+    };
+
+    // If either definition OR example sentence is still blank, query Wiktionary REST definitions
+    if (!definition || !sentence) {
+      absorb(await fetchWiktionaryDefinition(key));
     }
-    if (!defData?.definition) {
-      defData = await fetchWikipediaSummary(key);
+    // If either definition OR example sentence is still blank, query FreeDictionaryAPI v1 (includes usage examples & quotes)
+    if (!definition || !sentence) {
+      absorb(await fetchFreeDictionaryApiV1(key));
+    }
+    // Final fallback for rare proper nouns / encyclopedia terms
+    if (!definition) {
+      absorb(await fetchWikipediaSummary(key));
     }
 
-    const hasAnything = Boolean(defData?.definition || etymRes?.wordHistory);
+    const hasAnything = Boolean(definition || sentence || etymRes?.wordHistory);
     if (!hasAnything) {
       memoryCache.set(key, null);
       persistCache();
@@ -372,14 +548,14 @@ export async function lookupLiveWord(rawWord: string): Promise<LiveWordLookup | 
 
     const combined: LiveWordLookup = {
       word: rawWord,
-      definition: defData?.definition ?? '',
-      partOfSpeech: defData?.partOfSpeech ?? '',
-      sentence: defData?.sentence ?? '',
+      definition,
+      partOfSpeech,
+      sentence,
       origin: etymRes?.origin ?? '',
       wordHistory: etymRes?.wordHistory ?? '',
-      pronunciation: defData?.pronunciation ?? '',
-      sourceName: defData?.sourceName || (etymRes ? 'Wiktionary' : 'Dictionary'),
-      sourceUrl: defData?.sourceUrl || `https://en.wiktionary.org/wiki/${encodeURIComponent(key)}`,
+      pronunciation,
+      sourceName: sourceName || (etymRes ? 'Wiktionary' : 'Dictionary'),
+      sourceUrl: sourceUrl || `https://en.wiktionary.org/wiki/${encodeURIComponent(key)}`,
       fetchedAt: new Date().toISOString(),
     };
 

@@ -102,6 +102,30 @@ export function cleanArchaicChars(text: string): string {
     .trim();
 }
 
+function buildInflectionPattern(word: string): RegExp {
+  const w = word.trim();
+  const variants = new Set<string>();
+  const esc = (s: string) => escapeRegex(s);
+
+  variants.add(`${esc(w)}(?:['’]s|s|es|ed|ing|d|er|est|ly)?`);
+
+  // Silent-e drop: bamboozle -> bamboozling / bamboozled / bamboozler
+  if (/e$/i.test(w) && w.length >= 4) {
+    variants.add(`${esc(w.slice(0, -1))}(?:ing|ed|er|est|y|ily)`);
+  }
+  // Consonant + y -> ies / ied / ier / iest / ily: butterfly -> butterflies, hurry -> hurried
+  if (/[^aeiou]y$/i.test(w) && w.length >= 3) {
+    variants.add(`${esc(w.slice(0, -1))}(?:ies|ied|ier|iest|ily)`);
+  }
+  // Doubled final consonant: hop -> hopped / hopping
+  if (/[bcdfghjklmnpqrstvwxz]$/i.test(w) && w.length >= 3) {
+    const last = w.slice(-1);
+    variants.add(`${esc(w + last)}(?:ed|ing|er|est|y)`);
+  }
+
+  return new RegExp(`(^|[^a-zA-Z])(?:${Array.from(variants).join('|')})(?=[^a-zA-Z]|$)`, 'gi');
+}
+
 /** Masks the target word, its variants, and inflections so quiz clues never leak spelling. */
 export function maskSpellingLeak(
   text: string,
@@ -115,12 +139,10 @@ export function maskSpellingLeak(
     .filter(Boolean);
 
   for (const cand of candidates) {
-    const escaped = escapeRegex(cand);
-    out = out.replace(new RegExp(`(^|[^a-zA-Z])${escaped}(?:s|es|ed|ing|d|er|est|ly)?(?=[^a-zA-Z]|$)`, 'gi'), '$1______');
+    out = out.replace(buildInflectionPattern(cand), '$1______');
     const folded = cleanArchaicChars(cand);
     if (folded && folded.toLowerCase() !== cand.toLowerCase()) {
-      const escFolded = escapeRegex(folded);
-      out = out.replace(new RegExp(`(^|[^a-zA-Z])${escFolded}(?:s|es|ed|ing|d)?(?=[^a-zA-Z]|$)`, 'gi'), '$1______');
+      out = out.replace(buildInflectionPattern(folded), '$1______');
     }
   }
   return out;

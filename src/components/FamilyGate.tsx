@@ -8,6 +8,7 @@ import { isWordBankSettled } from '../data/wordBank';
 import { useWordBank } from '../hooks/useWordBank';
 import type { BeeTier } from '../types';
 import { LandingPage } from './LandingPage';
+import { MeadowBeeLogo } from './MeadowBeeLogo';
 
 /**
  * Sign-in-required gate. Nothing of MeadowBee renders until an account (Google, or a verified
@@ -47,14 +48,13 @@ export const FamilyGate: React.FC<{ children: React.ReactNode }> = ({ children }
     );
   }
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FBFDF7] px-4 py-10">
-      <div className="w-full max-w-md rounded-3xl bg-white border border-[#DCE5D5] shadow-sm p-6 sm:p-8">
-        <div className="text-center mb-6">
-          <div className="text-3xl mb-1" aria-hidden>🐝</div>
-          <h1 className="font-display text-2xl font-bold text-[#1C2B1E]">MeadowBee</h1>
+    <div className="min-h-screen flex items-center justify-center bg-[#FBFDF7] dark:bg-[#111A14] px-4 py-10 transition-colors duration-200">
+      <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] shadow-sm p-6 sm:p-8">
+        <div className="flex justify-center mb-6">
+          <MeadowBeeLogo variant="header" as="h1" />
         </div>
-        {phase === 'loading' && <p className="text-center text-sm text-[#516354]">Loading your family…</p>}
-        {phase === 'ready' && <p className="text-center text-sm text-[#516354]">Loading the word list…</p>}
+        {phase === 'loading' && <p className="text-center text-sm text-[#516354] dark:text-[#A9BBA8]">Loading your family…</p>}
+        {phase === 'ready' && <p className="text-center text-sm text-[#516354] dark:text-[#A9BBA8]">Loading the word list…</p>}
         {phase === 'verify-email' && <VerifyEmailPanel />}
         {phase === 'offline' && <OfflinePanel />}
         {phase === 'setup' && <SetupPanel needsPin={!hasParentProfile} />}
@@ -63,11 +63,12 @@ export const FamilyGate: React.FC<{ children: React.ReactNode }> = ({ children }
   );
 };
 
-const inputCls = 'w-full px-3 py-2.5 rounded-xl bg-white border border-[#DCE5D5] text-sm';
-const labelCls = 'block text-xs font-semibold text-[#1C2B1E] mb-1';
+const inputCls =
+  'w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#111A14] border border-[#DCE5D5] dark:border-[#2D4234] text-sm text-[#1C2B1E] dark:text-[#F2F7F0]';
+const labelCls = 'block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1';
 const primaryBtn =
-  'inline-flex items-center justify-center gap-2 w-full px-4 py-3 min-h-[48px] rounded-xl bg-[#1C2B1E] text-white text-sm font-semibold hover:bg-[#2E4632] disabled:opacity-60 cursor-pointer';
-const linkBtn = 'text-xs text-[#516354] underline cursor-pointer';
+  'inline-flex items-center justify-center gap-2 w-full px-4 py-3 min-h-[48px] rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] text-sm font-semibold hover:bg-[#2E4632] dark:hover:bg-[#FBBF24] disabled:opacity-60 cursor-pointer transition-colors';
+const linkBtn = 'text-xs text-[#516354] dark:text-[#A9BBA8] underline hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] cursor-pointer';
 
 export const SignInPanel: React.FC = () => {
   const { signInWithGoogle, signInWithEmail, createAccountWithEmail, sendPasswordReset, authError } = useFamily();
@@ -108,27 +109,39 @@ export const SignInPanel: React.FC = () => {
     }
   };
 
+  const handleGoogleSignIn = async () => {
+    if (busy) return;
+    setLocalError('');
+    setNote('');
+    setBusy(true);
+    try {
+      await signInWithGoogle();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const error = localError || authError;
   if (mode === 'choose') {
     return (
       <div className="space-y-3 text-center">
-        <p className="text-sm text-[#516354]">Sign in to practise with your family.</p>
-        <button type="button" onClick={() => void signInWithGoogle()} className={primaryBtn}>
-          <Cloud className="w-4 h-4 text-[#F5B82E]" />
-          <span>Sign in with Google</span>
+        <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">Sign in to practise with your family.</p>
+        <button type="button" disabled={busy} onClick={() => void handleGoogleSignIn()} className={primaryBtn}>
+          <Cloud className="w-4 h-4 text-[#F5B82E] dark:text-[#1C2B1E]" />
+          <span>{busy ? 'Signing in…' : 'Sign in with Google'}</span>
         </button>
-        <button type="button" onClick={() => go('sign-in')}
-          className="inline-flex items-center justify-center gap-2 w-full px-4 py-3 min-h-[48px] rounded-xl bg-white border border-[#DCE5D5] text-sm font-semibold text-[#1C2B1E] hover:bg-[#FBFDF7] cursor-pointer">
-          <Mail className="w-4 h-4 text-[#2A7D4F]" />
+        <button type="button" disabled={busy} onClick={() => go('sign-in')}
+          className="inline-flex items-center justify-center gap-2 w-full px-4 py-3 min-h-[48px] rounded-xl bg-white dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-sm font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FBFDF7] dark:hover:bg-[#293D2F] disabled:opacity-60 cursor-pointer transition-colors">
+          <Mail className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
           <span>Use email and password</span>
         </button>
-        {error && <p className="text-xs text-[#B4432E]">{error}</p>}
+        {error && <p className="text-xs text-[#B4432E] dark:text-[#FCA5A5]">{error}</p>}
       </div>
     );
   }
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-3 text-left">
-      <p className="text-sm text-[#516354]">
+      <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">
         {mode === 'sign-in' && 'Sign in with your email and password.'}
         {mode === 'create' && 'Create a MeadowBee account. We\u2019ll email you a link to confirm it.'}
         {mode === 'reset' && 'We\u2019ll email you a link to choose a new password.'}
@@ -153,8 +166,8 @@ export const SignInPanel: React.FC = () => {
             value={passwordAgain} onChange={(e) => setPasswordAgain(e.target.value)} />
         </div>
       )}
-      {error && <p className="text-xs text-[#B4432E]">{error}</p>}
-      {note && <p className="text-xs text-[#2A7D4F]">{note}</p>}
+      {error && <p className="text-xs text-[#B4432E] dark:text-[#FCA5A5]">{error}</p>}
+      {note && <p className="text-xs text-[#2A7D4F] dark:text-[#4ADE80]">{note}</p>}
       <button type="submit" disabled={busy} className={primaryBtn}>
         {busy ? 'One moment…' : mode === 'sign-in' ? 'Sign in' : mode === 'create' ? 'Create account' : 'Send reset link'}
       </button>
@@ -195,16 +208,16 @@ const VerifyEmailPanel: React.FC = () => {
 
   return (
     <div className="space-y-3 text-center">
-      <Mail className="w-6 h-6 mx-auto text-[#2A7D4F]" />
-      <p className="text-sm text-[#516354]">
-        We sent a confirmation link to <strong className="text-[#1C2B1E]">{user?.email}</strong>. Click it, then come back
+      <Mail className="w-6 h-6 mx-auto text-[#2A7D4F] dark:text-[#4ADE80]" />
+      <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">
+        We sent a confirmation link to <strong className="text-[#1C2B1E] dark:text-[#F2F7F0]">{user?.email}</strong>. Click it, then come back
         here.
       </p>
       <button type="button" onClick={() => void check()} disabled={busy} className={primaryBtn}>
         {busy ? 'Checking…' : 'I\u2019ve confirmed my email'}
       </button>
-      {note && <p className="text-xs text-[#516354]">{note}</p>}
-      {authError && <p className="text-xs text-[#B4432E]">{authError}</p>}
+      {note && <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">{note}</p>}
+      {authError && <p className="text-xs text-[#B4432E] dark:text-[#FCA5A5]">{authError}</p>}
       <div className="flex justify-center gap-4">
         <button type="button" className={linkBtn} onClick={() => void resend()}>Send the link again</button>
         <button type="button" className={linkBtn} onClick={() => void signOutParent()}>Sign out</button>
@@ -217,19 +230,19 @@ const OfflinePanel: React.FC = () => {
   const { signOutParent } = useFamily();
   return (
     <div className="space-y-4 text-center">
-      <WifiOff className="w-6 h-6 mx-auto text-[#516354]" />
-      <p className="text-sm text-[#516354]">
+      <WifiOff className="w-6 h-6 mx-auto text-[#516354] dark:text-[#A9BBA8]" />
+      <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">
         MeadowBee can&apos;t reach your family right now and nothing is saved on this device yet. Connect to the
         internet and reload.
       </p>
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="w-full px-4 py-3 min-h-[48px] rounded-xl bg-[#1C2B1E] text-white text-sm font-semibold hover:bg-[#2E4632] cursor-pointer"
+        className={primaryBtn}
       >
         Try again
       </button>
-      <button type="button" onClick={() => void signOutParent()} className="text-xs text-[#516354] underline cursor-pointer">
+      <button type="button" onClick={() => void signOutParent()} className={linkBtn}>
         Sign out
       </button>
     </div>
@@ -266,11 +279,11 @@ const SetupPanel: React.FC<{ needsPin: boolean }> = ({ needsPin }) => {
     }
   };
 
-  const input = 'w-full px-3 py-2.5 rounded-xl bg-white border border-[#DCE5D5] text-sm';
-  const label = 'block text-xs font-semibold text-[#1C2B1E] mb-1';
+  const input = inputCls;
+  const label = labelCls;
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-4">
-      <p className="text-sm text-[#516354]">
+      <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">
         Welcome{user?.displayName ? `, ${user.displayName}` : ''}! Set up your family to start practising.
       </p>
       {needsPin && (
@@ -288,7 +301,7 @@ const SetupPanel: React.FC<{ needsPin: boolean }> = ({ needsPin }) => {
             <input id="setup-pin-again" className={`${input} font-mono`} type="password" inputMode="numeric" maxLength={4}
               value={pinAgain} onChange={(e) => setPinAgain(e.target.value.replace(/\D/g, ''))} autoComplete="new-password" />
           </div>
-          <p className="col-span-2 text-[11px] text-[#516354]">Keeps the Parent Hub locked from little hands. Don&apos;t share it with your child.</p>
+          <p className="col-span-2 text-[11px] text-[#516354] dark:text-[#A9BBA8]">Keeps the Parent Hub locked from little hands. Don&apos;t share it with your child.</p>
         </div>
       )}
       <div>
@@ -318,12 +331,11 @@ const SetupPanel: React.FC<{ needsPin: boolean }> = ({ needsPin }) => {
           </select>
         </div>
       </div>
-      {error && <p className="text-xs text-[#B4432E]">{error}</p>}
-      <button type="submit" disabled={busy}
-        className="w-full px-4 py-3 min-h-[48px] rounded-xl bg-[#1C2B1E] text-white text-sm font-semibold hover:bg-[#2E4632] disabled:opacity-60 cursor-pointer">
+      {error && <p className="text-xs text-[#B4432E] dark:text-[#FCA5A5]">{error}</p>}
+      <button type="submit" disabled={busy} className={primaryBtn}>
         {busy ? 'Setting up…' : 'Start practising'}
       </button>
-      <button type="button" onClick={() => void signOutParent()} className="block mx-auto text-xs text-[#516354] underline cursor-pointer">
+      <button type="button" onClick={() => void signOutParent()} className={`block mx-auto ${linkBtn}`}>
         Not you? Sign out
       </button>
     </form>

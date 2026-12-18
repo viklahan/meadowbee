@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
@@ -21,11 +22,33 @@
   --color-coral-soft: #FCECE8;
 }
 
+:root {
+  color-scheme: light;
+  --mb-bg: #FBFDF7;
+  --mb-card: #FFFFFF;
+  --mb-surface: #F2F6EC;
+  --mb-border: #DCE5D5;
+  --mb-divider: #EDF3E7;
+  --mb-ink: #1C2B1E;
+  --mb-muted: #516354;
+}
+
+.dark {
+  color-scheme: dark;
+  --mb-bg: #111A14;
+  --mb-card: #18251C;
+  --mb-surface: #203025;
+  --mb-border: #2D4234;
+  --mb-divider: #24362A;
+  --mb-ink: #F2F7F0;
+  --mb-muted: #A9BBA8;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--color-meadow-bg);
-    color: var(--color-meadow-ink);
+    background-color: var(--mb-bg);
+    color: var(--mb-ink);
   }
 
   h1, h2, h3, .font-display {

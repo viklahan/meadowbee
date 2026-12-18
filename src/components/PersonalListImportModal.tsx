@@ -100,8 +100,8 @@ export const WordFileDropzone: React.FC<WordFileDropzoneProps> = ({
           compact ? 'p-3.5' : 'p-5'
         } ${
           isDragging
-            ? 'border-[#E09114] bg-[#FEF5DF]/60'
-            : 'border-[#C9D8C0] bg-[#FBFDF7] hover:border-[#2A7D4F]'
+            ? 'border-[#E09114] bg-[#FEF5DF]/60 dark:bg-[#2E2514]/75'
+            : 'border-[#C9D8C0] bg-[#FBFDF7] dark:bg-[#131E16] hover:border-[#2A7D4F] dark:hover:border-[#4ADE80]'
         }`}
       >
         <input
@@ -117,14 +117,14 @@ export const WordFileDropzone: React.FC<WordFileDropzoneProps> = ({
         />
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#E8F5EC] border border-[#C6E5D0] text-[#2A7D4F] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-[#2A7D4F] dark:text-[#4ADE80] flex items-center justify-center shrink-0">
               <Upload className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-[#1C2B1E]">
+              <div className="text-xs font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Drop a .CSV or .TXT file here, or browse
               </div>
-              <div className="text-[11px] text-[#516354] leading-snug">
+              <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] leading-snug">
                 Supports <code className="font-mono">word,hint</code>, numbered lists, or one word per line (100% offline, up to {MAX_CUSTOM_LIST_WORDS} words)
               </div>
             </div>
@@ -134,7 +134,7 @@ export const WordFileDropzone: React.FC<WordFileDropzoneProps> = ({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[#1C2B1E] text-white text-xs font-semibold hover:bg-[#2A7D4F] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] text-xs font-semibold hover:bg-[#2A7D4F] dark:hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Choose CSV / TXT</span>
@@ -142,9 +142,9 @@ export const WordFileDropzone: React.FC<WordFileDropzoneProps> = ({
             <button
               type="button"
               onClick={handleDownloadSample}
-              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl bg-white border border-[#DCE5D5] text-[#1C2B1E] text-xs font-semibold hover:bg-[#F2F6EC] transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] text-xs font-semibold hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5 text-[#C27A0A]" />
+              <Download className="w-3.5 h-3.5 text-[#C27A0A] dark:text-[#F5B82E]" />
               <span>Sample CSV</span>
             </button>
           </div>
@@ -152,13 +152,13 @@ export const WordFileDropzone: React.FC<WordFileDropzoneProps> = ({
       </div>
 
       {statusMsg && (
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2A7D4F]">
+        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">
           <CheckCircle2 className="w-3.5 h-3.5" />
           <span>{statusMsg}</span>
         </div>
       )}
       {errorMsg && (
-        <div className="text-[11px] font-semibold text-[#A63A24]">{errorMsg}</div>
+        <div className="text-[11px] font-semibold text-[#A63A24] dark:text-[#FCA5A5]">{errorMsg}</div>
       )}
     </div>
   );
@@ -230,27 +230,27 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#1C2B1E]/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#1C2B1E]/50 dark:bg-black/70 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="bg-white border border-[#DCE5D5] rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile grab handle */}
-        <div className="sm:hidden w-10 h-1.5 rounded-full bg-[#DCE5D5] mx-auto mb-4" />
+        <div className="sm:hidden w-10 h-1.5 rounded-full bg-[#DCE5D5] dark:bg-[#2D4234] mx-auto mb-4" />
 
         {/* Header */}
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <div className="flex items-center gap-1.5 text-xs font-medium text-[#516354] mb-1">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
               <span>MeadowBee · Part of Beuk Studio · {activeChild.name}’s Personal Lists</span>
               <HelpTip
                 align="left"
                 text="Upload any .CSV or .TXT file—or paste up to 100 spelling words! Lists with more than 10 words automatically split into bite-sized 10-word Mini Rounds."
               />
             </div>
-            <h2 className="font-display text-2xl font-extrabold text-[#1C2B1E]">
+            <h2 className="font-display text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
               {editingList ? 'Edit Personal Word List' : 'Import a Personal Spelling List'}
             </h2>
           </div>
@@ -258,7 +258,7 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
             type="button"
             aria-label="Close import modal"
             onClick={onClose}
-            className="w-10 h-10 rounded-xl bg-[#F2F6EC] text-[#516354] hover:text-[#1C2B1E] flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -271,7 +271,7 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
           {/* Title & Optional Test Date */}
           <div className="grid sm:grid-cols-12 gap-3">
             <div className="sm:col-span-8">
-              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+              <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">
                 List Title
               </label>
               <input
@@ -281,18 +281,18 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., My Bee Study Packet or Reading Book Words"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm text-[#1C2B1E] focus:outline-none focus:border-[#2A7D4F]"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm text-[#1C2B1E] dark:text-[#F2F7F0] focus:outline-none focus:border-[#2A7D4F]"
               />
             </div>
             <div className="sm:col-span-4">
-              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+              <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">
                 Goal / Test Date (Optional)
               </label>
               <input
                 type="date"
                 value={testDate}
                 onChange={(e) => setTestDate(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-xs font-mono text-[#1C2B1E]"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-mono text-[#1C2B1E] dark:text-[#F2F7F0]"
               />
             </div>
           </div>
@@ -300,11 +300,11 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
           {/* Paste / Edit Words Textarea */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
-              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C2B1E]">
-                <FileText className="w-3.5 h-3.5 text-[#2A7D4F]" />
+              <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                <FileText className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 <span>Paste or Edit Words (up to {MAX_CUSTOM_LIST_WORDS} words)</span>
               </label>
-              <span className="font-mono text-xs font-semibold text-[#516354] tabular-nums">
+              <span className="font-mono text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                 {parsed.items.length} / {MAX_CUSTOM_LIST_WORDS}
               </span>
             </div>
@@ -315,14 +315,14 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
               placeholder={
                 'Paste words separated by commas or new lines:\nphotosynthesis, chlorophyll, separate, necessary\n\nOr add a custom clue:\nrhythm - Rhythm Helps Your Two Hips Move'
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-xs font-mono leading-relaxed text-[#1C2B1E] focus:outline-none focus:border-[#2A7D4F] resize-y"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-mono leading-relaxed text-[#1C2B1E] dark:text-[#F2F7F0] focus:outline-none focus:border-[#2A7D4F] resize-y"
             />
           </div>
 
           {/* Quick Starter Chips */}
           {!editingList && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-medium text-[#516354]">Quick starter:</span>
+              <span className="text-[11px] font-medium text-[#516354] dark:text-[#A9BBA8]">Quick starter:</span>
               {[
                 {
                   label: '12 Tricky Classics',
@@ -345,7 +345,7 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
                     setTitle(preset.title);
                     setRawText(preset.words);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-[#F2F6EC] border border-[#DCE5D5] text-[11px] font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] hover:border-[#EFE0B8] cursor-pointer transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[11px] font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] hover:border-[#EFE0B8] dark:hover:border-[#7A5D24] cursor-pointer transition-colors"
                 >
                   + {preset.label}
                 </button>
@@ -355,15 +355,15 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
 
           {/* Live Offline Parsing Preview */}
           {parsed.items.length > 0 && (
-            <div className="p-4 rounded-2xl bg-[#F2F6EC] border border-[#DCE5D5] space-y-2.5">
+            <div className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="font-mono text-[#1C2B1E] tabular-nums">
-                  <strong className="text-[#2A7D4F]">{parsed.matchedDictionaryCount}</strong> matched built-in words ·{' '}
-                  <strong className="text-[#C27A0A]">{parsed.enrichedOfflineCount}</strong> auto-generated (unverified)
+                <div className="font-mono text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                  <strong className="text-[#2A7D4F] dark:text-[#4ADE80]">{parsed.matchedDictionaryCount}</strong> matched built-in words ·{' '}
+                  <strong className="text-[#C27A0A] dark:text-[#F5B82E]">{parsed.enrichedOfflineCount}</strong> auto-generated (unverified)
                   {parsed.skippedCount > 0 ? ` · ${parsed.skippedCount} skipped` : ''}
                 </div>
                 {parsed.items.length > MINI_ROUND_SIZE && (
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#2A7D4F]">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">
                     <Sparkles className="w-3.5 h-3.5" />
                     Auto-splits into {miniRoundCount} mini rounds of {MINI_ROUND_SIZE}
                   </span>
@@ -371,13 +371,13 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
               </div>
 
               {parsed.truncatedCount > 0 && (
-                <div className="text-[11px] font-semibold text-[#A63A24]">
+                <div className="text-[11px] font-semibold text-[#A63A24] dark:text-[#FCA5A5]">
                   First {MAX_CUSTOM_LIST_WORDS} unique words kept ({parsed.truncatedCount} extra words trimmed to stay within the 100-word limit).
                 </div>
               )}
 
-              <div className="text-xs text-[#516354] leading-relaxed">
-                <span className="font-semibold text-[#1C2B1E]">Preview: </span>
+              <div className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                <span className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">Preview: </span>
                 {parsed.items
                   .slice(0, 12)
                   .map((w) => w.word)
@@ -388,11 +388,11 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
           )}
 
           {/* Footer Actions */}
-          <div className="pt-3 border-t border-[#EDF3E7] flex flex-wrap items-center justify-end gap-2.5">
+          <div className="pt-3 border-t border-[#EDF3E7] dark:border-[#24362A] flex flex-wrap items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 min-h-[44px] rounded-xl bg-[#F2F6EC] text-[#1C2B1E] text-xs font-semibold hover:bg-[#E7EFE0] cursor-pointer"
+              className="px-4 py-2.5 min-h-[44px] rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] text-xs font-semibold hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer"
             >
               Cancel
             </button>

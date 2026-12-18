@@ -27,16 +27,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
   return (
     <>
       {variant === 'card' ? (
-        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#E8F5EC] text-[#2A7D4F] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80] flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-display text-base font-bold text-[#1C2B1E]">
+              <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Install MeadowBee on Android &amp; Tablets
               </h3>
-              <p className="text-xs text-[#516354] mt-0.5 leading-relaxed">
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5 leading-relaxed">
                 Add MeadowBee to your home screen for full-screen standalone play and offline practice on car rides or flights.
               </p>
             </div>
@@ -55,9 +55,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           <button
             type="button"
             onClick={() => void handleTrigger()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8F5EC] text-[#1C2B1E] border border-[#C6E5D0] text-xs font-semibold hover:bg-[#D8EEDF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8F5EC] dark:bg-[#152E21] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#C6E5D0] dark:border-[#28543C] text-xs font-semibold hover:bg-[#D8EEDF] dark:hover:bg-[#214834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#2A7D4F]" />
+            <Download className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
             <span>{isInstallable ? 'Install App' : 'Get App'}</span>
           </button>
         </Tooltip>
@@ -65,31 +65,31 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
 
       {showGuide && (
         <div
-          className="fixed inset-0 z-50 bg-[#1C2B1E]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#1C2B1E]/45 dark:bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={() => setShowGuide(false)}
         >
           <div
-            className="bg-white border border-[#DCE5D5] rounded-3xl max-w-sm w-full p-6 shadow-xl relative"
+            className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl max-w-sm w-full p-6 shadow-xl relative"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               aria-label="Close install instructions"
               onClick={() => setShowGuide(false)}
-              className="absolute top-4 right-4 w-9 h-9 rounded-xl bg-[#F2F6EC] text-[#516354] hover:text-[#1C2B1E] flex items-center justify-center cursor-pointer"
+              className="absolute top-4 right-4 w-9 h-9 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="w-11 h-11 rounded-2xl bg-[#FEF5DF] text-[#C27A0A] flex items-center justify-center mb-3">
+            <div className="w-11 h-11 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] flex items-center justify-center mb-3">
               <Smartphone className="w-5 h-5" />
             </div>
-            <h3 className="font-display text-xl font-bold text-[#1C2B1E] mb-2">
+            <h3 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2">
               {isIOS ? 'Install on iPhone or iPad' : 'Install MeadowBee on Android'}
             </h3>
 
             {isIOS ? (
-              <ol className="text-sm text-[#516354] space-y-2 list-decimal pl-5 mb-5 leading-relaxed">
+              <ol className="text-sm text-[#516354] dark:text-[#A9BBA8] space-y-2 list-decimal pl-5 mb-5 leading-relaxed">
                 <li>
                   Tap the <strong>Share</strong> icon in Safari’s bottom toolbar.
                 </li>
@@ -101,7 +101,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
                 </li>
               </ol>
             ) : (
-              <ol className="text-sm text-[#516354] space-y-2 list-decimal pl-5 mb-5 leading-relaxed">
+              <ol className="text-sm text-[#516354] dark:text-[#A9BBA8] space-y-2 list-decimal pl-5 mb-5 leading-relaxed">
                 <li>
                   Open MeadowBee in <strong>Chrome</strong> or <strong>Edge</strong> on your Android phone or tablet.
                 </li>

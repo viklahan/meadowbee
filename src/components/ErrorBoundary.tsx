@@ -28,12 +28,12 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#FBFDF7] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-[#DCE5D5] rounded-2xl p-8 text-center">
-            <h1 className="font-display text-2xl font-bold text-[#1C2B1E] mb-2">
+        <div className="min-h-screen bg-[#FBFDF7] dark:bg-[#131E16] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-8 text-center">
+            <h1 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2">
               Zinnia tripped on a clover
             </h1>
-            <p className="text-sm text-[#516354] mb-6 leading-relaxed">
+            <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mb-6 leading-relaxed">
               We hit a small snag while syncing your spelling meadow. Your progress is safe—let’s refresh and hop right back in.
             </p>
             <button

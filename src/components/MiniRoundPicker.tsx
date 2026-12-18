@@ -40,12 +40,12 @@ export const MiniRoundPicker: React.FC<MiniRoundPickerProps> = ({
   };
 
   return (
-    <div className="space-y-3 pt-2 border-t border-[#EDF3E7]">
+    <div className="space-y-3 pt-2 border-t border-[#EDF3E7] dark:border-[#24362A]">
       <div className="flex items-center justify-between gap-2 text-[11px]">
-        <span className="font-semibold text-[#1C2B1E]">
+        <span className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
           Choose a 10-Word Mini Round ({rounds.length} rounds)
         </span>
-        <span className="font-mono text-[#516354] tabular-nums">
+        <span className="font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
           {activeRound.label} · {activeRound.entries.length} words
         </span>
       </div>
@@ -62,20 +62,20 @@ export const MiniRoundPicker: React.FC<MiniRoundPickerProps> = ({
               onClick={() => handleChooseRound(round.id, round.entries)}
               className={`text-left p-2.5 rounded-xl border transition-colors cursor-pointer min-h-[54px] ${
                 isSelected
-                  ? 'bg-[#FEF5DF] border-[#E09114] text-[#1C2B1E]'
+                  ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] text-[#1C2B1E] dark:text-[#F2F7F0]'
                   : round.isUnmasteredOnly
-                    ? 'bg-[#FCECE8]/60 border-[#F2C3B7] text-[#1C2B1E] hover:bg-[#FCECE8]'
-                    : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:border-[#B6C7AC]'
+                    ? 'bg-[#FCECE8]/60 dark:bg-[#331B18]/75 border-[#F2C3B7] dark:border-[#66332B] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FCECE8] dark:hover:bg-[#44231E]'
+                    : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:border-[#B6C7AC] dark:hover:border-[#496953]'
               }`}
             >
               <div className="flex items-center justify-between gap-1">
                 <span className="font-display font-bold text-xs truncate flex items-center gap-1">
-                  {round.isUnmasteredOnly && <Sparkles className="w-3 h-3 text-[#D95B43] shrink-0" />}
+                  {round.isUnmasteredOnly && <Sparkles className="w-3 h-3 text-[#D95B43] dark:text-[#F27E66] shrink-0" />}
                   {round.label}
                 </span>
-                {isAllMastered && <CheckCircle2 className="w-3.5 h-3.5 text-[#2A7D4F] shrink-0" />}
+                {isAllMastered && <CheckCircle2 className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80] shrink-0" />}
               </div>
-              <div className="text-[10px] font-mono text-[#516354] tabular-nums mt-0.5 truncate">
+              <div className="text-[10px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums mt-0.5 truncate">
                 {round.isUnmasteredOnly
                   ? round.subtitle
                   : `${round.subtitle} · ${round.masteredCount}/${round.entries.length}`}
@@ -104,9 +104,9 @@ export const MiniRoundPicker: React.FC<MiniRoundPickerProps> = ({
               asmrAudio.playPaperFlip();
               onLaunch('flashcards', activeRound.entries);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl bg-white border border-[#DCE5D5] text-[#1C2B1E] text-xs font-semibold hover:bg-[#F2F6EC] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] text-xs font-semibold hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer"
           >
-            <Layers className="w-3.5 h-3.5 text-[#2A7D4F]" />
+            <Layers className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
             <span>Cards</span>
           </button>
           <button
@@ -115,9 +115,9 @@ export const MiniRoundPicker: React.FC<MiniRoundPickerProps> = ({
               asmrAudio.playWoodTap(3);
               onLaunch('scramble', activeRound.entries);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl bg-white border border-[#DCE5D5] text-[#1C2B1E] text-xs font-semibold hover:bg-[#F2F6EC] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] text-xs font-semibold hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer"
           >
-            <Puzzle className="w-3.5 h-3.5 text-[#C27A0A]" />
+            <Puzzle className="w-3.5 h-3.5 text-[#C27A0A] dark:text-[#F5B82E]" />
             <span>Scramble</span>
           </button>
         </div>

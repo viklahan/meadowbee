@@ -9,9 +9,12 @@ import {
   Gift,
   HelpCircle,
   Map,
+  Moon,
   RotateCw,
   ShieldCheck,
   Sparkles,
+  Sun,
+  Sunrise,
   Users,
   Volume2,
   VolumeX,
@@ -27,7 +30,7 @@ import type {
 } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FamilyProvider, useFamily } from './context/FamilyContext';
-import { FamilyGate } from './components/FamilyGate';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { buildDailyWordList, WORD_LIST_SUMMARY } from './data/wordBank';
 import { getStageWords, MEADOW_STAGES } from './data/stagesAndGifts';
 import { asmrAudio } from './utils/asmrAudio';
@@ -47,8 +50,9 @@ import { HoneycombReviewView } from './components/HoneycombReviewView';
 import { BadgeMedallion, CelebrationPetals } from './components/MeadowArtwork';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { Tooltip } from './components/Tooltip';
+import { FamilyGate } from './components/FamilyGate';
+import { MeadowBeeLogo } from './components/MeadowBeeLogo';
 
-import { useWordBank } from './hooks/useWordBank';
 const REVISION_ROUND_ORDER: PracticeMode[] = ['flashcards', 'scramble', 'voice_bee'];
 const REVISION_ROUND_LABELS: Record<PracticeMode, string> = {
   flashcards: 'Flash Cards',
@@ -79,6 +83,7 @@ const MeadowBeeShell: React.FC = () => {
     recentBadgeUnlock,
     dismissBadgeUnlock,
   } = useFamily();
+  const { preference, isNight, periodLabel, cyclePreference } = useTheme();
 
   const [activeTab, setActiveTab] = useState<NavTab>('daily');
   const [showHoneycombReview, setShowHoneycombReview] = useState(false);
@@ -93,10 +98,9 @@ const MeadowBeeShell: React.FC = () => {
   const [showAccountsModal, setShowAccountsModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
 
-  const { version: wordBankVersion } = useWordBank();
   const defaultDailyWords = useMemo(
     () => buildDailyWordList(activeChild, progressMap),
-    [activeChild, progressMap, wordBankVersion]
+    [activeChild, progressMap]
   );
 
   const handleNavigate = (tab: NavTab) => {
@@ -301,21 +305,19 @@ const MeadowBeeShell: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FBFDF7] text-[#1C2B1E]">
+    <div className="min-h-screen flex flex-col bg-[#FBFDF7] dark:bg-[#111A14] text-[#1C2B1E] dark:text-[#F2F7F0] transition-colors duration-200">
       {/* Strict 1-Row, 3-Zone Top Bar Contract (h-14 on mobile, h-16 on desktop) */}
-      <header className="sticky top-0 z-30 bg-[#FBFDF7]/95 backdrop-blur-sm border-b border-[#DCE5D5]">
+      <header className="sticky top-0 z-30 bg-[#FBFDF7]/95 dark:bg-[#111A14]/95 backdrop-blur-sm border-b border-[#DCE5D5] dark:border-[#2D4234]">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 h-14 md:h-16 flex items-center justify-between gap-3 sm:gap-8">
-          {/* Zone 1: Single-line Brand Wordmark + Beuk Studio Attribution */}
+          {/* Zone 1: Brand Medallion + Wordmark + Beuk Studio Attribution */}
           <button
             type="button"
             onClick={() => handleNavigate('daily')}
-            className="inline-flex items-baseline gap-2 group whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2.5 group whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#1C2B1E] group-hover:text-[#C27A0A] transition-colors">
-              MeadowBee
-            </span>
-            {/* Hidden on the narrowest phones so the header never pushes the page sideways. */}
-            <span className="hidden min-[400px]:inline text-[10px] sm:text-[11px] font-medium text-[#516354] border-l border-[#DCE5D5] pl-2">
+            <MeadowBeeLogo variant="header" />
+            {/* Hidden on narrow phones so the header never pushes the page sideways. */}
+            <span className="hidden min-[440px]:inline text-[10px] sm:text-[11px] font-medium text-[#516354] dark:text-[#A9BBA8] border-l border-[#DCE5D5] dark:border-[#2D4234] pl-2.5">
               Part of Beuk Studio
             </span>
           </button>
@@ -334,8 +336,8 @@ const MeadowBeeShell: React.FC = () => {
                   onClick={() => handleNavigate(item.id)}
                   className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isCurrent
-                      ? 'border-[#E09114] text-[#1C2B1E] font-semibold'
-                      : 'border-transparent text-[#516354] hover:text-[#1C2B1E] hover:border-[#DCE5D5]'
+                      ? 'border-[#E09114] dark:border-[#F5B82E] text-[#1C2B1E] dark:text-[#F2F7F0] font-semibold'
+                      : 'border-transparent text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] hover:border-[#DCE5D5] dark:hover:border-[#2D4234]'
                   }`}
                 >
                   {item.label}
@@ -354,7 +356,7 @@ const MeadowBeeShell: React.FC = () => {
                   asmrAudio.playWoodTap(2);
                   setShowHelpModal(true);
                 }}
-                className="w-10 h-10 rounded-xl bg-[#F2F6EC] border border-[#DCE5D5] text-[#516354] hover:text-[#1C2B1E] hover:bg-[#E7EFE0] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
                 <HelpCircle className="w-4 h-4" />
               </button>
@@ -374,7 +376,7 @@ const MeadowBeeShell: React.FC = () => {
                 className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'parent'
                     ? 'bg-[#2A7D4F] text-white'
-                    : 'bg-[#1C2B1E] text-white hover:bg-[#2E4632]'
+                    : 'bg-[#1C2B1E] text-white hover:bg-[#2E4632] dark:bg-[#203025] dark:border dark:border-[#2D4234] dark:text-[#F2F7F0] dark:hover:bg-[#2A3E30]'
                 }`}
               >
                 {activeTab === 'parent' ? (
@@ -438,20 +440,20 @@ const MeadowBeeShell: React.FC = () => {
 
         {/* Guided 3-Bee-Round Revision: Between-Round Transition Card */}
         {!activeGameMode && revisionRun && revisionRun.phase === 'between_rounds' && (
-          <div className="max-w-xl mx-auto bg-white border-2 border-[#E09114] rounded-3xl p-7 sm:p-8 text-center space-y-6">
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FEF5DF] border border-[#EFE0B8] text-[#C27A0A] flex items-center justify-center">
+          <div className="max-w-xl mx-auto bg-white dark:bg-[#18251C] border-2 border-[#E09114] dark:border-[#F5B82E] rounded-3xl p-7 sm:p-8 text-center space-y-6">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-[#C27A0A] dark:text-[#F5B82E] flex items-center justify-center">
               <RotateCw className="w-8 h-8" />
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-bold text-[#2A7D4F]">
+              <div className="text-xs font-bold text-[#2A7D4F] dark:text-[#4ADE80]">
                 Revision Round {revisionRun.currentRoundIndex + 1} of {revisionRun.rounds.length} Complete!
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E]">
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 {REVISION_ROUND_LABELS[revisionRun.rounds[revisionRun.currentRoundIndex]]} Finished!
               </h2>
-              <p className="text-sm text-[#516354]">
-                Next up: <strong className="text-[#1C2B1E]">Round {revisionRun.currentRoundIndex + 2} · {REVISION_ROUND_LABELS[revisionRun.rounds[revisionRun.currentRoundIndex + 1]]}</strong> (running all {revisionRun.wrongCount} Red words first, then {revisionRun.rightCount} Green words).
+              <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">
+                Next up: <strong className="text-[#1C2B1E] dark:text-[#F2F7F0]">Round {revisionRun.currentRoundIndex + 2} · {REVISION_ROUND_LABELS[revisionRun.rounds[revisionRun.currentRoundIndex + 1]]}</strong> (running all {revisionRun.wrongCount} Red words first, then {revisionRun.rightCount} Green words).
               </p>
             </div>
 
@@ -460,15 +462,15 @@ const MeadowBeeShell: React.FC = () => {
               if (!latest) return null;
               return (
                 <div className="grid grid-cols-2 gap-3 text-left">
-                  <div className="p-4 rounded-2xl bg-[#FEF5DF] border border-[#EFE0B8]">
-                    <div className="text-xs font-medium text-[#8A5A0A]">Round Points</div>
-                    <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-0.5">
+                  <div className="p-4 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
+                    <div className="text-xs font-medium text-[#8A5A0A] dark:text-[#FDE68A]">Round Points</div>
+                    <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
                       +{latest.pointsEarned} pts
                     </div>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#E8F5EC] border border-[#C6E5D0]">
-                    <div className="text-xs font-medium text-[#2A7D4F]">Words Completed</div>
-                    <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-0.5">
+                  <div className="p-4 rounded-2xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
+                    <div className="text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">Words Completed</div>
+                    <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
                       {latest.correctCount} / {latest.wordsPracticed}
                     </div>
                   </div>
@@ -491,7 +493,7 @@ const MeadowBeeShell: React.FC = () => {
               <button
                 type="button"
                 onClick={handleExitGame}
-                className="px-4 py-3 min-h-[44px] rounded-xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] text-xs font-semibold hover:bg-[#E7EFE0] cursor-pointer"
+                className="px-4 py-3 min-h-[44px] rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer"
               >
                 Back to Revision List
               </button>
@@ -501,40 +503,40 @@ const MeadowBeeShell: React.FC = () => {
 
         {/* Guided 3-Bee-Round Revision: Final Celebration Card */}
         {!activeGameMode && revisionRun && revisionRun.phase === 'finished' && (
-          <div className="max-w-2xl mx-auto bg-white border-2 border-[#2A7D4F] rounded-3xl p-7 sm:p-9 text-center space-y-6 relative">
+          <div className="max-w-2xl mx-auto bg-white dark:bg-[#18251C] border-2 border-[#2A7D4F] dark:border-[#3EC47C] rounded-3xl p-7 sm:p-9 text-center space-y-6 relative">
             <CelebrationPetals active={true} />
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#E8F5EC] border border-[#C6E5D0] text-[#2A7D4F] flex items-center justify-center">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-[#2A7D4F] dark:text-[#4ADE80] flex items-center justify-center">
               <Sparkles className="w-8 h-8" />
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-bold text-[#2A7D4F]">
+              <div className="text-xs font-bold text-[#2A7D4F] dark:text-[#4ADE80]">
                 MeadowBee · Part of Beuk Studio · All 3 Bee Rounds Conquered!
               </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E]">
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Full Revision Complete, {activeChild.name}!
               </h2>
-              <p className="text-sm text-[#516354] max-w-lg mx-auto">
+              <p className="text-sm text-[#516354] dark:text-[#A9BBA8] max-w-lg mx-auto">
                 You completed Flash Cards, Letter Scramble, and Voice Spelling Bee—tackling your Red words first and locking in your Green words!
               </p>
             </div>
 
             <div className="grid grid-cols-3 gap-3 text-left">
-              <div className="p-4 rounded-2xl bg-[#FEF5DF] border border-[#EFE0B8]">
-                <div className="text-xs font-medium text-[#8A5A0A]">Total Points</div>
-                <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-0.5">
+              <div className="p-4 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
+                <div className="text-xs font-medium text-[#8A5A0A] dark:text-[#FDE68A]">Total Points</div>
+                <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
                   +{revisionRun.completedRounds.reduce((sum, r) => sum + r.pointsEarned, 0)}
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-[#E8F5EC] border border-[#C6E5D0]">
-                <div className="text-xs font-medium text-[#2A7D4F]">Red → Green</div>
-                <div className="font-mono text-2xl font-bold text-[#2A7D4F] tabular-nums mt-0.5">
+              <div className="p-4 rounded-2xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
+                <div className="text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">Red → Green</div>
+                <div className="font-mono text-2xl font-bold text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums mt-0.5">
                   {revisionRun.flippedRedWordIds.length} / {revisionRun.wrongCount}
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-[#F2F6EC] border border-[#DCE5D5]">
-                <div className="text-xs font-medium text-[#516354]">Bee Rounds</div>
-                <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-0.5">
+              <div className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234]">
+                <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">Bee Rounds</div>
+                <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
                   3 / 3
                 </div>
               </div>
@@ -542,14 +544,14 @@ const MeadowBeeShell: React.FC = () => {
 
             <div className="grid sm:grid-cols-3 gap-2.5 text-left">
               {revisionRun.completedRounds.map((r, idx) => (
-                <div key={r.mode} className="p-3 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5]">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C2B1E]">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#2A7D4F]" />
+                <div key={r.mode} className="p-3 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234]">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
                     <span>
                       {idx + 1}. {REVISION_ROUND_LABELS[r.mode]}
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono text-[#516354] tabular-nums mt-1">
+                  <div className="text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums mt-1">
                     {r.correctCount}/{r.wordsPracticed} right · +{r.pointsEarned} pts
                   </div>
                 </div>
@@ -567,7 +569,7 @@ const MeadowBeeShell: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleNavigate('daily')}
-                className="px-5 py-3.5 min-h-[48px] rounded-2xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#E7EFE0] cursor-pointer"
+                className="px-5 py-3.5 min-h-[48px] rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer"
               >
                 Back to Daily Meadow
               </button>
@@ -622,12 +624,14 @@ const MeadowBeeShell: React.FC = () => {
         )}
       </main>
 
-      {/* Quiet, Kid-Safe Footer with Sound Toggle & In-App Install Button */}
-      <footer className="border-t border-[#DCE5D5] bg-[#F2F6EC]/60 mt-8 mb-16 md:mb-0">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#516354]">
-          <div>
-            <strong className="font-display font-bold text-[#1C2B1E]">MeadowBee</strong> · Part of{' '}
-            <strong className="font-semibold text-[#1C2B1E]">Beuk Studio</strong> · Kid-Safe Spelling Bee Practice · {WORD_LIST_SUMMARY}
+      {/* Quiet, Kid-Safe Footer with Day/Night Theme Toggle, Sound Toggle & In-App Install Button */}
+      <footer className="border-t border-[#DCE5D5] dark:border-[#2D4234] bg-[#F2F6EC]/60 dark:bg-[#18251C]/80 mt-8 mb-16 md:mb-0 transition-colors duration-200">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#516354] dark:text-[#A9BBA8]">
+          <div className="flex flex-wrap items-center gap-2">
+            <MeadowBeeLogo variant="footer" />
+            <span>
+              · Part of <strong className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">Beuk Studio</strong> · Kid-Safe Spelling Bee Practice · {WORD_LIST_SUMMARY}
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <PWAInstallButton variant="compact" />
@@ -638,20 +642,54 @@ const MeadowBeeShell: React.FC = () => {
                   asmrAudio.playWoodTap(2);
                   setShowHelpModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 font-semibold text-[#1C2B1E] hover:text-[#2A7D4F] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <HelpCircle className="w-4 h-4 text-[#C27A0A]" />
+                <HelpCircle className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E]" />
                 <span>Help &amp; Guide</span>
+              </button>
+            </Tooltip>
+            <Tooltip
+              content={
+                preference === 'auto'
+                  ? `Auto local-time theme (${periodLabel} · 6am–7pm Day, 7pm–6am Night). Click to switch.`
+                  : `Manual ${preference === 'night' ? 'Night' : 'Day'} theme. Click to cycle Day / Night / Auto.`
+              }
+              position="top"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playWoodTap(2);
+                  cyclePreference();
+                }}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {preference === 'auto' ? (
+                  <>
+                    <Sunrise className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E]" />
+                    <span>Auto · {isNight ? 'Night' : 'Day'}</span>
+                  </>
+                ) : preference === 'night' ? (
+                  <>
+                    <Moon className="w-4 h-4 text-[#F5B82E]" />
+                    <span>Night Theme</span>
+                  </>
+                ) : (
+                  <>
+                    <Sun className="w-4 h-4 text-[#C27A0A]" />
+                    <span>Day Theme</span>
+                  </>
+                )}
               </button>
             </Tooltip>
             <Tooltip content="Toggle gentle wooden clicks, paper flips, and harp chimes" position="top" align="right">
               <button
                 type="button"
                 onClick={toggleSound}
-                className="inline-flex items-center gap-1.5 font-semibold text-[#1C2B1E] hover:text-[#2A7D4F] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {settings.soundEnabled ? (
-                  <Volume2 className="w-4 h-4 text-[#2A7D4F]" />
+                  <Volume2 className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 ) : (
                   <VolumeX className="w-4 h-4 text-[#8A998C]" />
                 )}
@@ -665,7 +703,7 @@ const MeadowBeeShell: React.FC = () => {
       {/* Mobile-First Android Fixed Bottom Tab Bar (Thumb Zone, ≥44x44px hitboxes) */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FBFDF7]/95 backdrop-blur-md border-t border-[#DCE5D5] pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FBFDF7]/95 dark:bg-[#111A14]/95 backdrop-blur-md border-t border-[#DCE5D5] dark:border-[#2D4234] pb-safe"
       >
         <div className="grid grid-cols-5 items-center h-15">
           {navItems.map((item) => {
@@ -676,7 +714,9 @@ const MeadowBeeShell: React.FC = () => {
                 type="button"
                 onClick={() => handleNavigate(item.id)}
                 className={`flex flex-col items-center justify-center min-h-[48px] py-1 transition-colors cursor-pointer ${
-                  isCurrent ? 'text-[#C27A0A]' : 'text-[#516354] hover:text-[#1C2B1E]'
+                  isCurrent
+                    ? 'text-[#C27A0A] dark:text-[#F5B82E]'
+                    : 'text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]'
                 }`}
               >
                 <span className={isCurrent ? 'scale-105 transition-transform' : ''}>{item.icon}</span>
@@ -736,32 +776,32 @@ const MeadowBeeShell: React.FC = () => {
       {/* Celebratory Badge Unlock Modal */}
       {recentBadgeUnlock && (
         <div
-          className="fixed inset-0 z-50 bg-[#1C2B1E]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#1C2B1E]/45 dark:bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={dismissBadgeUnlock}
         >
           <CelebrationPetals active={true} />
           <div
-            className="bg-white border-2 border-[#E09114] rounded-3xl max-w-sm w-full p-7 text-center shadow-2xl relative"
+            className="bg-white dark:bg-[#18251C] border-2 border-[#E09114] dark:border-[#F5B82E] rounded-3xl max-w-sm w-full p-7 text-center shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               aria-label="Close badge celebration"
               onClick={dismissBadgeUnlock}
-              className="absolute top-4 right-4 w-9 h-9 rounded-lg bg-[#F2F6EC] text-[#516354] flex items-center justify-center cursor-pointer"
+              className="absolute top-4 right-4 w-9 h-9 rounded-lg bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] flex items-center justify-center cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
             <div className="flex justify-center mb-4">
               <BadgeMedallion badge={recentBadgeUnlock} unlocked={true} size="lg" />
             </div>
-            <div className="text-xs font-semibold text-[#C27A0A] mb-1">
+            <div className="text-xs font-semibold text-[#C27A0A] dark:text-[#F5B82E] mb-1">
               New Meadow Badge Unlocked!
             </div>
-            <h3 className="font-display text-2xl font-extrabold text-[#1C2B1E] mb-2">
+            <h3 className="font-display text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2">
               {recentBadgeUnlock.title}
             </h3>
-            <p className="text-sm text-[#516354] mb-6">{recentBadgeUnlock.description}</p>
+            <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mb-6">{recentBadgeUnlock.description}</p>
             <button
               type="button"
               onClick={dismissBadgeUnlock}
@@ -779,11 +819,13 @@ const MeadowBeeShell: React.FC = () => {
 export default function App() {
   return (
     <ErrorBoundary>
-      <FamilyProvider>
-        <FamilyGate>
-          <MeadowBeeShell />
-        </FamilyGate>
-      </FamilyProvider>
+      <ThemeProvider>
+        <FamilyProvider>
+          <FamilyGate>
+            <MeadowBeeShell />
+          </FamilyGate>
+        </FamilyProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

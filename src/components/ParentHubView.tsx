@@ -36,8 +36,6 @@ import { WordFileDropzone } from './PersonalListImportModal';
 import { PWAInstallButton } from './PWAControls';
 import { HelpTip, Tooltip } from './Tooltip';
 
-import { useWordBank } from '../hooks/useWordBank';
-import { OfficialListNotice } from './OfficialListNotice';
 function getLast7DateKeys(): { key: string; label: string }[] {
   const days: { key: string; label: string }[] = [];
   const weekdayFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
@@ -130,9 +128,8 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   );
 
   const selectedProgressMap = allProgressByChild[activeChild.id] || {};
-  const { version: wordBankVersion } = useWordBank();
   const selectedSessions = allSessionsByChild[activeChild.id] || [];
-  const tierCounts = useMemo(() => getTierCounts(), [wordBankVersion]);
+  const tierCounts = useMemo(() => getTierCounts(), []);
 
   // Compute Parent Dashboard Analytics
   const analytics = useMemo(() => {
@@ -320,30 +317,30 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   return (
     <div className="space-y-8">
       {/* Top Parent Hub Header & Cloud Sync Banner */}
-      <section className="bg-white border border-[#DCE5D5] rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
-          <div className="text-xs font-medium text-[#516354] mb-1">
+          <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
             MeadowBee · Part of Beuk Studio · Parent Hub &amp; Cloud Sync
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E]">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
             Progress Overview for {activeChild.name}
           </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           {user ? (
-            <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#E8F5EC] border border-[#C6E5D0]">
-              <Cloud className="w-4 h-4 text-[#2A7D4F]" />
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
+              <Cloud className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
               <div className="text-xs">
-                <div className="font-semibold text-[#1C2B1E]">
+                <div className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
                   {cloudSyncing ? 'Syncing family data...' : 'Cloud Sync Active'}
                 </div>
-                <div className="text-[#516354]">{user.email}</div>
+                <div className="text-[#516354] dark:text-[#A9BBA8]">{user.email}</div>
               </div>
               <button
                 type="button"
                 onClick={() => void signOutParent()}
-                className="ml-2 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#C6E5D0] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FBFDF7] cursor-pointer"
+                className="ml-2 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#18251C] border border-[#C6E5D0] dark:border-[#28543C] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23] cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Sign Out</span>
@@ -354,9 +351,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               <button
                 type="button"
                 onClick={() => void signInWithGoogle()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C2B1E] text-white text-xs font-semibold hover:bg-[#2C4230] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] text-xs font-semibold hover:bg-[#2C4230] dark:hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <CloudOff className="w-4 h-4 text-[#F5B82E]" />
+                <CloudOff className="w-4 h-4 text-[#F5B82E] dark:text-[#1C2B1E]" />
                 <span>Sign In with Google for Cloud Sync</span>
               </button>
             </Tooltip>
@@ -373,7 +370,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       </section>
 
       {authError && (
-        <div className="p-4 rounded-xl bg-[#FCECE8] border border-[#F2C3B7] text-xs text-[#7F2D1D]">
+        <div className="p-4 rounded-xl bg-[#FCECE8] dark:bg-[#331B18] border border-[#F2C3B7] dark:border-[#66332B] text-xs text-[#7F2D1D] dark:text-[#FCA5A5]">
           {authError}
         </div>
       )}
@@ -381,7 +378,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       {syncError && (
         <div
           role="status"
-          className="p-4 rounded-xl bg-[#FEF5DF] border border-[#EFE0B8] text-xs text-[#5C3D05] flex items-center justify-between gap-3"
+          className="p-4 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-xs text-[#5C3D05] flex items-center justify-between gap-3"
         >
           <span>{syncError}</span>
           <button
@@ -398,7 +395,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5">
-            <h2 className="font-display text-lg font-bold text-[#1C2B1E]">Kid Accounts</h2>
+            <h2 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">Kid Accounts</h2>
             <HelpTip
               align="left"
               text="Create and manage individual accounts for each child. Set an optional 4-digit Kid Passcode so siblings keep their own spelling points and collectibles private."
@@ -411,9 +408,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 setShowAddForm((v) => !v);
                 setEditingChildId(null);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F2F6EC] border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#E7EFE0] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer"
             >
-              <UserPlus className="w-3.5 h-3.5 text-[#2A7D4F]" />
+              <UserPlus className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
               <span>Add Kid Account</span>
             </button>
           </Tooltip>
@@ -428,26 +425,26 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               <div
                 key={child.id}
                 onClick={() => selectChild(child.id)}
-                className={`p-4 rounded-2xl border bg-white cursor-pointer transition-colors flex items-center justify-between gap-3 ${
-                  isSelected ? 'border-2 border-[#2A7D4F]' : 'border-[#DCE5D5] hover:border-[#B6C7AC]'
+                className={`p-4 rounded-2xl border bg-white dark:bg-[#18251C] cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+                  isSelected ? 'border-2 border-[#2A7D4F]' : 'border-[#DCE5D5] dark:border-[#2D4234] hover:border-[#B6C7AC] dark:hover:border-[#496953]'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <ChildAvatarIcon avatarId={child.avatarId} size="md" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-display font-bold text-base text-[#1C2B1E] truncate">
+                      <span className="font-display font-bold text-base text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
                         {child.name} · Age {child.age}
                       </span>
                       {hasPin && (
                         <Tooltip content="Protected with a 4-digit Kid Passcode">
-                          <span className="text-[#C27A0A]">
+                          <span className="text-[#C27A0A] dark:text-[#F5B82E]">
                             <Lock className="w-3.5 h-3.5" />
                           </span>
                         </Tooltip>
                       )}
                     </div>
-                    <div className="text-xs text-[#516354] font-mono tabular-nums truncate">
+                    <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums truncate">
                       {child.points.toLocaleString()} pts · {TIER_META[child.activeTier].shortLabel} · {cRank.name}
                     </div>
                   </div>
@@ -461,7 +458,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                         e.stopPropagation();
                         openEditChild(child);
                       }}
-                      className="w-8 h-8 rounded-lg text-[#516354] hover:text-[#2A7D4F] hover:bg-[#E8F5EC] flex items-center justify-center cursor-pointer"
+                      className="w-8 h-8 rounded-lg text-[#516354] dark:text-[#A9BBA8] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] hover:bg-[#E8F5EC] dark:hover:bg-[#1C3D2C] flex items-center justify-center cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -495,7 +492,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                         className={`h-8 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
                           confirmDeleteChildId === child.id
                             ? 'px-2 bg-[#D95B43] text-white text-[11px] font-semibold'
-                            : 'w-8 text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8]'
+                            : 'w-8 text-[#7B8B7D] dark:text-[#8CA38D] hover:text-[#D95B43] dark:hover:text-[#F27E66] hover:bg-[#FCECE8] dark:hover:bg-[#44231E]'
                         }`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -513,50 +510,50 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         {editingChildId && (
           <form
             onSubmit={(e) => void handleSaveEditChild(e)}
-            className="bg-[#FBFDF7] border-2 border-[#2A7D4F]/35 rounded-2xl p-5 space-y-4"
+            className="bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#2A7D4F]/35 rounded-2xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="font-display text-sm font-bold text-[#1C2B1E]">
+              <div className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Edit Kid Account: {editName}
               </div>
               <button
                 type="button"
                 aria-label="Cancel editing kid account"
                 onClick={() => setEditingChildId(null)}
-                className="w-7 h-7 rounded-lg bg-white border border-[#DCE5D5] text-[#516354] flex items-center justify-center cursor-pointer"
+                className="w-7 h-7 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
               <div>
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Kid’s Name</label>
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Kid’s Name</label>
                 <input
                   type="text"
                   required
                   maxLength={40}
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Age</label>
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Age</label>
                 <input
                   type="number"
                   min={3}
                   max={18}
                   value={editAge}
                   onChange={(e) => setEditAge(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-sm font-mono"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Avatar</label>
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Avatar</label>
                 <select
                   value={editAvatar}
                   onChange={(e) => setEditAvatar(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-sm"
                 >
                   {CHILD_AVATARS.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -566,11 +563,11 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Bee Tier</label>
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Bee Tier</label>
                 <select
                   value={editTier}
                   onChange={(e) => setEditTier(e.target.value as BeeTier)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-sm"
                 >
                   <option value="one_bee">One Bee</option>
                   <option value="two_bee">Two Bee</option>
@@ -579,7 +576,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               </div>
               <div>
                 <div className="flex items-center gap-1 mb-1">
-                  <label className="text-xs font-semibold text-[#1C2B1E]">Kid Passcode</label>
+                  <label className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">Kid Passcode</label>
                   <HelpTip text="Optional 4-digit code for this child. Leave blank for instant tap-in." />
                 </div>
                 <input
@@ -589,7 +586,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   value={editKidPin}
                   onChange={(e) => setEditKidPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   placeholder="None"
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm font-mono text-center"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-sm font-mono text-center"
                 />
               </div>
               <div className="flex items-center gap-2">
@@ -597,7 +594,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   aria-label="Daily word goal"
                   value={editGoal}
                   onChange={(e) => setEditGoal(Number(e.target.value) as 5 | 10 | 15)}
-                  className="px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-sm font-mono"
+                  className="px-2.5 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-sm font-mono"
                 >
                   <option value={5}>5/day</option>
                   <option value={10}>10/day</option>
@@ -618,10 +615,10 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         {showAddForm && (
           <form
             onSubmit={(e) => void handleCreateChild(e)}
-            className="bg-white border border-[#DCE5D5] rounded-2xl p-5 grid sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end"
+            className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 grid sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end"
           >
             <div>
-              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Child’s Name</label>
+              <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Child’s Name</label>
               <input
                 type="text"
                 required
@@ -629,28 +626,28 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="e.g., Leo"
-                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Age</label>
+              <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Age</label>
               <input
                 type="number"
                 min={3}
                 max={18}
                 value={newAge}
                 onChange={(e) => setNewAge(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Avatar</label>
+              <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Avatar</label>
               <select
                 value={newAvatar}
                 onChange={(e) => setNewAvatar(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm"
               >
                 {CHILD_AVATARS.map((a) => (
                   <option key={a.id} value={a.id}>
@@ -661,11 +658,11 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Starting Tier</label>
+              <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Starting Tier</label>
               <select
                 value={newTier}
                 onChange={(e) => setNewTier(e.target.value as BeeTier)}
-                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm"
               >
                 <option value="one_bee">One Bee (Beginner)</option>
                 <option value="two_bee">Two Bee (Intermediate)</option>
@@ -675,7 +672,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
             <div>
               <div className="flex items-center gap-1 mb-1">
-                <label className="text-xs font-semibold text-[#1C2B1E]">Kid Passcode</label>
+                <label className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">Kid Passcode</label>
                 <HelpTip text="Optional 4-digit passcode so this child logs into their own locker." />
               </div>
               <input
@@ -685,7 +682,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 value={newKidPin}
                 onChange={(e) => setNewKidPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                 placeholder="Optional"
-                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono text-center"
+                className="w-full px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm font-mono text-center"
               />
             </div>
 
@@ -694,7 +691,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 aria-label="Daily word goal"
                 value={newGoal}
                 onChange={(e) => setNewGoal(Number(e.target.value) as 5 | 10 | 15)}
-                className="px-2.5 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-sm font-mono"
+                className="px-2.5 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm font-mono"
               >
                 <option value={5}>5/day</option>
                 <option value={10}>10/day</option>
@@ -715,50 +712,50 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
       {/* 5 Glanceable KPI Metrics (Tabular Numerals) */}
       <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4">
-          <div className="text-xs text-[#516354] font-medium">Spelling Points</div>
-          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-medium">Spelling Points</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
             {activeChild.points.toLocaleString()}
           </div>
-          <div className="text-xs text-[#C27A0A] mt-1">{rank.name}</div>
+          <div className="text-xs text-[#C27A0A] dark:text-[#F5B82E] mt-1">{rank.name}</div>
         </div>
 
-        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4">
-          <div className="text-xs text-[#516354] font-medium">Words Mastered</div>
-          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-medium">Words Mastered</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
             {analytics.masteredTotal}
           </div>
-          <div className="text-xs text-[#516354] mt-1 tabular-nums">
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
             of {TOTAL_WORD_COUNT.toLocaleString()} words
           </div>
         </div>
 
-        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4">
-          <div className="text-xs text-[#516354] font-medium">Overall Accuracy</div>
-          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-medium">Overall Accuracy</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
             {analytics.accuracyPct}%
           </div>
-          <div className="text-xs text-[#516354] mt-1 tabular-nums">
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
             {analytics.totalAttempts} total attempts
           </div>
         </div>
 
-        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4">
-          <div className="text-xs text-[#516354] font-medium">Daily Streak</div>
-          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-medium">Daily Streak</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
             {activeChild.streakDays}d
           </div>
-          <div className="text-xs text-[#516354] mt-1 tabular-nums">
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
             {activeChild.unlockedBadgeIds.length} badges unlocked
           </div>
         </div>
 
-        <div className="bg-white border border-[#DCE5D5] rounded-2xl p-4 col-span-2 md:col-span-1">
-          <div className="text-xs text-[#516354] font-medium">Weekly Practice</div>
-          <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 col-span-2 md:col-span-1">
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-medium">Weekly Practice</div>
+          <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
             {analytics.weeklyMinutes} min
           </div>
-          <div className="text-xs text-[#516354] mt-1 tabular-nums">
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
             {selectedSessions.length} logged rounds
           </div>
         </div>
@@ -767,17 +764,17 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       {/* Two-Column Analytics: 7-Day Points Chart + Tier Mastery */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* 7-Day Points & Words Chart */}
-        <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6">
+        <div className="lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6">
           <div className="flex items-center justify-between mb-5">
             <div>
-              <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+              <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 7-Day Spelling Points Activity
               </h3>
-              <p className="text-xs text-[#516354]">
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
                 Points earned per day by {activeChild.name} across all mini-games
               </p>
             </div>
-            <span className="font-mono text-xs text-[#516354] tabular-nums">
+            <span className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8] tabular-nums">
               Goal: {activeChild.dailyGoal} words/day
             </span>
           </div>
@@ -787,19 +784,19 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               const heightPct = day.points > 0 ? Math.max(12, Math.round((day.points / maxDayPoints) * 100)) : 6;
               return (
                 <div key={day.key} className="flex flex-col items-center justify-end h-full gap-2">
-                  <span className="font-mono text-[11px] font-semibold text-[#516354] tabular-nums">
+                  <span className="font-mono text-[11px] font-semibold text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                     {day.points > 0 ? `+${day.points}` : '0'}
                   </span>
                   <div className="w-full max-w-[38px] flex-1 flex items-end">
                     <div
                       className={`w-full rounded-t-lg transition-all duration-300 ${
-                        day.points > 0 ? 'bg-[#E09114]' : 'bg-[#EDF3E7]'
+                        day.points > 0 ? 'bg-[#E09114]' : 'bg-[#EDF3E7] dark:bg-[#24362A]'
                       }`}
                       style={{ height: `${heightPct}%` }}
                       title={`${day.label}: ${day.points} pts, ${day.words} words`}
                     />
                   </div>
-                  <span className="text-xs font-medium text-[#516354]">{day.label}</span>
+                  <span className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">{day.label}</span>
                 </div>
               );
             })}
@@ -807,12 +804,12 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
 
         {/* Tier Mastery & Daily Goal Settings */}
-        <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-6 flex flex-col justify-between gap-6">
+        <div className="lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 flex flex-col justify-between gap-6">
           <div>
-            <h3 className="font-display text-lg font-bold text-[#1C2B1E] mb-1">
+            <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">
               Tier Progress
             </h3>
-            <p className="text-xs text-[#516354] mb-4">
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mb-4">
               Mastery across One, Two & Three Bee tiers
             </p>
 
@@ -825,12 +822,12 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 return (
                   <div key={tier}>
                     <div className="flex items-center justify-between text-xs mb-1">
-                      <span className="font-semibold text-[#1C2B1E]">{meta.label}</span>
-                      <span className="font-mono text-[#516354] tabular-nums">
+                      <span className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">{meta.label}</span>
+                      <span className="font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                         {count} / {total.toLocaleString()} ({pct}%)
                       </span>
                     </div>
-                    <div className="w-full h-2.5 bg-[#EDF3E7] rounded-full overflow-hidden">
+                    <div className="w-full h-2.5 bg-[#EDF3E7] dark:bg-[#24362A] rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-300"
                         style={{ width: `${Math.max(count > 0 ? 2 : 0, pct)}%`, backgroundColor: meta.accentColor }}
@@ -843,12 +840,12 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           </div>
 
           {/* Child Daily Goal & Active Tier Quick Controls */}
-          <div className="pt-4 border-t border-[#EDF3E7] flex flex-wrap items-center justify-between gap-3">
+          <div className="pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-semibold text-[#1C2B1E]">Daily Word Goal</div>
-              <div className="text-[11px] text-[#516354]">Adjust how many words appear each day</div>
+              <div className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">Daily Word Goal</div>
+              <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">Adjust how many words appear each day</div>
             </div>
-            <div className="inline-flex gap-1 p-1 bg-[#F2F6EC] rounded-xl border border-[#DCE5D5]">
+            <div className="inline-flex gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] rounded-xl border border-[#DCE5D5] dark:border-[#2D4234]">
               {([5, 10, 15] as const).map((goal) => (
                 <Tooltip
                   key={goal}
@@ -859,8 +856,8 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                     onClick={() => void updateChildProfile(activeChild.id, { dailyGoal: goal })}
                     className={`px-3 py-1 rounded-lg font-mono text-xs font-semibold cursor-pointer ${
                       activeChild.dailyGoal === goal
-                        ? 'bg-white text-[#1C2B1E] shadow-xs'
-                        : 'text-[#516354]'
+                        ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs'
+                        : 'text-[#516354] dark:text-[#A9BBA8]'
                     }`}
                   >
                     {goal}
@@ -874,27 +871,27 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
       {/* Tricky Words Table + Parent PIN & Merriam-Webster Reference */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 bg-white border border-[#DCE5D5] rounded-2xl p-6">
+        <div className="lg:col-span-8 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+              <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Words to Practice Together
               </h3>
-              <p className="text-xs text-[#516354]">
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
                 Tricky or in-progress words — pin any word into {activeChild.name}’s Daily List
               </p>
             </div>
           </div>
 
           {analytics.trickyWords.length === 0 ? (
-            <div className="py-10 text-center text-sm text-[#516354] bg-[#FBFDF7] rounded-xl border border-[#EDF3E7]">
+            <div className="py-10 text-center text-sm text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7] dark:bg-[#131E16] rounded-xl border border-[#EDF3E7] dark:border-[#24362A]">
               No tricky words logged yet. As {activeChild.name} practices in Voice Bee or Letter Scramble, words needing review will appear here automatically.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#DCE5D5] text-xs font-semibold text-[#516354]">
+                  <tr className="border-b border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#516354] dark:text-[#A9BBA8]">
                     <th className="py-2.5 pr-4">Word</th>
                     <th className="py-2.5 px-3">Tier</th>
                     <th className="py-2.5 px-3 text-right">Accuracy</th>
@@ -902,20 +899,20 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                     <th className="py-2.5 pl-3 text-right">Daily Focus</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDF3E7] text-sm">
+                <tbody className="divide-y divide-[#EDF3E7] dark:divide-[#24362A] text-sm">
                   {analytics.trickyWords.map((wp) => {
                     const acc = Math.round((wp.correctCount / Math.max(1, wp.attempts)) * 100);
                     const isPinned = activeChild.focusWordIds.includes(wp.wordId);
                     return (
-                      <tr key={wp.wordId} className="hover:bg-[#FBFDF7]">
-                        <td className="py-3 pr-4 font-display font-bold text-[#1C2B1E]">{wp.word}</td>
-                        <td className="py-3 px-3 text-xs text-[#516354]">
+                      <tr key={wp.wordId} className="hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23]">
+                        <td className="py-3 pr-4 font-display font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">{wp.word}</td>
+                        <td className="py-3 px-3 text-xs text-[#516354] dark:text-[#A9BBA8]">
                           {TIER_META[wp.tier].shortLabel}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-[#1C2B1E]">
+                        <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-[#1C2B1E] dark:text-[#F2F7F0]">
                           {acc}%
                         </td>
-                        <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-[#516354]">
+                        <td className="py-3 px-3 text-right font-mono text-xs tabular-nums text-[#516354] dark:text-[#A9BBA8]">
                           {wp.attempts}
                         </td>
                         <td className="py-3 pl-3 text-right">
@@ -931,8 +928,8 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                               onClick={() => void toggleFocusWord(activeChild.id, wp.wordId)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                                 isPinned
-                                  ? 'bg-[#FEF5DF] text-[#8A5A0A] border border-[#EFE0B8]'
-                                  : 'bg-[#F2F6EC] text-[#1C2B1E] hover:bg-[#E7EFE0]'
+                                  ? 'bg-[#FEF5DF] dark:bg-[#2E2514] text-[#8A5A0A] dark:text-[#FDE68A] border border-[#EFE0B8] dark:border-[#5A461C]'
+                                  : 'bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F]'
                               }`}
                             >
                               <Star className="w-3 h-3" fill={isPinned ? 'currentColor' : 'none'} />
@@ -953,9 +950,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         <div className="lg:col-span-4 space-y-4">
           <form
             onSubmit={(e) => void handleSaveParentName(e)}
-            className="bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-3"
+            className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-3"
           >
-            <div className="flex items-center justify-between gap-2 text-[#1C2B1E]">
+            <div className="flex items-center justify-between gap-2 text-[#1C2B1E] dark:text-[#F2F7F0]">
               <h3 className="font-display text-base font-bold">Parent Account Name</h3>
               <HelpTip
                 align="right"
@@ -969,28 +966,28 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 value={parentNameDraft}
                 onChange={(e) => setParentNameDraft(e.target.value)}
                 placeholder="e.g., Mom & Dad"
-                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-xs"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-xs"
               />
               <button
                 type="submit"
                 disabled={!parentNameDraft.trim()}
-                className="px-3.5 py-2 rounded-xl bg-[#1C2B1E] text-white text-xs font-semibold hover:bg-[#2C4230] disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                className="px-3.5 py-2 rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] text-xs font-semibold hover:bg-[#2C4230] dark:hover:bg-[#FBBF24] disabled:opacity-45 cursor-pointer whitespace-nowrap"
               >
                 Save
               </button>
             </div>
             {parentNameSaved && (
-              <div className="text-xs font-medium text-[#2A7D4F]">Parent name saved.</div>
+              <div className="text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">Parent name saved.</div>
             )}
           </form>
 
           <form
             onSubmit={(e) => void handleSavePin(e)}
-            className="bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-3"
+            className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-3"
           >
-            <div className="flex items-center justify-between gap-2 text-[#1C2B1E]">
+            <div className="flex items-center justify-between gap-2 text-[#1C2B1E] dark:text-[#F2F7F0]">
               <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#2A7D4F]" />
+                <KeyRound className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 <h3 className="font-display text-base font-bold">Parent Gate PIN</h3>
               </div>
               <HelpTip
@@ -998,7 +995,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 text="Protects Parent Hub settings, Kid Account deletion, and Real-World Reward approvals from accidental taps."
               />
             </div>
-            <p className="text-xs text-[#516354]">
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
               Change the 4-digit code used to unlock the Parent Hub from kid mode.
             </p>
             <div className="flex items-center gap-2">
@@ -1008,7 +1005,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 maxLength={4}
                 value={pinDraft}
                 onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                className="w-28 px-3 py-2 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] font-mono text-base tracking-widest text-center"
+                className="w-28 px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] font-mono text-base tracking-widest text-center"
               />
               <button
                 type="submit"
@@ -1019,15 +1016,15 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               </button>
             </div>
             {pinSavedMsg && (
-              <div className="text-xs font-medium text-[#2A7D4F]">PIN updated and synced.</div>
+              <div className="text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">PIN updated and synced.</div>
             )}
           </form>
 
-          <div className="bg-[#F2F6EC] border border-[#DCE5D5] rounded-2xl p-5 space-y-2">
-            <h3 className="font-display text-sm font-bold text-[#1C2B1E]">
+          <div className="bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 space-y-2">
+            <h3 className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
               About the Word List
             </h3>
-            <p className="text-xs text-[#516354] leading-relaxed">
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
               {OFFICIAL_LIST_INFO ? (
                 <>
                   MeadowBee includes the official {OFFICIAL_LIST_INFO.year} <em>Words of the Champions</em> list:{' '}
@@ -1044,15 +1041,14 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 </>
               )}
             </p>
-            <OfficialListNotice />
-            <p className="text-xs text-[#516354] leading-relaxed">
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
               Official study words (the School Spelling Bee Study List and <em>Words of the Champions</em>) come from Scripps, with Merriam-Webster Unabridged as the official dictionary. Check with your child’s school which list their bee uses.
             </p>
             <a
               href="https://spellingbee.com/resources"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F6899] hover:underline pt-1 mr-4"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline pt-1 mr-4"
             >
               <span>Scripps study resources</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -1061,7 +1057,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               href="https://unabridged.merriam-webster.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F6899] hover:underline pt-1"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline pt-1"
             >
               <span>Visit Merriam-Webster Unabridged</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -1072,11 +1068,11 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
       {/* Custom School Spelling Lists Builder & Manager */}
       <section className="grid lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-5">
+        <div className="lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-[#1C2B1E]">
-                <BookOpen className="w-4 h-4 text-[#2A7D4F]" />
+              <div className="flex items-center gap-2 text-[#1C2B1E] dark:text-[#F2F7F0]">
+                <BookOpen className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 <h3 className="font-display text-lg font-bold">
                   Custom School Spelling Lists
                 </h3>
@@ -1085,7 +1081,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   text="Upload a .CSV or .TXT file or paste weekly teacher spelling lists here (up to 100 words). Lists over 10 words auto-split into bite-sized 10-word Mini Rounds—100% offline with zero AI latency."
                 />
               </div>
-              <p className="text-xs text-[#516354] mt-0.5">
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5">
                 Import CSV/TXT files or paste up to 100 words for one child or all kids — ready instantly in Voice Bee, Flash Cards, and Scramble.
               </p>
             </div>
@@ -1093,7 +1089,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               <button
                 type="button"
                 onClick={resetSchoolListForm}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F2F6EC] border border-[#DCE5D5] text-xs font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>Cancel Edit</span>
@@ -1103,11 +1099,11 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
           <form
             onSubmit={(e) => void handleSaveSchoolList(e)}
-            className="space-y-4 p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5]"
+            className="space-y-4 p-4 rounded-2xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234]"
           >
             <div className="grid sm:grid-cols-12 gap-3">
               <div className="sm:col-span-5">
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">
                   List Title
                 </label>
                 <input
@@ -1117,17 +1113,17 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   value={listTitle}
                   onChange={(e) => setListTitle(e.target.value)}
                   placeholder="e.g., Grade 3 · Week 14 Test"
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs"
                 />
               </div>
               <div className="sm:col-span-4">
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">
                   Assign To
                 </label>
                 <select
                   value={listChildId}
                   onChange={(e) => setListChildId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs"
                 >
                   <option value="all">All Kids</option>
                   {childrenList.map((c) => (
@@ -1138,14 +1134,14 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 </select>
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">
                   Test Date (Optional)
                 </label>
                 <input
                   type="date"
                   value={listTestDate}
                   onChange={(e) => setListTestDate(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono"
+                  className="w-full px-2.5 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-mono"
                 />
               </div>
             </div>
@@ -1162,10 +1158,10 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-1">
-                <label className="text-xs font-semibold text-[#1C2B1E]">
+                <label className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
                   Spelling Words (CSV, TXT, comma, or new line · up to {MAX_CUSTOM_LIST_WORDS} words)
                 </label>
-                <span className="font-mono text-[11px] text-[#516354] tabular-nums">
+                <span className="font-mono text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                   {parsedSchoolPreview.items.length}/{MAX_CUSTOM_LIST_WORDS} words
                 </span>
               </div>
@@ -1174,30 +1170,30 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 value={listWordsRaw}
                 onChange={(e) => setListWordsRaw(e.target.value)}
                 placeholder={'photosynthesis, chlorophyll, habitat\nOR CSV columns: word, hint\nnecessary, 1 collar and 2 sleeves'}
-                className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono leading-relaxed resize-y"
+                className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-mono leading-relaxed resize-y"
               />
               {parsedSchoolPreview.items.length > 0 && (
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#516354]">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#516354] dark:text-[#A9BBA8]">
                   <span className="font-mono tabular-nums">
-                    <strong className="text-[#2A7D4F]">
+                    <strong className="text-[#2A7D4F] dark:text-[#4ADE80]">
                       {parsedSchoolPreview.matchedDictionaryCount}
                     </strong>{' '}
                     matched built-in words ·{' '}
-                    <strong className="text-[#C27A0A]">
+                    <strong className="text-[#C27A0A] dark:text-[#F5B82E]">
                       {parsedSchoolPreview.enrichedOfflineCount}
                     </strong>{' '}
                     auto-generated (unverified)
                     {parsedSchoolPreview.items.length > MINI_ROUND_SIZE && (
                       <>
                         {' '}·{' '}
-                        <strong className="text-[#1C2B1E]">
+                        <strong className="text-[#1C2B1E] dark:text-[#F2F7F0]">
                           {Math.ceil(parsedSchoolPreview.items.length / MINI_ROUND_SIZE)} mini rounds of {MINI_ROUND_SIZE}
                         </strong>
                       </>
                     )}
                   </span>
                   {parsedSchoolPreview.truncatedCount > 0 ? (
-                    <span className="text-[#C27A0A] font-medium">
+                    <span className="text-[#C27A0A] dark:text-[#F5B82E] font-medium">
                       Kept first {MAX_CUSTOM_LIST_WORDS} ({parsedSchoolPreview.truncatedCount} extra trimmed)
                     </span>
                   ) : (
@@ -1209,7 +1205,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-medium text-[#516354]">Sample lists:</span>
+                <span className="text-[11px] font-medium text-[#516354] dark:text-[#A9BBA8]">Sample lists:</span>
                 {[
                   {
                     label: 'Science Week (8 words)',
@@ -1232,7 +1228,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                       setListTitle(tpl.title);
                       setListWordsRaw(tpl.words);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-[#DCE5D5] text-[11px] font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] hover:border-[#EFE0B8] transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[11px] font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] hover:border-[#EFE0B8] dark:hover:border-[#7A5D24] transition-colors cursor-pointer"
                   >
                     + {tpl.label}
                   </button>
@@ -1250,25 +1246,25 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
             </div>
 
             {listSavedBanner && (
-              <div className="text-xs font-semibold text-[#2A7D4F]">{listSavedBanner}</div>
+              <div className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">{listSavedBanner}</div>
             )}
           </form>
         </div>
 
         {/* Saved Custom School & Personal Spelling Lists */}
-        <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-4">
+        <div className="lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-4">
           <div>
-            <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+            <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
               Active School &amp; Personal Lists ({customWordLists.length})
             </h3>
-            <p className="text-xs text-[#516354] mt-0.5">
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5">
               Includes parent-assigned school lists and personal CSV/TXT lists kids imported on their own profile.
             </p>
           </div>
 
           {customWordLists.length === 0 ? (
-            <div className="py-10 px-4 text-center text-xs text-[#516354] bg-[#FBFDF7] rounded-xl border border-[#EDF3E7] space-y-1.5">
-              <div className="font-semibold text-[#1C2B1E]">No school or personal lists yet</div>
+            <div className="py-10 px-4 text-center text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7] dark:bg-[#131E16] rounded-xl border border-[#EDF3E7] dark:border-[#24362A] space-y-1.5">
+              <div className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">No school or personal lists yet</div>
               <p>
                 Upload a CSV/TXT file or paste this week’s words on the left—or try a 1-click sample list to preview how kids study offline.
               </p>
@@ -1287,21 +1283,21 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                     key={list.id}
                     className={`p-4 rounded-xl border transition-colors space-y-2 ${
                       editingListId === list.id
-                        ? 'bg-[#FEF5DF]/60 border-[#E09114]'
-                        : 'bg-[#FBFDF7] border-[#DCE5D5]'
+                        ? 'bg-[#FEF5DF]/60 dark:bg-[#2E2514]/75 border-[#E09114]'
+                        : 'bg-[#FBFDF7] dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="font-display font-bold text-sm text-[#1C2B1E] truncate">
+                        <div className="font-display font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
                           {list.title}
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#516354] font-mono tabular-nums mt-0.5">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums mt-0.5">
                           <span>{list.words.length} words</span>
                           {roundCount > 1 && (
                             <>
                               <span>·</span>
-                              <span className="text-[#2A7D4F] font-semibold">
+                              <span className="text-[#2A7D4F] dark:text-[#4ADE80] font-semibold">
                                 {roundCount} rounds
                               </span>
                             </>
@@ -1309,13 +1305,13 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                           <span>·</span>
                           <span>{assignedLabel}</span>
                           <span>·</span>
-                          <span className={list.createdBy === 'kid' ? 'text-[#1F6899] font-semibold' : ''}>
+                          <span className={list.createdBy === 'kid' ? 'text-[#1F6899] dark:text-[#7DD3FC] font-semibold' : ''}>
                             {originLabel}
                           </span>
                           {list.testDate && (
                             <>
                               <span>·</span>
-                              <span className="inline-flex items-center gap-1 text-[#C27A0A]">
+                              <span className="inline-flex items-center gap-1 text-[#C27A0A] dark:text-[#F5B82E]">
                                 <Calendar className="w-3 h-3" />
                                 {list.testDate}
                               </span>
@@ -1341,7 +1337,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                                 'text/csv;charset=utf-8'
                               );
                             }}
-                            className="w-8 h-8 rounded-lg text-[#516354] hover:text-[#1F6899] hover:bg-[#EAF4FB] flex items-center justify-center cursor-pointer"
+                            className="w-8 h-8 rounded-lg text-[#516354] dark:text-[#A9BBA8] hover:text-[#1F6899] dark:hover:text-[#7DD3FC] hover:bg-[#EAF4FB] dark:hover:bg-[#1C3649] flex items-center justify-center cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
                           </button>
@@ -1351,7 +1347,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                             type="button"
                             aria-label={`Edit ${list.title}`}
                             onClick={() => startEditSchoolList(list)}
-                            className="w-8 h-8 rounded-lg text-[#516354] hover:text-[#2A7D4F] hover:bg-[#E8F5EC] flex items-center justify-center cursor-pointer"
+                            className="w-8 h-8 rounded-lg text-[#516354] dark:text-[#A9BBA8] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] hover:bg-[#E8F5EC] dark:hover:bg-[#1C3D2C] flex items-center justify-center cursor-pointer"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -1364,14 +1360,14 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                               if (editingListId === list.id) resetSchoolListForm();
                               void deleteCustomWordList(list.id);
                             }}
-                            className="w-8 h-8 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center cursor-pointer"
+                            className="w-8 h-8 rounded-lg text-[#7B8B7D] dark:text-[#8CA38D] hover:text-[#D95B43] dark:hover:text-[#F27E66] hover:bg-[#FCECE8] dark:hover:bg-[#44231E] flex items-center justify-center cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </Tooltip>
                       </div>
                     </div>
-                    <div className="text-xs text-[#516354] leading-relaxed line-clamp-2">
+                    <div className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed line-clamp-2">
                       {list.words.map((w) => w.word).join(' · ')}
                     </div>
                   </div>
@@ -1384,16 +1380,16 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
       {/* Family Real-World Rewards Manager & Child Redemption Queue */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-5">
+        <div className="lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-[#1C2B1E]">
+              <div className="flex items-center gap-2 text-[#1C2B1E] dark:text-[#F2F7F0]">
                 <Gift className="w-4 h-4 text-[#E09114]" />
                 <h3 className="font-display text-lg font-bold">
                   Family Real-World Rewards Store
                 </h3>
               </div>
-              <p className="text-xs text-[#516354] mt-0.5">
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5">
                 Create custom real-world prizes kids can redeem with their earned Spelling Points.
               </p>
             </div>
@@ -1401,10 +1397,10 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
           <form
             onSubmit={(e) => void handleAddReward(e)}
-            className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] items-end"
+            className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-4 rounded-2xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] items-end"
           >
             <div className="sm:col-span-5">
-              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Reward Title</label>
+              <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Reward Title</label>
               <input
                 type="text"
                 required
@@ -1412,11 +1408,11 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 value={rewardTitle}
                 onChange={(e) => setRewardTitle(e.target.value)}
                 placeholder="e.g., Pick Sunday Pancake Toppings"
-                className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs"
               />
             </div>
             <div className="sm:col-span-3">
-              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Points Cost</label>
+              <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Points Cost</label>
               <input
                 type="number"
                 min={10}
@@ -1424,15 +1420,15 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 step={10}
                 value={rewardCost}
                 onChange={(e) => setRewardCost(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-mono"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Icon</label>
+              <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Icon</label>
               <select
                 value={rewardIcon}
                 onChange={(e) => setRewardIcon(e.target.value as ParentRewardIcon)}
-                className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                className="w-full px-2.5 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs"
               >
                 <option value="star">Star</option>
                 <option value="slime">Slime</option>
@@ -1460,10 +1456,10 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 value={rewardDesc}
                 onChange={(e) => setRewardDesc(e.target.value)}
                 placeholder="Optional cozy description (shown in your child's Rewards Vault)"
-                className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs"
               />
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <span className="text-[11px] font-medium text-[#516354]">Quick-fill ideas:</span>
+                <span className="text-[11px] font-medium text-[#516354] dark:text-[#A9BBA8]">Quick-fill ideas:</span>
                 {[
                   {
                     label: 'DIY Slime Kit (250 pts)',
@@ -1496,7 +1492,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                       setRewardCost(idea.cost);
                       setRewardIcon(idea.icon);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-[#DCE5D5] text-[11px] font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] hover:border-[#EFE0B8] transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[11px] font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] hover:border-[#EFE0B8] dark:hover:border-[#7A5D24] transition-colors cursor-pointer"
                   >
                     + {idea.label}
                   </button>
@@ -1505,15 +1501,15 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
             </div>
           </form>
 
-          <div className="divide-y divide-[#EDF3E7]">
+          <div className="divide-y divide-[#EDF3E7] dark:divide-[#24362A]">
             {customRewards.map((r) => (
               <div key={r.id} className="py-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="font-display font-bold text-sm text-[#1C2B1E] truncate">
+                  <div className="font-display font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
                     {r.title}
                   </div>
-                  <div className="text-xs text-[#516354] truncate">
-                    <span className="font-mono font-semibold text-[#C27A0A] tabular-nums">
+                  <div className="text-xs text-[#516354] dark:text-[#A9BBA8] truncate">
+                    <span className="font-mono font-semibold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
                       {r.costPoints} pts
                     </span>
                     {r.description ? ` · ${r.description}` : ''}
@@ -1524,7 +1520,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                     type="button"
                     aria-label={`Remove ${r.title}`}
                     onClick={() => void deleteParentReward(r.id)}
-                    className="w-8 h-8 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-lg text-[#7B8B7D] dark:text-[#8CA38D] hover:text-[#D95B43] dark:hover:text-[#F27E66] hover:bg-[#FCECE8] dark:hover:bg-[#44231E] flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -1535,18 +1531,18 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
 
         {/* Pending Child Redemption Requests Queue */}
-        <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-4">
+        <div className="lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-4">
           <div>
-            <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+            <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
               Pending Reward Requests ({pendingClaims.length})
             </h3>
-            <p className="text-xs text-[#516354] mt-0.5">
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5">
               Approve when delivered, or refund to return points back to your child’s balance.
             </p>
           </div>
 
           {pendingClaims.length === 0 ? (
-            <div className="py-8 px-4 text-center text-xs text-[#516354] bg-[#FBFDF7] rounded-xl border border-[#EDF3E7]">
+            <div className="py-8 px-4 text-center text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7] dark:bg-[#131E16] rounded-xl border border-[#EDF3E7] dark:border-[#24362A]">
               No pending requests right now. When {activeChild.name} redeems a family reward in the Rewards Vault, it will show up here for approval.
             </div>
           ) : (
@@ -1554,13 +1550,13 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               {pendingClaims.map((claim) => (
                 <div
                   key={claim.id}
-                  className="p-4 rounded-xl bg-[#FEF5DF]/60 border border-[#EFE0B8] space-y-3"
+                  className="p-4 rounded-xl bg-[#FEF5DF]/60 dark:bg-[#2E2514]/75 border border-[#EFE0B8] dark:border-[#5A461C] space-y-3"
                 >
                   <div>
-                    <div className="text-xs font-semibold text-[#8A5A0A]">
+                    <div className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A]">
                       {claim.childName} requested · {claim.costPoints} pts
                     </div>
-                    <div className="font-display text-base font-bold text-[#1C2B1E]">
+                    <div className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                       {claim.rewardTitle}
                     </div>
                   </div>
@@ -1579,7 +1575,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                       <button
                         type="button"
                         onClick={() => void resolveRewardClaim(claim.id, 'refunded')}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#DCE5D5] text-[#516354] text-xs font-semibold hover:bg-[#F2F6EC] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8] text-xs font-semibold hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Refund Points</span>

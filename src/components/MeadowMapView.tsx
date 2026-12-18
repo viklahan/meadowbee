@@ -121,38 +121,38 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
         </div>
       )}
       {/* Top Adventure Header & Frontier CTA */}
-      <section className="bg-white border border-[#DCE5D5] rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
-          <div className="text-xs font-medium text-[#516354]">
+          <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
             MeadowBee · Part of Beuk Studio · {activeChild.name}’s Storybook Adventure · 12 Stages · 3 Boss Rounds
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] text-balance">
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] text-balance">
             Meadow Spelling Adventure Map
           </h1>
-          <p className="text-sm text-[#516354] leading-relaxed">
+          <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
             Earn at least 1 Golden Star on each stepping stone to open the next stage. Conquer each chapter’s Boss Bee round to claim bonus Spelling Points and rare Treasure Chest gifts!
           </p>
         </div>
 
         <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
-          <div className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-[#FEF5DF] border border-[#EFE0B8]">
+          <div className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
             <Tooltip content="Score 60% for 1★, 80% for 2★, or 100% for 3★ on every stage">
               <div className="flex items-center gap-2">
                 <Star className="w-5 h-5 text-[#E09114]" fill="currentColor" />
                 <div>
-                  <div className="font-mono text-lg font-bold text-[#1C2B1E] tabular-nums leading-none">
+                  <div className="font-mono text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums leading-none">
                     {stats.totalStars} / {MEADOW_STAGES.length * 3}
                   </div>
-                  <div className="text-[11px] text-[#8A5A0A] mt-0.5">Golden Stars</div>
+                  <div className="text-[11px] text-[#8A5A0A] dark:text-[#FDE68A] mt-0.5">Golden Stars</div>
                 </div>
               </div>
             </Tooltip>
             <div className="h-8 w-px bg-[#EFE0B8]" />
             <div>
-              <div className="font-mono text-lg font-bold text-[#1C2B1E] tabular-nums leading-none">
+              <div className="font-mono text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums leading-none">
                 {stats.clearedCount} / {MEADOW_STAGES.length}
               </div>
-              <div className="text-[11px] text-[#8A5A0A] mt-0.5">Stages Cleared</div>
+              <div className="text-[11px] text-[#8A5A0A] dark:text-[#FDE68A] mt-0.5">Stages Cleared</div>
             </div>
           </div>
 
@@ -179,25 +179,25 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
           return (
             <section
               key={chapter.name}
-              className="bg-white border border-[#DCE5D5] rounded-3xl p-5 sm:p-7 space-y-6"
+              className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-5 sm:p-7 space-y-6"
             >
               {/* Chapter Title Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#EDF3E7]">
+              <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#EDF3E7] dark:border-[#24362A]">
                 <div>
                   <div className="text-xs font-semibold mb-1" style={{ color: chapter.accent }}>
                     Chapter {chapterIdx + 1} · {chapter.tierLabel}
                   </div>
-                  <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">{chapter.name}</h2>
-                  <p className="text-xs text-[#516354] mt-0.5">{chapter.tagline}</p>
+                  <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">{chapter.name}</h2>
+                  <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5">{chapter.tagline}</p>
                 </div>
 
-                <div className="flex items-center gap-2 text-xs font-mono text-[#516354] tabular-nums">
+                <div className="flex items-center gap-2 text-xs font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                   <Star className="w-4 h-4 text-[#E09114]" fill={chapterStars > 0 ? 'currentColor' : 'none'} />
                   <span>
                     {chapterStars} / {chapterStages.length * 3} Stars
                   </span>
                   {!chapterUnlocked && (
-                    <span className="inline-flex items-center gap-1 ml-2 text-[#7B8B7D]">
+                    <span className="inline-flex items-center gap-1 ml-2 text-[#7B8B7D] dark:text-[#8CA38D]">
                       <Lock className="w-3.5 h-3.5" />
                       <span>Clear previous Boss</span>
                     </span>
@@ -210,7 +210,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
                 {/* Connecting horizontal path line on desktop */}
                 <div
                   aria-hidden="true"
-                  className="hidden md:block absolute top-14 left-12 right-12 h-1.5 rounded-full bg-[#EDF3E7]"
+                  className="hidden md:block absolute top-14 left-12 right-12 h-1.5 rounded-full bg-[#EDF3E7] dark:bg-[#24362A]"
                 />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 relative">
@@ -232,10 +232,10 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
                           className={`group text-left rounded-2xl p-4 border transition-all duration-150 min-h-[168px] flex flex-col justify-between ${
                             unlocked
                               ? isFrontier
-                                ? 'bg-[#FEF5DF]/70 border-2 border-[#E09114] shadow-[0_6px_18px_rgba(224,145,20,0.14)] hover:-translate-y-0.5 cursor-pointer'
+                                ? 'bg-[#FEF5DF]/70 dark:bg-[#2E2514]/80 border-2 border-[#E09114] shadow-[0_6px_18px_rgba(224,145,20,0.14)] hover:-translate-y-0.5 cursor-pointer'
                                 : stage.isBoss
-                                ? 'bg-[#FFF9EB] border-[#E5C97B] hover:border-[#E09114] hover:-translate-y-0.5 cursor-pointer'
-                                : 'bg-[#FBFDF7] border-[#DCE5D5] hover:border-[#2A7D4F] hover:-translate-y-0.5 cursor-pointer'
+                                ? 'bg-[#FFF9EB] border-[#E5C97B] dark:border-[#7A5D24] hover:border-[#E09114] hover:-translate-y-0.5 cursor-pointer'
+                                : 'bg-[#FBFDF7] dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234] hover:border-[#2A7D4F] dark:hover:border-[#4ADE80] hover:-translate-y-0.5 cursor-pointer'
                               : 'bg-[#F5F7F2] border-[#E4EBDF] opacity-70 cursor-not-allowed'
                           }`}
                         >
@@ -244,12 +244,12 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
                             <div
                               className={`w-11 h-11 rounded-2xl flex items-center justify-center font-display font-extrabold text-base shrink-0 ${
                                 !unlocked
-                                  ? 'bg-[#E6ECE1] text-[#7B8B7D]'
+                                  ? 'bg-[#E6ECE1] text-[#7B8B7D] dark:text-[#8CA38D]'
                                   : stage.isBoss
                                   ? 'bg-[#E09114] text-white'
                                   : stars >= 1
                                   ? 'bg-[#2A7D4F] text-white'
-                                  : 'bg-white border-2 border-[#E09114] text-[#C27A0A]'
+                                  : 'bg-white dark:bg-[#18251C] border-2 border-[#E09114] text-[#C27A0A] dark:text-[#F5B82E]'
                               }`}
                             >
                               {!unlocked ? (
@@ -279,26 +279,26 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
 
                           {/* Stage Title & Metadata */}
                           <div className="mt-3">
-                            <div className="text-[11px] font-semibold text-[#516354]">
+                            <div className="text-[11px] font-semibold text-[#516354] dark:text-[#A9BBA8]">
                               {stage.isBoss ? `Stage ${stage.number} · Boss Bee Round` : `Stage ${stage.number}`}
                             </div>
-                            <div className="font-display text-base font-bold text-[#1C2B1E] leading-snug mt-0.5">
+                            <div className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0] leading-snug mt-0.5">
                               {stage.title}
                             </div>
                           </div>
 
                           {/* Bottom Reward / Action Cue */}
-                          <div className="mt-3 pt-2.5 border-t border-[#E6EFE0] flex items-center justify-between text-[11px] font-mono text-[#516354] tabular-nums">
+                          <div className="mt-3 pt-2.5 border-t border-[#E6EFE0] flex items-center justify-between text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                             <span>
                               {stage.wordCount} words · +{stage.firstClearBonus} pts
                             </span>
                             <span
                               className={`font-sans font-semibold ${
                                 !unlocked
-                                  ? 'text-[#7B8B7D]'
+                                  ? 'text-[#7B8B7D] dark:text-[#8CA38D]'
                                   : isFrontier
-                                  ? 'text-[#C27A0A]'
-                                  : 'text-[#2A7D4F]'
+                                  ? 'text-[#C27A0A] dark:text-[#F5B82E]'
+                                  : 'text-[#2A7D4F] dark:text-[#4ADE80]'
                               }`}
                             >
                               {!unlocked ? 'Locked' : stars > 0 ? 'Replay' : 'Start'}
@@ -306,7 +306,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
                           </div>
 
                           {bossGift && (
-                            <div className="mt-2 text-[11px] font-medium text-[#8A5A0A] flex items-center gap-1">
+                            <div className="mt-2 text-[11px] font-medium text-[#8A5A0A] dark:text-[#FDE68A] flex items-center gap-1">
                               <Trophy className="w-3 h-3 shrink-0" />
                               <span className="truncate">Gift: {bossGift.name}</span>
                             </div>
@@ -325,23 +325,23 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
       {/* Stage Launch Sheet Modal */}
       {selectedStage && (
         <div
-          className="fixed inset-0 z-50 bg-[#1C2B1E]/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#1C2B1E]/45 dark:bg-black/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setSelectedStage(null)}
         >
           <div
-            className="bg-white border border-[#DCE5D5] rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto"
+            className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-t-3xl sm:rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Mobile Drag Handle */}
-            <div className="sm:hidden w-10 h-1.5 rounded-full bg-[#DCE5D5] mx-auto mb-4" />
+            <div className="sm:hidden w-10 h-1.5 rounded-full bg-[#DCE5D5] dark:bg-[#2D4234] mx-auto mb-4" />
 
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
-                <div className="text-xs font-semibold text-[#C27A0A] mb-1">
+                <div className="text-xs font-semibold text-[#C27A0A] dark:text-[#F5B82E] mb-1">
                   {selectedStage.chapter} · {TIER_META[selectedStage.tier].label} ·{' '}
                   {selectedStage.isBoss ? 'Boss Bee Round' : `Stage ${selectedStage.number}`}
                 </div>
-                <h3 className="font-display text-2xl font-extrabold text-[#1C2B1E]">
+                <h3 className="font-display text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
                   {selectedStage.title}
                 </h3>
               </div>
@@ -349,21 +349,21 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
                 type="button"
                 aria-label="Close stage sheet"
                 onClick={() => setSelectedStage(null)}
-                className="w-10 h-10 rounded-xl bg-[#F2F6EC] text-[#516354] hover:text-[#1C2B1E] flex items-center justify-center shrink-0 cursor-pointer"
+                className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-sm text-[#516354] leading-relaxed mb-5">
+            <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed mb-5">
               {selectedStage.description}
             </p>
 
             {/* Stage Rewards & Star Goals */}
-            <div className="p-4 rounded-2xl bg-[#F2F6EC] border border-[#DCE5D5] space-y-2 mb-5 text-xs text-[#516354]">
+            <div className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] space-y-2 mb-5 text-xs text-[#516354] dark:text-[#A9BBA8]">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#1C2B1E]">Stage Words &amp; First-Clear Bonus</span>
-                <span className="font-mono font-bold text-[#C27A0A] tabular-nums">
+                <span className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">Stage Words &amp; First-Clear Bonus</span>
+                <span className="font-mono font-bold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
                   {selectedStage.wordCount} words · +{selectedStage.firstClearBonus} pts
                 </span>
               </div>
@@ -372,7 +372,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
                 <span className="font-mono tabular-nums">1★ ≥ 60% · 2★ ≥ 80% · 3★ = 100%</span>
               </div>
               {selectedStage.bossGiftId && (
-                <div className="flex items-center gap-1.5 pt-1 text-[#2A7D4F] font-semibold">
+                <div className="flex items-center gap-1.5 pt-1 text-[#2A7D4F] dark:text-[#4ADE80] font-semibold">
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>
                     Boss Clear Gift: {getDigitalGiftById(selectedStage.bossGiftId)?.name} (Free for your Treasure Chest!)
@@ -383,7 +383,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
 
             {/* Choose Game Mode for this Stage */}
             <div className="mb-6">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1C2B1E] mb-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2.5">
                 <span>Choose how to play this stage</span>
                 <HelpTip
                   align="left"
@@ -409,15 +409,15 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
                     }}
                     className={`p-3 rounded-xl border text-left transition-colors min-h-[68px] cursor-pointer ${
                       selectedMode === m.id
-                        ? 'bg-[#FEF5DF] border-2 border-[#E09114] text-[#1C2B1E]'
-                        : 'bg-[#FBFDF7] border-[#DCE5D5] text-[#516354] hover:border-[#B6C7AC]'
+                        ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-2 border-[#E09114] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                        : 'bg-[#FBFDF7] dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8] hover:border-[#B6C7AC] dark:hover:border-[#496953]'
                     }`}
                   >
-                    <div className="text-[#C27A0A] mb-1">{m.icon}</div>
-                    <div className="font-display text-xs font-bold text-[#1C2B1E] whitespace-nowrap">
+                    <div className="text-[#C27A0A] dark:text-[#F5B82E] mb-1">{m.icon}</div>
+                    <div className="font-display text-xs font-bold text-[#1C2B1E] dark:text-[#F2F7F0] whitespace-nowrap">
                       {m.label}
                     </div>
-                    <div className="text-[10px] text-[#516354]">{m.sub}</div>
+                    <div className="text-[10px] text-[#516354] dark:text-[#A9BBA8]">{m.sub}</div>
                   </button>
                 ))}
               </div>

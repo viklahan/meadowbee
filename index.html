@@ -8,8 +8,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="MeadowBee" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/assets/aistudio/MeadowBee_ee884594.png" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/MeadowBee_ee884594.png" />
     <title>MeadowBee — from Beuk Studio · Kids Spelling Bee & Family Progress</title>
     <meta
       name="description"
@@ -28,8 +28,22 @@
       href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('meadowbee_theme_v1') || 'auto';
+          var hour = new Date().getHours();
+          var isNight = pref === 'night' || (pref === 'auto' && (hour >= 19 || hour < 6));
+          if (isNight) {
+            document.documentElement.classList.add('dark');
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute('content', '#111A14');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#FBFDF7] text-[#1C2B1E] antialiased selection:bg-[#FDE68A] selection:text-[#1C2B1E]">
+  <body class="bg-[#FBFDF7] dark:bg-[#111A14] text-[#1C2B1E] dark:text-[#F2F7F0] antialiased selection:bg-[#FDE68A] selection:text-[#1C2B1E] dark:selection:bg-[#F5B82E]/35 dark:selection:text-[#F2F7F0]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

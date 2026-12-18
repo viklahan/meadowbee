@@ -120,13 +120,13 @@ export const Tooltip: React.FC<TooltipProps> = ({
         id={id}
         role="tooltip"
         style={bubbleStyle}
-        className={`pointer-events-none absolute z-50 ${posClasses} w-max max-w-[min(240px,calc(100vw-16px))] rounded-xl bg-[#1C2B1E] text-[#FBFDF7] border border-[#2F4633] px-3 py-1.5 text-[11px] font-medium leading-snug text-center shadow-lg invisible opacity-0 transition-[opacity,visibility] duration-150 group-hover/tip:visible group-hover/tip:opacity-100 group-has-[:focus-visible]/tip:visible group-has-[:focus-visible]/tip:opacity-100`}
+        className={`pointer-events-none absolute z-50 ${posClasses} w-max max-w-[min(240px,calc(100vw-16px))] rounded-xl bg-[#1C2B1E] dark:bg-[#24382A] text-[#FBFDF7] border border-[#2F4633] dark:border-[#3E5A46] px-3 py-1.5 text-[11px] font-medium leading-snug text-center shadow-lg invisible opacity-0 transition-[opacity,visibility] duration-150 group-hover/tip:visible group-hover/tip:opacity-100 group-has-[:focus-visible]/tip:visible group-has-[:focus-visible]/tip:opacity-100`}
       >
         {content}
         <span
           aria-hidden="true"
           style={arrowStyle}
-          className={`absolute w-2 h-2 bg-[#1C2B1E] border-[#2F4633] rotate-45 ${arrowClasses}`}
+          className={`absolute w-2 h-2 bg-[#1C2B1E] dark:bg-[#24382A] border-[#2F4633] dark:border-[#3E5A46] rotate-45 ${arrowClasses}`}
         />
       </span>
     </span>
@@ -188,7 +188,7 @@ export const HelpTip: React.FC<HelpTipProps> = ({
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#516354] hover:text-[#2A7D4F] hover:bg-[#E8F5EC] transition-colors cursor-pointer"
+        className="w-6 h-6 rounded-full inline-flex items-center justify-center text-[#516354] dark:text-[#A9BBA8] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] hover:bg-[#E8F5EC] dark:hover:bg-[#1C3D2C] transition-colors cursor-pointer"
       >
         <HelpCircle className="w-3.5 h-3.5" />
       </button>
@@ -196,7 +196,7 @@ export const HelpTip: React.FC<HelpTipProps> = ({
         ref={bubbleRef}
         role="tooltip"
         style={bubbleStyle}
-        className={`absolute z-50 ${posClasses} w-60 max-w-[calc(100vw-16px)] rounded-xl bg-[#1C2B1E] text-[#FBFDF7] border border-[#2F4633] px-3.5 py-2.5 text-[11px] font-medium leading-relaxed text-left shadow-xl transition-[opacity,scale] duration-150 ${
+        className={`absolute z-50 ${posClasses} w-60 max-w-[calc(100vw-16px)] rounded-xl bg-[#1C2B1E] dark:bg-[#24382A] text-[#FBFDF7] border border-[#2F4633] dark:border-[#3E5A46] px-3.5 py-2.5 text-[11px] font-medium leading-relaxed text-left shadow-xl transition-[opacity,scale] duration-150 ${
           open
             ? 'opacity-100 scale-100 pointer-events-auto'
             : 'opacity-0 scale-95 pointer-events-none group-hover/helptip:opacity-100 group-hover/helptip:scale-100 group-focus-within/helptip:opacity-100 group-focus-within/helptip:scale-100'

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type { BeeTier, CustomWordList, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
+import { MeadowBeeLogo } from './MeadowBeeLogo';
 import { buildDailyWordList, getTierCounts, TOTAL_WORD_COUNT } from '../data/wordBank';
 import { ASSETS, COMEBACK_MASTERY_BONUS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
@@ -130,19 +131,14 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Sunny Storybook Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#DCE5D5] bg-white">
+      <section className="relative overflow-hidden rounded-3xl border border-[#DCE5D5] dark:border-[#2D4234] bg-white dark:bg-[#18251C]">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* Left Content */}
           <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-between gap-6">
             <div>
               {/* Title Page Brand Lockup */}
-              <div className="mb-5 pb-4 border-b border-[#EDF3E7]">
-                <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#1C2B1E] leading-none">
-                  MeadowBee
-                </h1>
-                <p className="text-sm font-medium text-[#516354] mt-1.5">
-                  — from Beuk Studio
-                </p>
+              <div className="mb-5 pb-4 border-b border-[#EDF3E7] dark:border-[#24362A]">
+                <MeadowBeeLogo variant="title" as="h1" subtitle="— from Beuk Studio" />
               </div>
 
               {/* Child switcher & clean inline metadata (Zero-pill discipline) */}
@@ -150,11 +146,11 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                 <div className="flex items-center gap-3">
                   <ChildAvatarIcon avatarId={activeChild.avatarId} size="md" />
                   <div>
-                    <div className="text-xs font-medium text-[#516354]">
+                    <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
                       Active Speller · {activeTierMeta.label} · {TOTAL_WORD_COUNT.toLocaleString()} Practice Words
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className="font-display text-lg font-bold text-[#1C2B1E]">
+                      <span className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                         Hi, {activeChild.name}!
                       </span>
                       <Tooltip content="Switch Kid Account, add a sibling, or sign in as a Parent">
@@ -164,7 +160,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                             asmrAudio.playWoodTap(2);
                             onOpenAccounts();
                           }}
-                          className="text-xs font-semibold text-[#2A7D4F] bg-[#F2F6EC] border border-[#DCE5D5] hover:bg-[#E7EFE0] rounded-lg px-2.5 py-1 cursor-pointer transition-colors"
+                          className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] rounded-lg px-2.5 py-1 cursor-pointer transition-colors"
                         >
                           Switch Account
                         </button>
@@ -178,10 +174,10 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                 </div>
               </div>
 
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1C2B1E] leading-[1.15] text-balance mb-3">
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1C2B1E] dark:text-[#F2F7F0] leading-[1.15] text-balance mb-3">
                 Ready to spell your sunny daily words?
               </h2>
-              <p className="text-base text-[#516354] max-w-xl leading-relaxed">
+              <p className="text-base text-[#516354] dark:text-[#A9BBA8] max-w-xl leading-relaxed">
                 Listen to pronunciation, uncover each word’s history, hear it in a sentence, and earn Spelling Points for every correct word.
               </p>
             </div>
@@ -209,9 +205,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                     asmrAudio.playPaperFlip();
                     onStartMode('flashcards', dailyWords);
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-3.5 min-h-[50px] rounded-2xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#E7EFE0] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-5 py-3.5 min-h-[50px] rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Layers className="w-4 h-4 text-[#2A7D4F]" />
+                  <Layers className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
                   <span>Flash Cards</span>
                 </button>
               </Tooltip>
@@ -223,9 +219,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                     asmrAudio.playWoodTap(3);
                     onStartMode('scramble', dailyWords);
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-3.5 min-h-[50px] rounded-2xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#E7EFE0] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 px-5 py-3.5 min-h-[50px] rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Puzzle className="w-4 h-4 text-[#C27A0A]" />
+                  <Puzzle className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E]" />
                   <span>Letter Scramble</span>
                 </button>
               </Tooltip>
@@ -233,7 +229,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
           </div>
 
           {/* Right Storybook Illustration Split */}
-          <div className="lg:col-span-5 relative min-h-[240px] lg:min-h-full bg-[#FEF5DF]">
+          <div className="lg:col-span-5 relative min-h-[240px] lg:min-h-full bg-[#FEF5DF] dark:bg-[#2E2514]">
             <StorybookImage
               src={ASSETS.heroBackdrop}
               alt="Sunlit storybook wildflower meadow with beehive under flowering apple tree"
@@ -241,9 +237,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               fallbackLabel="Sunny Storybook Meadow"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#1C2B1E]/65 via-transparent to-transparent flex items-end p-5">
-              <div className="flex items-center gap-3 bg-white/95 backdrop-blur-sm rounded-2xl p-3 border border-[#EFE0B8] w-full">
+              <div className="flex items-center gap-3 bg-white/95 dark:bg-[#18251C]/95 backdrop-blur-sm rounded-2xl p-3 border border-[#EFE0B8] dark:border-[#5A461C] w-full">
                 <div className="relative w-12 h-12 shrink-0 animate-float-gentle">
-                  <div className="w-12 h-12 rounded-full overflow-hidden border border-[#E09114] bg-[#FEF5DF]">
+                  <div className="w-12 h-12 rounded-full overflow-hidden border border-[#E09114] bg-[#FEF5DF] dark:bg-[#2E2514]">
                     <StorybookImage
                       src={ASSETS.mascotZinnia}
                       alt="Zinnia Bee"
@@ -257,11 +253,11 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="font-display text-sm font-bold text-[#1C2B1E]">
+                  <div className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                     Zinnia Bee’s Tip
                   </div>
-                  <p className="text-xs text-[#516354] leading-snug">
-                    Finish today’s {activeChild.dailyGoal} words for a <span className="font-mono font-bold text-[#C27A0A]">+50 pt</span> bouquet bonus!
+                  <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-snug">
+                    Finish today’s {activeChild.dailyGoal} words for a <span className="font-mono font-bold text-[#C27A0A] dark:text-[#F5B82E]">+50 pt</span> bouquet bonus!
                   </p>
                 </div>
               </div>
@@ -273,30 +269,30 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
       {/* Full-Width 4-Column Kid Progress & Points Strip */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Tooltip content="Earn +10 to +30 points for every correct spelling, plus streak multipliers!" className="w-full">
-          <div className="w-full p-5 rounded-2xl bg-white border border-[#DCE5D5]">
-            <div className="flex items-center justify-between text-xs font-medium text-[#516354] mb-1">
+          <div className="w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
               <span>Spelling Points</span>
               <Star className="w-4 h-4 text-[#E09114]" />
             </div>
-            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] tabular-nums">
+            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
               {activeChild.points.toLocaleString()}
             </div>
-            <div className="text-xs text-[#2A7D4F] font-medium mt-1 tabular-nums">
+            <div className="text-xs text-[#2A7D4F] dark:text-[#4ADE80] font-medium mt-1 tabular-nums">
               +{activeChild.todayPoints} earned today
             </div>
           </div>
         </Tooltip>
 
         <Tooltip content="Complete all daily words to unlock a +50 pt Daily Bouquet Bonus!" className="w-full">
-          <div className="w-full p-5 rounded-2xl bg-white border border-[#DCE5D5]">
-            <div className="flex items-center justify-between text-xs font-medium text-[#516354] mb-1">
+          <div className="w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
               <span>Today’s Bouquet</span>
-              <Sparkles className="w-4 h-4 text-[#2A7D4F]" />
+              <Sparkles className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
             </div>
-            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] tabular-nums">
+            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
               {Math.min(completedTodayCount, activeChild.dailyGoal)} / {activeChild.dailyGoal}
             </div>
-            <div className="w-full h-2 bg-[#EDF3E7] rounded-full overflow-hidden mt-2">
+            <div className="w-full h-2 bg-[#EDF3E7] dark:bg-[#24362A] rounded-full overflow-hidden mt-2">
               <div
                 className="h-full bg-[#2A7D4F] rounded-full transition-all duration-300"
                 style={{ width: `${dailyPct}%` }}
@@ -306,36 +302,36 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
         </Tooltip>
 
         <Tooltip content="Practice at least one word each day to keep your sunny streak growing" className="w-full">
-          <div className="w-full p-5 rounded-2xl bg-white border border-[#DCE5D5]">
-            <div className="flex items-center justify-between text-xs font-medium text-[#516354] mb-1">
+          <div className="w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
               <span>Meadow Streak</span>
-              <Flame className="w-4 h-4 text-[#D95B43]" />
+              <Flame className="w-4 h-4 text-[#D95B43] dark:text-[#F27E66]" />
             </div>
-            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] tabular-nums">
+            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
               {activeChild.streakDays} {activeChild.streakDays === 1 ? 'day' : 'days'}
             </div>
-            <div className="text-xs text-[#516354] mt-1 tabular-nums">
+            <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
               Best combo: {activeChild.bestCombo} in a row
             </div>
           </div>
         </Tooltip>
 
         <Tooltip content="Level up your Meadow Rank from Clover Sprout to Meadow Champion as points grow" className="w-full">
-          <div className="w-full p-5 rounded-2xl bg-white border border-[#DCE5D5]">
-            <div className="flex items-center justify-between text-xs font-medium text-[#516354] mb-1">
+          <div className="w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+            <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
               <span>Meadow Rank</span>
-              <Award className="w-4 h-4 text-[#1F6899]" />
+              <Award className="w-4 h-4 text-[#1F6899] dark:text-[#7DD3FC]" />
             </div>
-            <div className="font-display text-xl font-bold text-[#1C2B1E] truncate">
+            <div className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
               {rank.name}
             </div>
-            <div className="w-full h-2 bg-[#FEF5DF] rounded-full overflow-hidden mt-2">
+            <div className="w-full h-2 bg-[#FEF5DF] dark:bg-[#2E2514] rounded-full overflow-hidden mt-2">
               <div
                 className="h-full bg-[#E09114] rounded-full transition-all duration-300"
                 style={{ width: `${rankProgressPct}%` }}
               />
             </div>
-            <div className="text-xs text-[#516354] mt-1 tabular-nums">
+            <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
               {rank.nextPoints ? `${rank.nextPoints - activeChild.points} pts to next rank` : 'Top Meadow Rank!'}
             </div>
           </div>
@@ -346,12 +342,12 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
       <section className="space-y-4">
         <div className="grid gap-4 lg:grid-cols-12">
           {/* Kid Answer Revision List & 3-Round Start Revision Card */}
-          <div className="lg:col-span-5 bg-white border border-[#DCE5D5] rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col justify-between gap-4">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#E09114]" />
-                  <h2 className="font-display text-lg font-bold text-[#1C2B1E]">
+                  <h2 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                     {activeChild.name}’s Revision List
                   </h2>
                   <HelpTip
@@ -359,22 +355,22 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                     text="Every spelling answer is saved here—Red for wrong answers, Green for clean spellings. Tap Start Revision to run Red words first, then Green words across all 3 Bee Rounds!"
                   />
                 </div>
-                <span className="font-mono text-xs font-semibold text-[#9A5F08] tabular-nums">
+                <span className="font-mono text-xs font-semibold text-[#9A5F08] dark:text-[#FDE68A] tabular-nums">
                   +{COMEBACK_MASTERY_BONUS} pt Red→Green
                 </span>
               </div>
 
               {revisionItems.length === 0 ? (
-                <p className="text-xs text-[#516354] leading-relaxed">
+                <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
                   Practice any word to start building your personal Revision List! Every wrong answer lands in Red with an instant offline Memory Trick.
                 </p>
               ) : (
-                <p className="text-xs text-[#516354] leading-relaxed">
-                  <strong className="font-mono text-[#A63A24] tabular-nums">
+                <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                  <strong className="font-mono text-[#A63A24] dark:text-[#FCA5A5] tabular-nums">
                     {redRevisionCount} Red (wrong)
                   </strong>{' '}
                   ·{' '}
-                  <strong className="font-mono text-[#2A7D4F] tabular-nums">
+                  <strong className="font-mono text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums">
                     {greenRevisionCount} Green (right)
                   </strong>
                   . Start Revision runs all Red words first, then Green words across Flash Cards, Letter Scramble, and Voice Bee!
@@ -405,7 +401,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenHoneycombReview}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#FEF5DF] border border-[#EFE0B8] text-[#8A5A0A] font-display font-bold text-xs hover:bg-[#FBEBC2] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-[#8A5A0A] dark:text-[#FDE68A] font-display font-bold text-xs hover:bg-[#FBEBC2] transition-colors cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>
@@ -418,11 +414,11 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
           </div>
 
           {/* My Personal & School Spelling Lists (CSV / TXT Import up to 100 words) */}
-          <div className="lg:col-span-7 bg-white border border-[#DCE5D5] rounded-2xl p-5 space-y-3.5">
+          <div className="lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4 text-[#2A7D4F]" />
-                <h2 className="font-display text-lg font-bold text-[#1C2B1E]">
+                <BookOpen className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                <h2 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                   My Personal &amp; School Lists
                 </h2>
                 <HelpTip
@@ -445,9 +441,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
             </div>
 
             {assignedSchoolLists.length === 0 ? (
-              <div className="p-4 rounded-xl bg-[#FBFDF7] border border-dashed border-[#C9D8C0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="text-xs text-[#516354] leading-relaxed">
-                  <strong className="text-[#1C2B1E]">Bring your own word list!</strong> Upload a{' '}
+              <div className="p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-dashed border-[#C9D8C0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                  <strong className="text-[#1C2B1E] dark:text-[#F2F7F0]">Bring your own word list!</strong> Upload a{' '}
                   <code className="font-mono">.csv</code> or <code className="font-mono">.txt</code> file—or paste up to 100 words—and MeadowBee auto-splits them into 10-word Mini Rounds offline.
                 </div>
                 <button
@@ -457,7 +453,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                     setEditingPersonalList(null);
                     setShowImportModal(true);
                   }}
-                  className="px-3.5 py-2 min-h-[38px] rounded-xl bg-white border border-[#DCE5D5] text-[#1C2B1E] text-xs font-semibold hover:bg-[#F2F6EC] cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-3.5 py-2 min-h-[38px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] text-xs font-semibold hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Create First List
                 </button>
@@ -480,17 +476,17 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                   return (
                     <div
                       key={list.id}
-                      className={`p-4 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] flex flex-col justify-between gap-3 ${
+                      className={`p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] flex flex-col justify-between gap-3 ${
                         isExpanded ? 'sm:col-span-2' : ''
                       }`}
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="font-display font-bold text-sm text-[#1C2B1E] leading-snug truncate">
+                            <div className="font-display font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-snug truncate">
                               {list.title}
                             </div>
-                            <div className="text-[11px] font-mono text-[#516354] tabular-nums mt-0.5">
+                            <div className="text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums mt-0.5">
                               {isKidOwned ? 'Personal' : 'From Parent'} · {entries.length} words
                               {isLargeList ? ` · ${miniRoundCount} rounds` : ''}
                               {countdown ? ` · ${countdown}` : ''}
@@ -513,7 +509,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                                     exportCustomListToCsv(list)
                                   );
                                 }}
-                                className="w-7 h-7 rounded-lg text-[#516354] hover:text-[#1C2B1E] hover:bg-[#E7EFE0] flex items-center justify-center cursor-pointer"
+                                className="w-7 h-7 rounded-lg text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] flex items-center justify-center cursor-pointer"
                               >
                                 <Download className="w-3.5 h-3.5" />
                               </button>
@@ -528,7 +524,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                                       setEditingPersonalList(list);
                                       setShowImportModal(true);
                                     }}
-                                    className="w-7 h-7 rounded-lg text-[#516354] hover:text-[#2A7D4F] hover:bg-[#E8F5EC] flex items-center justify-center cursor-pointer"
+                                    className="w-7 h-7 rounded-lg text-[#516354] dark:text-[#A9BBA8] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] hover:bg-[#E8F5EC] dark:hover:bg-[#1C3D2C] flex items-center justify-center cursor-pointer"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
@@ -538,7 +534,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                                     type="button"
                                     aria-label={`Delete ${list.title}`}
                                     onClick={() => void deleteCustomWordList(list.id)}
-                                    className="w-7 h-7 rounded-lg text-[#7B8B7D] hover:text-[#D95B43] hover:bg-[#FCECE8] flex items-center justify-center cursor-pointer"
+                                    className="w-7 h-7 rounded-lg text-[#7B8B7D] dark:text-[#8CA38D] hover:text-[#D95B43] dark:hover:text-[#F27E66] hover:bg-[#FCECE8] dark:hover:bg-[#44231E] flex items-center justify-center cursor-pointer"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </button>
@@ -548,7 +544,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between text-[11px] font-mono text-[#516354] tabular-nums">
+                        <div className="flex items-center justify-between text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                           <span>
                             {masteredCount}/{entries.length} mastered
                           </span>
@@ -570,7 +566,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                               asmrAudio.playWoodTap(2);
                               setExpandedListId(isExpanded ? null : list.id);
                             }}
-                            className="w-full inline-flex items-center justify-between gap-2 px-3 py-2 min-h-[38px] rounded-xl bg-white border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] hover:border-[#EFE0B8] transition-colors cursor-pointer"
+                            className="w-full inline-flex items-center justify-between gap-2 px-3 py-2 min-h-[38px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] hover:border-[#EFE0B8] dark:hover:border-[#7A5D24] transition-colors cursor-pointer"
                           >
                             <span>
                               {isExpanded
@@ -578,9 +574,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                                 : `Choose Mini Round (${miniRoundCount} rounds of 10)`}
                             </span>
                             {isExpanded ? (
-                              <ChevronUp className="w-4 h-4 text-[#516354]" />
+                              <ChevronUp className="w-4 h-4 text-[#516354] dark:text-[#A9BBA8]" />
                             ) : (
-                              <ChevronDown className="w-4 h-4 text-[#516354]" />
+                              <ChevronDown className="w-4 h-4 text-[#516354] dark:text-[#A9BBA8]" />
                             )}
                           </button>
 
@@ -612,9 +608,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                               asmrAudio.playPaperFlip();
                               onStartMode('flashcards', entries);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white border border-[#DCE5D5] text-[#1C2B1E] text-[11px] font-semibold hover:bg-[#F2F6EC] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] text-[11px] font-semibold hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer"
                           >
-                            <Layers className="w-3 h-3 text-[#2A7D4F]" />
+                            <Layers className="w-3 h-3 text-[#2A7D4F] dark:text-[#4ADE80]" />
                             <span>Cards</span>
                           </button>
                           <button
@@ -623,9 +619,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                               asmrAudio.playWoodTap(3);
                               onStartMode('scramble', entries);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white border border-[#DCE5D5] text-[#1C2B1E] text-[11px] font-semibold hover:bg-[#F2F6EC] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] text-[11px] font-semibold hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer"
                           >
-                            <Puzzle className="w-3 h-3 text-[#C27A0A]" />
+                            <Puzzle className="w-3 h-3 text-[#C27A0A] dark:text-[#F5B82E]" />
                             <span>Scramble</span>
                           </button>
                         </div>
@@ -643,10 +639,10 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">
+            <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
               Choose Your Spelling Bee Level
             </h2>
-            <p className="text-sm text-[#516354]">
+            <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">
               Practice words organized from beginner to champion.
             </p>
           </div>
@@ -663,11 +659,11 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                 onClick={() => handleTierSwitch(tier)}
                 className={`text-left p-5 rounded-2xl border transition-all cursor-pointer flex items-center gap-4 ${
                   isSelected
-                    ? 'bg-white border-2 border-[#E09114] shadow-[0_6px_20px_rgba(224,145,20,0.12)]'
-                    : 'bg-white border-[#DCE5D5] hover:border-[#B6C7AC]'
+                    ? 'bg-white dark:bg-[#18251C] border-2 border-[#E09114] shadow-[0_6px_20px_rgba(224,145,20,0.12)]'
+                    : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] hover:border-[#B6C7AC] dark:hover:border-[#496953]'
                 }`}
               >
-                <div className="w-14 h-14 rounded-full overflow-hidden border border-[#E5CFA0] bg-[#FEF5DF] shrink-0">
+                <div className="w-14 h-14 rounded-full overflow-hidden border border-[#E5CFA0] bg-[#FEF5DF] dark:bg-[#2E2514] shrink-0">
                   <StorybookImage
                     src={meta.badgeImage}
                     alt={meta.label}
@@ -676,15 +672,15 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-display text-lg font-bold text-[#1C2B1E]">
+                    <span className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                       {meta.label}
                     </span>
-                    <span className="font-mono text-xs font-semibold text-[#C27A0A] tabular-nums">
+                    <span className="font-mono text-xs font-semibold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
                       +{meta.basePoints} pts/word
                     </span>
                   </div>
-                  <p className="text-xs text-[#516354] mt-0.5 line-clamp-2">{meta.subtitle}</p>
-                  <div className="text-xs font-mono text-[#516354] mt-1 tabular-nums">
+                  <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5 line-clamp-2">{meta.subtitle}</p>
+                  <div className="text-xs font-mono text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
                     {tierCounts[tier].toLocaleString()} words{isSelected ? ' · Active' : ''}
                   </div>
                 </div>
@@ -698,14 +694,14 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">
+            <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
               Today’s Daily Word List
             </h2>
-            <p className="text-sm text-[#516354]">
+            <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">
               Tap any word to hear pronunciation, read the history of the word, and see it in a sentence.
             </p>
           </div>
-          <div className="text-xs font-medium text-[#516354] tabular-nums">
+          <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] tabular-nums">
             Showing {dailyWords.length} personalized {activeTierMeta.label} words
           </div>
         </div>
@@ -720,31 +716,31 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
             return (
               <div
                 key={entry.id}
-                className="bg-white border border-[#DCE5D5] rounded-2xl p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-3 min-w-0 hover:border-[#B6C7AC] transition-colors"
+                className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-3 min-w-0 hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center font-mono text-sm font-bold shrink-0 ${
                       isDoneToday
-                        ? 'bg-[#E8F5EC] text-[#2A7D4F]'
-                        : 'bg-[#F2F6EC] text-[#516354]'
+                        ? 'bg-[#E8F5EC] dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80]'
+                        : 'bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8]'
                     }`}
                   >
                     {isDoneToday ? <CheckCircle2 className="w-5 h-5" /> : idx + 1}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className="font-display text-xl font-bold text-[#1C2B1E]">
+                      <span className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                         {entry.word}
                       </span>
                       {entry.pronunciation && (
-                        <span className="font-mono text-xs text-[#516354]">
+                        <span className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8]">
                           /{entry.pronunciation}/
                         </span>
                       )}
                     </div>
                     <div
-                      className="text-xs text-[#516354] mt-0.5 truncate"
+                      className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5 truncate"
                       title="Mastered = spelled right on the first try, or right twice. Practicing = still learning it. Parent Focus = a grown-up picked this word for you."
                     >
                       {[entry.partOfSpeech, entry.origin].filter(Boolean).join(' · ') || 'Official list word'}
@@ -763,7 +759,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                         asmrAudio.playHoneyPlop();
                         speakText(entry.word);
                       }}
-                      className="w-10 h-10 rounded-xl bg-[#FEF5DF] text-[#C27A0A] hover:bg-[#FCEBBF] flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-10 h-10 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] flex items-center justify-center transition-colors cursor-pointer"
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
@@ -775,9 +771,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                         asmrAudio.playPaperFlip();
                         setInspectWord(entry);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F2F6EC] text-[#1C2B1E] text-xs font-semibold hover:bg-[#E6EFE0] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] text-xs font-semibold hover:bg-[#E6EFE0] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <BookOpen className="w-3.5 h-3.5 text-[#2A7D4F]" />
+                      <BookOpen className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
                       <span>Word Story</span>
                     </button>
                   </Tooltip>
@@ -791,19 +787,19 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
       {/* Word Story Modal (Pronunciation, History of the Word, Word in a Sentence) */}
       {inspectWord && (
         <div
-          className="fixed inset-0 z-50 bg-[#1C2B1E]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#1C2B1E]/45 dark:bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={() => setInspectWord(null)}
         >
           <div
-            className="bg-white border border-[#DCE5D5] rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-xl max-h-[90vh] overflow-y-auto"
+            className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-xl max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
-                <div className="text-xs font-medium text-[#516354] mb-1">
+                <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
                   {TIER_META[inspectWord.tier].label}
                 </div>
-                <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E]">
+                <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
                   {inspectWord.word}
                 </h3>
               </div>
@@ -811,7 +807,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                 type="button"
                 aria-label="Close word story"
                 onClick={() => setInspectWord(null)}
-                className="w-10 h-10 rounded-xl bg-[#F2F6EC] text-[#516354] hover:text-[#1C2B1E] flex items-center justify-center cursor-pointer"
+                className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -822,7 +818,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               <MemoryTrickCard entry={inspectWord} compact />
             </div>
 
-            <div className="mt-6 pt-5 border-t border-[#DCE5D5] flex flex-wrap items-center justify-end gap-3">
+            <div className="mt-6 pt-5 border-t border-[#DCE5D5] dark:border-[#2D4234] flex flex-wrap items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -837,7 +833,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               <button
                 type="button"
                 onClick={() => setInspectWord(null)}
-                className="px-4 py-2.5 rounded-xl bg-[#F2F6EC] text-[#1C2B1E] font-semibold text-sm hover:bg-[#E7EFE0] transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer"
               >
                 Close
               </button>

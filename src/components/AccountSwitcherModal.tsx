@@ -6,13 +6,17 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  Moon,
   ShieldCheck,
+  Sun,
+  Sunrise,
   UserPlus,
   Users,
   X,
 } from 'lucide-react';
 import type { BeeTier, ChildProfile } from '../types';
 import { useFamily } from '../context/FamilyContext';
+import { useTheme, type ThemePreference } from '../context/ThemeContext';
 import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
 import { ChildAvatarIcon } from './MeadowArtwork';
@@ -42,6 +46,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
     signOutParent,
     addChildProfile,
   } = useFamily();
+  const { preference, theme, setPreference } = useTheme();
 
   const [pinTargetChild, setPinTargetChild] = useState<ChildProfile | null>(null);
   const [pinInput, setPinInput] = useState('');
@@ -113,27 +118,27 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#1C2B1E]/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#1C2B1E]/50 dark:bg-black/70 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="bg-white border border-[#DCE5D5] rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-t-3xl sm:rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile sheet drag handle */}
-        <div className="sm:hidden w-10 h-1.5 rounded-full bg-[#DCE5D5] mx-auto mb-4" />
+        <div className="sm:hidden w-10 h-1.5 rounded-full bg-[#DCE5D5] dark:bg-[#2D4234] mx-auto mb-4" />
 
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-4 mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#E8F5EC] border border-[#C6E5D0] text-[#2A7D4F] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-[#2A7D4F] dark:text-[#4ADE80] flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-display text-2xl font-extrabold text-[#1C2B1E]">
+              <h2 className="font-display text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Family Accounts
               </h2>
-              <p className="text-xs text-[#516354]">
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
                 Switch Kid Accounts, create a new speller, or sign in as a Parent
               </p>
             </div>
@@ -142,7 +147,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
             type="button"
             aria-label="Close accounts modal"
             onClick={onClose}
-            className="w-10 h-10 rounded-xl bg-[#F2F6EC] text-[#516354] hover:text-[#1C2B1E] flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -152,7 +157,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
         <section className="space-y-4 mb-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <h3 className="font-display text-base font-bold text-[#1C2B1E]">
+              <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Kid Accounts ({childrenList.length})
               </h3>
               <HelpTip
@@ -169,7 +174,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                   setShowNewKidForm((v) => !v);
                   setPinTargetChild(null);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl bg-[#FEF5DF] border border-[#EFE0B8] text-xs font-semibold text-[#8A5A0A] hover:bg-[#FCEBBF] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] cursor-pointer whitespace-nowrap"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>{showNewKidForm ? 'Cancel' : 'Add Kid Account'}</span>
@@ -181,16 +186,16 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
           {pinTargetChild && (
             <form
               onSubmit={handleVerifyKidPin}
-              className="p-4 rounded-2xl bg-[#FEF5DF] border border-[#E09114] space-y-3"
+              className="p-4 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#E09114] space-y-3"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <ChildAvatarIcon avatarId={pinTargetChild.avatarId} size="sm" />
                   <div>
-                    <div className="font-display text-sm font-bold text-[#1C2B1E]">
+                    <div className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                       Enter {pinTargetChild.name}’s 4-Digit Kid Passcode
                     </div>
-                    <div className="text-[11px] text-[#8A5A0A]">
+                    <div className="text-[11px] text-[#8A5A0A] dark:text-[#FDE68A]">
                       Keeps {pinTargetChild.name}’s Slime, K-Pop locker, and points private
                     </div>
                   </div>
@@ -198,7 +203,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setPinTargetChild(null)}
-                  className="text-xs font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
+                  className="text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] cursor-pointer"
                 >
                   Back
                 </button>
@@ -216,7 +221,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                     setPinError('');
                   }}
                   placeholder="••••"
-                  className="w-36 px-3 py-2 rounded-xl bg-white border border-[#E09114] font-mono text-lg tracking-[0.35em] text-center text-[#1C2B1E] focus:outline-none"
+                  className="w-36 px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#E09114] font-mono text-lg tracking-[0.35em] text-center text-[#1C2B1E] dark:text-[#F2F7F0] focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -236,10 +241,10 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
           {showNewKidForm && (
             <form
               onSubmit={(e) => void handleCreateKid(e)}
-              className="p-4 rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] grid sm:grid-cols-12 gap-3 items-end"
+              className="p-4 rounded-2xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] grid sm:grid-cols-12 gap-3 items-end"
             >
               <div className="sm:col-span-4">
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Kid’s Name</label>
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Kid’s Name</label>
                 <input
                   type="text"
                   required
@@ -247,26 +252,26 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="e.g., Leo"
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Age</label>
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Age</label>
                 <input
                   type="number"
                   min={3}
                   max={18}
                   value={newAge}
                   onChange={(e) => setNewAge(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-mono"
                 />
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Avatar</label>
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Avatar</label>
                 <select
                   value={newAvatar}
                   onChange={(e) => setNewAvatar(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                  className="w-full px-2.5 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs"
                 >
                   {CHILD_AVATARS.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -276,11 +281,11 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                 </select>
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-xs font-semibold text-[#1C2B1E] mb-1">Bee Tier</label>
+                <label className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1">Bee Tier</label>
                 <select
                   value={newTier}
                   onChange={(e) => setNewTier(e.target.value as BeeTier)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs"
+                  className="w-full px-2.5 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs"
                 >
                   <option value="one_bee">One Bee</option>
                   <option value="two_bee">Two Bee</option>
@@ -289,7 +294,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
               </div>
               <div className="sm:col-span-7">
                 <div className="flex items-center gap-1 mb-1">
-                  <label className="text-xs font-semibold text-[#1C2B1E]">
+                  <label className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
                     Optional 4-Digit Kid Passcode
                   </label>
                   <HelpTip
@@ -304,7 +309,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                   value={newKidPin}
                   onChange={(e) => setNewKidPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   placeholder="Optional (leave blank for tap-to-play)"
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#DCE5D5] text-xs font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-mono"
                 />
               </div>
               <div className="sm:col-span-5">
@@ -333,41 +338,41 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                   onClick={() => handleKidCardClick(child)}
                   className={`text-left p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
                     isActive
-                      ? 'bg-[#FEF5DF]/70 border-2 border-[#E09114]'
-                      : 'bg-[#FBFDF7] border-[#DCE5D5] hover:border-[#2A7D4F] hover:bg-white'
+                      ? 'bg-[#FEF5DF]/70 dark:bg-[#2E2514]/80 border-2 border-[#E09114]'
+                      : 'bg-[#FBFDF7] dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234] hover:border-[#2A7D4F] dark:hover:border-[#4ADE80] hover:bg-white'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <ChildAvatarIcon avatarId={child.avatarId} size="md" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-display font-bold text-base text-[#1C2B1E] truncate">
+                        <span className="font-display font-bold text-base text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
                           {child.name}
                         </span>
                         {hasPin && (
                           <Tooltip content="Protected by a 4-digit Kid Passcode">
-                            <span className="text-[#C27A0A]">
+                            <span className="text-[#C27A0A] dark:text-[#F5B82E]">
                               <Lock className="w-3.5 h-3.5" />
                             </span>
                           </Tooltip>
                         )}
                       </div>
-                      <div className="text-xs text-[#516354] font-mono tabular-nums truncate">
+                      <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums truncate">
                         {child.points.toLocaleString()} pts · {TIER_META[child.activeTier].shortLabel}
                       </div>
-                      <div className="text-[11px] text-[#2A7D4F] font-medium truncate">
+                      <div className="text-[11px] text-[#2A7D4F] dark:text-[#4ADE80] font-medium truncate">
                         Age {child.age} · {rank.name}
                       </div>
                     </div>
                   </div>
 
                   {isActive ? (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2A7D4F] shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2A7D4F] dark:text-[#4ADE80] shrink-0">
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Active</span>
                     </span>
                   ) : (
-                    <span className="text-xs font-semibold text-[#C27A0A] shrink-0">
+                    <span className="text-xs font-semibold text-[#C27A0A] dark:text-[#F5B82E] shrink-0">
                       {hasPin ? 'Unlock' : 'Switch'}
                     </span>
                   )}
@@ -378,9 +383,9 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
         </section>
 
         {/* SECTION 2: PARENT ACCOUNT & GOOGLE CLOUD SYNC */}
-        <section className="pt-5 border-t border-[#EDF3E7] space-y-4">
+        <section className="pt-5 border-t border-[#EDF3E7] dark:border-[#24362A] space-y-4">
           <div className="flex items-center gap-1.5">
-            <h3 className="font-display text-base font-bold text-[#1C2B1E]">
+            <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
               Parent Account &amp; Cloud Sync
             </h3>
             <HelpTip
@@ -389,22 +394,22 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
             />
           </div>
 
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#F2F6EC] border border-[#DCE5D5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3 min-w-0">
               <div
                 className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
                   user
-                    ? 'bg-[#E8F5EC] border border-[#C6E5D0] text-[#2A7D4F]'
-                    : 'bg-white border border-[#DCE5D5] text-[#C27A0A]'
+                    ? 'bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-[#2A7D4F] dark:text-[#4ADE80]'
+                    : 'bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#C27A0A] dark:text-[#F5B82E]'
                 }`}
               >
                 {user ? <Cloud className="w-5 h-5" /> : <CloudOff className="w-5 h-5" />}
               </div>
               <div className="min-w-0">
-                <div className="font-display text-base font-bold text-[#1C2B1E] truncate">
+                <div className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
                   {user ? settings.displayName || user.displayName || 'Parent Account' : 'Local Family Mode (Not Synced)'}
                 </div>
-                <p className="text-xs text-[#516354] mt-0.5 leading-relaxed">
+                <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5 leading-relaxed">
                   {user
                     ? `${user.email} · ${cloudSyncing ? 'Syncing family data...' : 'Cloud Sync Active across devices'}`
                     : 'Sign in with Google to save all Kid Accounts, stars, collectibles, and rewards to your family cloud.'}
@@ -432,7 +437,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void signOutParent()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FBFDF7] cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23] cursor-pointer whitespace-nowrap"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Sign Out</span>
@@ -445,9 +450,9 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void signInWithGoogle()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#1C2B1E] text-white text-xs font-semibold hover:bg-[#2E4632] cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] text-xs font-semibold hover:bg-[#2E4632] dark:hover:bg-[#FBBF24] cursor-pointer whitespace-nowrap"
                     >
-                      <Cloud className="w-4 h-4 text-[#F5B82E]" />
+                      <Cloud className="w-4 h-4 text-[#F5B82E] dark:text-[#1C2B1E]" />
                       <span>Sign In with Google</span>
                     </button>
                   </Tooltip>
@@ -458,9 +463,9 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
                         onClose();
                         onOpenParentHub();
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] cursor-pointer whitespace-nowrap"
                     >
-                      <Lock className="w-3.5 h-3.5 text-[#2A7D4F]" />
+                      <Lock className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
                       <span>Parent Hub</span>
                     </button>
                   </Tooltip>
@@ -470,10 +475,50 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
           </div>
 
           {authError && (
-            <div className="p-3.5 rounded-xl bg-[#FCECE8] border border-[#F2C3B7] text-xs text-[#7F2D1D]">
+            <div className="p-3.5 rounded-xl bg-[#FCECE8] dark:bg-[#331B18] border border-[#F2C3B7] dark:border-[#66332B] text-xs text-[#7F2D1D] dark:text-[#FCA5A5]">
               {authError}
             </div>
           )}
+        </section>
+
+        {/* SECTION 3: MEADOW DAY / NIGHT THEME */}
+        <section className="pt-5 border-t border-[#EDF3E7] dark:border-[#24362A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">Meadow Theme</h3>
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
+              {preference === 'auto'
+                ? `Auto follows local time (6am–7pm Day · 7pm–6am Night · currently ${theme === 'night' ? 'Night Meadow' : 'Day Meadow'})`
+                : theme === 'night'
+                  ? 'Cozy starlit Night Meadow active on this device'
+                  : 'Sunlit Day Meadow active on this device'}
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] self-start sm:self-auto">
+            {(
+              [
+                { id: 'auto', label: 'Auto', icon: <Sunrise className="w-3.5 h-3.5" /> },
+                { id: 'day', label: 'Day', icon: <Sun className="w-3.5 h-3.5" /> },
+                { id: 'night', label: 'Night', icon: <Moon className="w-3.5 h-3.5" /> },
+              ] as Array<{ id: ThemePreference; label: string; icon: React.ReactNode }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  asmrAudio.playWoodTap(2);
+                  setPreference(opt.id);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  preference === opt.id
+                    ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs'
+                    : 'text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]'
+                }`}
+              >
+                {opt.icon}
+                <span>{opt.label}</span>
+              </button>
+            ))}
+          </div>
         </section>
       </div>
     </div>

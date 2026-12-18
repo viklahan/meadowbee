@@ -66,7 +66,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     entry.partOfSpeech,
     `${spellingKey(entry.word).length} letters`,
   ].filter(Boolean);
-  const missing = <span className="italic text-[#7B8B7D]">{NOT_YET}</span>;
+  const missing = <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">{NOT_YET}</span>;
 
   if (!quizMode) {
     // Full study view (Word Bank details / revealed feedback)
@@ -84,54 +84,54 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           <button
             type="button"
             onClick={() => handleSpeak('slow', entry.word, true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-medium text-sm hover:bg-[#E8F0DF] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-medium text-sm hover:bg-[#E8F0DF] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Turtle className="w-4 h-4 text-[#2A7D4F]" />
+            <Turtle className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
             <span>Slow & Clear</span>
           </button>
           {(entry.pronunciation || entry.syllables) && (
-            <span className="font-mono text-sm text-[#516354] ml-1">
+            <span className="font-mono text-sm text-[#516354] dark:text-[#A9BBA8] ml-1">
               {[entry.pronunciation && `/${entry.pronunciation}/`, entry.syllables].filter(Boolean).join(' · ')}
             </span>
           )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="p-4 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5]">
+          <div className="p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234]">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold text-[#516354] flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-[#2A7D4F]" />
+              <span className="text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 {withPos('Meaning')}
               </span>
             </div>
-            <p className="text-sm text-[#1C2B1E] leading-relaxed">{has.definition ? entry.definition : missing}</p>
+            <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">{has.definition ? entry.definition : missing}</p>
           </div>
 
-          <div className="p-4 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5]">
+          <div className="p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234]">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold text-[#516354] flex items-center gap-1.5">
-                <MessageSquareQuote className="w-3.5 h-3.5 text-[#1F6899]" />
+              <span className="text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] flex items-center gap-1.5">
+                <MessageSquareQuote className="w-3.5 h-3.5 text-[#1F6899] dark:text-[#7DD3FC]" />
                 Word in a Sentence
               </span>
               {has.sentence && (
                 <button
                   type="button"
                   onClick={() => handleSpeak('sentence', entry.sentence)}
-                  className="text-xs font-semibold text-[#1F6899] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer"
                 >
                   Listen
                 </button>
               )}
             </div>
-            <p className="text-sm text-[#1C2B1E] leading-relaxed italic">
+            <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed italic">
               {has.sentence ? `“${displaySentence}”` : missing}
             </p>
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-[#FEF5DF]/65 border border-[#EFE0B8]">
+        <div className="p-4 rounded-xl bg-[#FEF5DF]/65 border border-[#EFE0B8] dark:border-[#5A461C]">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-semibold text-[#8A5A0A] flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] flex items-center gap-1.5">
               <History className="w-3.5 h-3.5" />
               {withOrigin('History of the Word')}
             </span>
@@ -139,7 +139,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
               <button
                 type="button"
                 onClick={() => handleSpeak('history', `Origin: ${entry.origin}. ${entry.wordHistory}`)}
-                className="text-xs font-semibold text-[#8A5A0A] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:underline cursor-pointer"
               >
                 Listen
               </button>
@@ -151,7 +151,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
         {src?.status === 'filled' && (
           // Attribution required by the Merriam-Webster API terms. Study view only:
           // the related headword would give the spelling away in quiz mode.
-          <p className="text-xs text-[#7B8B7D]">
+          <p className="text-xs text-[#7B8B7D] dark:text-[#8CA38D]">
             Clues from{' '}
             <a href="https://www.merriam-webster.com/" target="_blank" rel="noreferrer" className="underline">
               {src.dictionary}
@@ -183,9 +183,9 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           <button
             type="button"
             onClick={() => handleSpeak('slow', entry.word, true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-white text-[#1C2B1E] border border-[#DCE5D5] font-medium text-sm hover:bg-[#F2F6EC] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-medium text-sm hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Turtle className="w-4 h-4 text-[#2A7D4F]" />
+            <Turtle className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
             <span>Slow</span>
           </button>
         </Tooltip>
@@ -201,8 +201,8 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
             }}
             className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
               openClue === 'sentence'
-                ? 'bg-[#E9F4FB] border-[#9ECAE6] text-[#1F6899]'
-                : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:bg-[#F2F6EC]'
+                ? 'bg-[#E9F4FB] dark:bg-[#152836] border-[#9ECAE6] text-[#1F6899] dark:text-[#7DD3FC]'
+                : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D]'
             }`}
           >
             <MessageSquareQuote className="w-4 h-4" />
@@ -221,8 +221,8 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
             }}
             className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
               openClue === 'history'
-                ? 'bg-[#FEF5DF] border-[#E5C97B] text-[#8A5A0A]'
-                : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:bg-[#F2F6EC]'
+                ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E5C97B] dark:border-[#7A5D24] text-[#8A5A0A] dark:text-[#FDE68A]'
+                : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D]'
             }`}
           >
             <History className="w-4 h-4" />
@@ -241,8 +241,8 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
             }}
             className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
               openClue === 'definition'
-                ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#2A7D4F]'
-                : 'bg-white border-[#DCE5D5] text-[#1C2B1E] hover:bg-[#F2F6EC]'
+                ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-[#A7D7B8] dark:border-[#2E6246] text-[#2A7D4F] dark:text-[#4ADE80]'
+                : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D]'
             }`}
           >
             <BookOpen className="w-4 h-4" />
@@ -252,32 +252,32 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
       </div>
 
       {/* Phonetic guide line (safe clue without giving away exact spelling) */}
-      <p className="text-center text-xs text-[#516354] font-mono">
+      <p className="text-center text-xs text-[#516354] dark:text-[#A9BBA8] font-mono">
         {entry.pronunciation ? 'Pronunciation guide: ' : ''}{guideParts.join(' · ')}
       </p>
 
       {openClue !== 'none' && (
-        <div className="max-w-xl mx-auto p-4 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] text-left">
+        <div className="max-w-xl mx-auto p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-left">
           {openClue === 'sentence' && (
             <div>
-              <div className="text-xs font-semibold text-[#1F6899] mb-1">Word in a Sentence</div>
-              <p className="text-sm text-[#1C2B1E] leading-relaxed">“{displaySentence}”</p>
+              <div className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] mb-1">Word in a Sentence</div>
+              <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">“{displaySentence}”</p>
             </div>
           )}
           {openClue === 'history' && (
             <div>
-              <div className="text-xs font-semibold text-[#8A5A0A] mb-1">
+              <div className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] mb-1">
                 {withOrigin('History of the Word')}
               </div>
-              <p className="text-sm text-[#1C2B1E] leading-relaxed">{entry.wordHistory}</p>
+              <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">{entry.wordHistory}</p>
             </div>
           )}
           {openClue === 'definition' && (
             <div>
-              <div className="text-xs font-semibold text-[#2A7D4F] mb-1">
+              <div className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] mb-1">
                 {withPos('Definition')}
               </div>
-              <p className="text-sm text-[#1C2B1E] leading-relaxed">{entry.definition}</p>
+              <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">{entry.definition}</p>
             </div>
           )}
         </div>

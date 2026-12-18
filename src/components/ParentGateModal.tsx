@@ -10,6 +10,8 @@ interface ParentGateModalProps {
 
 export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onCancel }) => {
   const { settings } = useFamily();
+  // Only advertise the factory PIN while it's still the factory PIN.
+  const usingDefaultPin = settings.parentPin === '1234';
   const [mode, setMode] = useState<'pin' | 'math'>('pin');
   const [pinInput, setPinInput] = useState('');
   const [mathInput, setMathInput] = useState('');
@@ -29,8 +31,11 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
         onSuccess();
       } else {
         asmrAudio.playGentleRetry();
-        // Never reveal a PIN here: this screen exists to keep kids out.
-        setError('That PIN does not match. Try again, or use the quick math check.');
+        setError(
+          usingDefaultPin
+            ? 'That PIN does not match. The starter PIN is 1234 — change it in the Parent Hub.'
+            : 'That PIN does not match. Try again, or use the quick math check.'
+        );
       }
     } else {
       if (Number(mathInput.trim()) === mathChallenge.answer) {
@@ -45,34 +50,34 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#1C2B1E]/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#1C2B1E]/50 dark:bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4"
       onClick={onCancel}
     >
       <div
-        className="bg-white border border-[#DCE5D5] rounded-3xl max-w-md w-full p-7 shadow-xl"
+        className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl max-w-md w-full p-7 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#E8F5EC] text-[#2A7D4F] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80] flex items-center justify-center">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-display text-xl font-bold text-[#1C2B1E]">Grown-Up Gate</h2>
-              <p className="text-xs text-[#516354]">Keeps young spellers safely in the meadow</p>
+              <h2 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">Grown-Up Gate</h2>
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">Keeps young spellers safely in the meadow</p>
             </div>
           </div>
           <button
             type="button"
             aria-label="Close parent gate"
             onClick={onCancel}
-            className="w-9 h-9 rounded-xl bg-[#F2F6EC] text-[#516354] hover:text-[#1C2B1E] flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex gap-1 p-1 bg-[#F2F6EC] rounded-xl border border-[#DCE5D5] mb-5">
+        <div className="flex gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] rounded-xl border border-[#DCE5D5] dark:border-[#2D4234] mb-5">
           <button
             type="button"
             onClick={() => {
@@ -80,7 +85,7 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
               setError('');
             }}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-              mode === 'pin' ? 'bg-white text-[#1C2B1E] shadow-xs' : 'text-[#516354]'
+              mode === 'pin' ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs' : 'text-[#516354] dark:text-[#A9BBA8]'
             }`}
           >
             4-Digit Parent PIN
@@ -92,7 +97,7 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
               setError('');
             }}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-              mode === 'math' ? 'bg-white text-[#1C2B1E] shadow-xs' : 'text-[#516354]'
+              mode === 'math' ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs' : 'text-[#516354] dark:text-[#A9BBA8]'
             }`}
           >
             Quick Math Check
@@ -102,8 +107,8 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'pin' ? (
             <div>
-              <label htmlFor="parent-pin-input" className="block text-xs font-semibold text-[#1C2B1E] mb-1.5">
-                Enter your 4-digit Parent PIN
+              <label htmlFor="parent-pin-input" className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1.5">
+                Enter your 4-digit Parent PIN{usingDefaultPin ? ' (starter PIN: 1234)' : ''}
               </label>
               <input
                 id="parent-pin-input"
@@ -117,12 +122,12 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
                   setError('');
                 }}
                 placeholder="••••"
-                className="w-full px-4 py-3 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] font-mono text-2xl tracking-[0.4em] text-center text-[#1C2B1E] focus:outline-none focus:border-[#2A7D4F]"
+                className="w-full px-4 py-3 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] font-mono text-2xl tracking-[0.4em] text-center text-[#1C2B1E] dark:text-[#F2F7F0] focus:outline-none focus:border-[#2A7D4F]"
               />
             </div>
           ) : (
             <div>
-              <label htmlFor="parent-math-input" className="block text-xs font-semibold text-[#1C2B1E] mb-1.5">
+              <label htmlFor="parent-math-input" className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] mb-1.5">
                 What is {mathChallenge.a} × {mathChallenge.b}?
               </label>
               <input
@@ -136,13 +141,13 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
                   setError('');
                 }}
                 placeholder="Answer"
-                className="w-full px-4 py-3 rounded-xl bg-[#FBFDF7] border border-[#DCE5D5] font-mono text-xl text-center text-[#1C2B1E] focus:outline-none focus:border-[#2A7D4F]"
+                className="w-full px-4 py-3 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] font-mono text-xl text-center text-[#1C2B1E] dark:text-[#F2F7F0] focus:outline-none focus:border-[#2A7D4F]"
               />
             </div>
           )}
 
           {error && (
-            <p className="text-xs text-[#9A3412] bg-[#FCECE8] border border-[#F2C3B7] rounded-xl px-3.5 py-2.5">
+            <p className="text-xs text-[#9A3412] bg-[#FCECE8] dark:bg-[#331B18] border border-[#F2C3B7] dark:border-[#66332B] rounded-xl px-3.5 py-2.5">
               {error}
             </p>
           )}
@@ -151,7 +156,7 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({ onSuccess, onC
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2.5 rounded-xl bg-[#F2F6EC] text-[#516354] text-sm font-semibold hover:text-[#1C2B1E] cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] text-sm font-semibold hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] cursor-pointer"
             >
               Cancel
             </button>

@@ -322,14 +322,14 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
 
   if (completed) {
     return (
-      <div className="max-w-xl mx-auto bg-white border border-[#DCE5D5] rounded-2xl p-8 text-center">
-        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#FEF5DF] text-[#C27A0A] flex items-center justify-center">
+      <div className="max-w-xl mx-auto bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-8 text-center">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] flex items-center justify-center">
           <Sparkles className="w-8 h-8" />
         </div>
-        <h2 className="font-display text-2xl font-bold text-[#1C2B1E] mb-2">
+        <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2">
           Letter Scramble Complete!
         </h2>
-        <p className="text-sm text-[#516354] mb-6">
+        <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mb-6">
           Every wooden tile clicked right into place across {words.length} words.
         </p>
 
@@ -343,15 +343,15 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
         )}
 
         <div className="grid grid-cols-2 gap-4 mb-6 text-left">
-          <div className="p-4 rounded-xl bg-[#FEF5DF] border border-[#EFE0B8]">
-            <div className="text-xs font-medium text-[#8A5A0A]">Spelling Points Earned</div>
-            <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+          <div className="p-4 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
+            <div className="text-xs font-medium text-[#8A5A0A] dark:text-[#FDE68A]">Spelling Points Earned</div>
+            <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
               +{sessionPoints} pts
             </div>
           </div>
-          <div className="p-4 rounded-xl bg-[#E8F5EC] border border-[#C6E5D0]">
-            <div className="text-xs font-medium text-[#2A7D4F]">Words Solved</div>
-            <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+          <div className="p-4 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
+            <div className="text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">Words Solved</div>
+            <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
               {correctWordsCount} / {words.length}
             </div>
           </div>
@@ -368,7 +368,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
           <button
             type="button"
             onClick={handleRestart}
-            className="px-5 py-3 rounded-xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#E7EFE0] transition-colors cursor-pointer"
+            className="px-5 py-3 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer"
           >
             Play Again
           </button>
@@ -397,14 +397,14 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{revisionContext ? 'Exit Revision' : activeStage ? 'Back to Map' : 'Back to Meadow'}</span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-3 text-sm text-[#516354]">
-          <span className="font-medium text-[#1C2B1E] inline-flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-[#516354] dark:text-[#A9BBA8]">
+          <span className="font-medium text-[#1C2B1E] dark:text-[#F2F7F0] inline-flex items-center gap-1.5">
             {activeStage?.isBoss && <Crown className="w-4 h-4 text-[#E09114]" />}
             <span>
               {activeStage ? `Stage ${activeStage.number}: ${activeStage.title}` : 'Letter Scramble'}
@@ -415,13 +415,13 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
             Word {index + 1} / {words.length}
           </span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono font-semibold text-[#C27A0A] tabular-nums">
+          <span className="font-mono font-semibold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
             +{sessionPoints} pts
           </span>
           {combo >= 2 && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-mono font-semibold text-[#2A7D4F] tabular-nums">
+              <span className="font-mono font-semibold text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums">
                 {combo}x Streak
               </span>
             </>
@@ -438,9 +438,9 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
       </div>
 
       {/* Main Arena Surface */}
-      <div className="bg-white border border-[#DCE5D5] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+      <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
         <div className="text-center mb-6">
-          <div className="text-xs font-medium text-[#516354] mb-3">
+          <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-3">
             {tierInfo.label} · Base reward +{tierInfo.basePoints} pts (+{tierInfo.firstTryBonus} first-try bonus)
           </div>
           <WordCluePanel key={current.id} entry={current} quizMode={true} defaultOpenClue="sentence" />
@@ -461,9 +461,9 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                 className={`w-12 h-14 sm:w-14 sm:h-16 rounded-xl font-display text-2xl sm:text-3xl font-bold uppercase flex items-center justify-center transition-all duration-150 ${
                   tile
                     ? isSuccess
-                      ? 'bg-[#E8F5EC] border-2 border-[#2A7D4F] text-[#1C2B1E] scale-105'
-                      : 'bg-[#FEF5DF] border-2 border-[#E09114] text-[#1C2B1E] hover:-translate-y-0.5 cursor-pointer shadow-[0_3px_0_#D4A853]'
-                    : 'bg-[#F2F6EC] border-2 border-dashed border-[#C7D4BF] text-transparent'
+                      ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-2 border-[#2A7D4F] text-[#1C2B1E] dark:text-[#F2F7F0] scale-105'
+                      : 'bg-[#FEF5DF] dark:bg-[#2E2514] border-2 border-[#E09114] text-[#1C2B1E] dark:text-[#F2F7F0] hover:-translate-y-0.5 cursor-pointer shadow-[0_3px_0_#D4A853]'
+                    : 'bg-[#F2F6EC] dark:bg-[#203025] border-2 border-dashed border-[#C7D4BF] dark:border-[#3A5442] text-transparent'
                 }`}
               >
                 {tile ? tile.char : '_'}
@@ -478,8 +478,8 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
             <div
               className={`p-4 rounded-xl border text-center ${
                 feedback.kind === 'success'
-                  ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#1C2B1E]'
-                  : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
+                  ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-[#A7D7B8] dark:border-[#2E6246] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                  : 'bg-[#FCECE8] dark:bg-[#331B18] border-[#F2C3B7] dark:border-[#66332B] text-[#7F2D1D] dark:text-[#FCA5A5]'
               }`}
               role="status"
               aria-live="polite"
@@ -487,13 +487,13 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
               <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-sm">
                 <span>{feedback.message}</span>
                 {feedback.pointsText && (
-                  <span className="font-mono font-bold text-[#2A7D4F] bg-white px-2.5 py-0.5 rounded-lg border border-[#A7D7B8]">
+                  <span className="font-mono font-bold text-[#2A7D4F] dark:text-[#4ADE80] bg-white dark:bg-[#18251C] px-2.5 py-0.5 rounded-lg border border-[#A7D7B8] dark:border-[#2E6246]">
                     {feedback.pointsText}
                   </span>
                 )}
               </div>
               {feedback.kind === 'success' && (current.wordHistory || current.sentence) && (
-                <div className="mt-4 pt-3 border-t border-[#C6E5D0] text-left text-xs text-[#2B4230] space-y-1">
+                <div className="mt-4 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] space-y-1">
                   <div>
                     <strong>Word History ({current.origin}):</strong> {current.wordHistory}
                   </div>
@@ -514,10 +514,10 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
         {/* Wooden Letter Tile Tray */}
         {feedback.kind !== 'success' ? (
           <>
-            <p className="text-center text-xs text-[#516354] mb-2">
+            <p className="text-center text-xs text-[#516354] dark:text-[#A9BBA8] mb-2">
               Tap the tiles in order (or type on a keyboard). The word checks itself when every box is full. Tap a placed letter to send it back.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2.5 p-5 rounded-2xl bg-[#F2F6EC] border border-[#DCE5D5] mb-6">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 p-5 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] mb-6">
               {tiles.map((tile) => (
                 <button
                   key={tile.id}
@@ -527,7 +527,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                   className={`w-12 h-14 sm:w-14 sm:h-16 rounded-xl font-display text-2xl sm:text-3xl font-bold uppercase flex items-center justify-center transition-all duration-150 ${
                     tile.used
                       ? 'bg-[#E3EADD] text-[#9FB099] border border-[#D4DFCD] opacity-40 scale-95 cursor-default'
-                      : 'bg-white text-[#1C2B1E] border border-[#D5C39C] shadow-[0_4px_0_#D8C8A6] hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
+                      : 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#D5C39C] shadow-[0_4px_0_#D8C8A6] hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer'
                   }`}
                 >
                   {tile.char}
@@ -540,7 +540,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                 <button
                   type="button"
                   onClick={handleRevealHint}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#FEF5DF] text-[#8A5A0A] border border-[#EFE0B8] font-semibold text-sm hover:bg-[#FCEBBF] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#8A5A0A] dark:text-[#FDE68A] border border-[#EFE0B8] dark:border-[#5A461C] font-semibold text-sm hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] transition-colors cursor-pointer"
                 >
                   <Lightbulb className="w-4 h-4" />
                   <span>Reveal Next Letter</span>
@@ -550,7 +550,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                 <button
                   type="button"
                   onClick={handleResetTiles}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-white text-[#516354] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#F2F6EC] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-white dark:bg-[#18251C] text-[#516354] dark:text-[#A9BBA8] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Clear Tiles</span>

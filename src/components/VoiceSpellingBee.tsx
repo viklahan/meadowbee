@@ -359,18 +359,18 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
 
   if (completed) {
     return (
-      <div className="max-w-xl mx-auto bg-white border border-[#DCE5D5] rounded-2xl p-8 text-center">
-        <div className="w-20 h-20 mx-auto mb-4 rounded-full overflow-hidden border-2 border-[#E09114] bg-[#FEF5DF]">
+      <div className="max-w-xl mx-auto bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-8 text-center">
+        <div className="w-20 h-20 mx-auto mb-4 rounded-full overflow-hidden border-2 border-[#E09114] bg-[#FEF5DF] dark:bg-[#2E2514]">
           <StorybookImage
             src={ASSETS.mascotZinnia}
             alt="Zinnia Bee cheering"
             className="w-full h-full object-cover"
           />
         </div>
-        <h2 className="font-display text-2xl font-bold text-[#1C2B1E] mb-2">
+        <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2">
           Voice Spelling Bee Round Complete!
         </h2>
-        <p className="text-sm text-[#516354] mb-6">
+        <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mb-6">
           Zinnia Bee is buzzing with pride! You completed all {words.length} stage words.
         </p>
 
@@ -384,15 +384,15 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         )}
 
         <div className="grid grid-cols-2 gap-4 mb-6 text-left">
-          <div className="p-4 rounded-xl bg-[#FEF5DF] border border-[#EFE0B8]">
-            <div className="text-xs font-medium text-[#8A5A0A]">Spelling Points Earned</div>
-            <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+          <div className="p-4 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
+            <div className="text-xs font-medium text-[#8A5A0A] dark:text-[#FDE68A]">Spelling Points Earned</div>
+            <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
               +{sessionPoints} pts
             </div>
           </div>
-          <div className="p-4 rounded-xl bg-[#E8F5EC] border border-[#C6E5D0]">
-            <div className="text-xs font-medium text-[#2A7D4F]">Words Spelled Right</div>
-            <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+          <div className="p-4 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
+            <div className="text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">Words Spelled Right</div>
+            <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
               {correctCount} / {words.length}
             </div>
           </div>
@@ -416,7 +416,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="px-4 py-3 rounded-xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#E7EFE0] transition-colors cursor-pointer"
+            className="px-4 py-3 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer"
           >
             Back to Meadow
           </button>
@@ -445,14 +445,14 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{revisionContext ? 'Exit Revision' : activeStage ? 'Back to Map' : 'Back to Meadow'}</span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-3 text-sm text-[#516354]">
-          <span className="font-medium text-[#1C2B1E] inline-flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-[#516354] dark:text-[#A9BBA8]">
+          <span className="font-medium text-[#1C2B1E] dark:text-[#F2F7F0] inline-flex items-center gap-1.5">
             {activeStage?.isBoss && <Crown className="w-4 h-4 text-[#E09114]" />}
             <span>
               {activeStage ? `Stage ${activeStage.number}: ${activeStage.title}` : 'Voice Spelling Bee'}
@@ -463,7 +463,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             Word {index + 1} / {words.length}
           </span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono font-semibold text-[#C27A0A] tabular-nums">
+          <span className="font-mono font-semibold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
             +{sessionPoints} pts
           </span>
           {activeStage?.isBoss && (
@@ -473,7 +473,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                 {[1, 2, 3].map((n) => (
                   <Heart
                     key={n}
-                    className={`w-3.5 h-3.5 ${n <= bossHearts ? 'text-[#D95B43]' : 'text-[#DCE5D5]'}`}
+                    className={`w-3.5 h-3.5 ${n <= bossHearts ? 'text-[#D95B43] dark:text-[#F27E66]' : 'text-[#DCE5D5]'}`}
                     fill={n <= bossHearts ? 'currentColor' : 'none'}
                   />
                 ))}
@@ -483,7 +483,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           {combo >= 2 && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-mono font-semibold text-[#2A7D4F] tabular-nums" title="Words right in a row. 3 in a row = 1.5x points, 5 in a row = 2x!">
+              <span className="font-mono font-semibold text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums" title="Words right in a row. 3 in a row = 1.5x points, 5 in a row = 2x!">
                 {combo}x Combo
               </span>
             </>
@@ -500,11 +500,11 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
       </div>
 
       {/* Stage Card */}
-      <div className="bg-white border border-[#DCE5D5] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+      <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
         {/* Pronouncer Header */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
           <div
-            className={`w-16 h-16 rounded-full overflow-hidden border-2 border-[#E5C97B] bg-[#FEF5DF] shrink-0 ${
+            className={`w-16 h-16 rounded-full overflow-hidden border-2 border-[#E5C97B] dark:border-[#7A5D24] bg-[#FEF5DF] dark:bg-[#2E2514] shrink-0 ${
               feedback.kind === 'success' ? 'scale-110' : 'animate-float-gentle'
             } transition-transform`}
           >
@@ -515,10 +515,10 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             />
           </div>
           <div className="text-center sm:text-left">
-            <h2 className="font-display text-xl font-bold text-[#1C2B1E]">
+            <h2 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
               Zinnia’s Meadow Stage
             </h2>
-            <p className="text-xs text-[#516354]">
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
               {tierInfo.label} · +{tierInfo.basePoints + 5} pts (+{tierInfo.firstTryBonus} first-try bonus) · Say each letter clearly!
             </p>
           </div>
@@ -539,9 +539,9 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                   className={`w-11 h-13 sm:w-12 sm:h-14 rounded-xl font-display text-2xl font-bold uppercase flex items-center justify-center transition-all duration-150 ${
                     ch
                       ? isSuccess
-                        ? 'bg-[#E8F5EC] border-2 border-[#2A7D4F] text-[#1C2B1E]'
-                        : 'bg-[#FEF5DF] border-2 border-[#E09114] text-[#1C2B1E]'
-                      : 'bg-[#F2F6EC] border-2 border-dashed border-[#C7D4BF] text-transparent'
+                        ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-2 border-[#2A7D4F] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                        : 'bg-[#FEF5DF] dark:bg-[#2E2514] border-2 border-[#E09114] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                      : 'bg-[#F2F6EC] dark:bg-[#203025] border-2 border-dashed border-[#C7D4BF] dark:border-[#3A5442] text-transparent'
                   }`}
                 >
                   {ch || '_'}
@@ -550,7 +550,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             })}
           </div>
           {rawTranscript && (
-            <p className="text-center text-xs text-[#516354] mt-2" title="What the microphone heard. If it's wrong, fix it with the letter pad.">
+            <p className="text-center text-xs text-[#516354] dark:text-[#A9BBA8] mt-2" title="What the microphone heard. If it's wrong, fix it with the letter pad.">
               Heard: “{rawTranscript}”
             </p>
           )}
@@ -562,10 +562,10 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             <div
               className={`p-4 rounded-xl border text-center ${
                 feedback.kind === 'success'
-                  ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#1C2B1E]'
+                  ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-[#A7D7B8] dark:border-[#2E6246] text-[#1C2B1E] dark:text-[#F2F7F0]'
                   : feedback.kind === 'revealed'
-                  ? 'bg-[#FEF5DF] border-[#EFE0B8] text-[#5C3D05]'
-                  : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
+                  ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#EFE0B8] dark:border-[#5A461C] text-[#5C3D05]'
+                  : 'bg-[#FCECE8] dark:bg-[#331B18] border-[#F2C3B7] dark:border-[#66332B] text-[#7F2D1D] dark:text-[#FCA5A5]'
               }`}
               role="status"
               aria-live="polite"
@@ -573,13 +573,13 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
               <div className="flex flex-wrap items-center justify-center gap-2 font-semibold text-sm">
                 <span>{feedback.message}</span>
                 {feedback.pointsText && (
-                  <span className="font-mono font-bold text-[#2A7D4F] bg-white px-2.5 py-0.5 rounded-lg border border-[#A7D7B8]">
+                  <span className="font-mono font-bold text-[#2A7D4F] dark:text-[#4ADE80] bg-white dark:bg-[#18251C] px-2.5 py-0.5 rounded-lg border border-[#A7D7B8] dark:border-[#2E6246]">
                     {feedback.pointsText}
                   </span>
                 )}
               </div>
               {feedback.kind === 'success' && (current.wordHistory || current.sentence) && (
-                <div className="mt-3 pt-3 border-t border-[#C6E5D0] text-left text-xs text-[#2B4230] space-y-1">
+                <div className="mt-3 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] space-y-1">
                   <div>
                     <strong>Word History ({current.origin}):</strong> {current.wordHistory}
                   </div>
@@ -645,9 +645,9 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                   <button
                     type="button"
                     onClick={handleRevealWord}
-                    className="inline-flex items-center gap-2 px-5 py-3.5 min-h-[52px] rounded-2xl bg-white border border-[#DCE5D5] text-[#1C2B1E] font-display font-bold text-base hover:bg-[#FEF5DF] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-3.5 min-h-[52px] rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] font-display font-bold text-base hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] transition-colors cursor-pointer"
                   >
-                    <Sparkles className="w-5 h-5 text-[#C27A0A]" />
+                    <Sparkles className="w-5 h-5 text-[#C27A0A] dark:text-[#F5B82E]" />
                     <span>Show Me the Word</span>
                   </button>
                 </Tooltip>
@@ -655,15 +655,15 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             </div>
 
             {micError && (
-              <p className="text-center text-xs text-[#8A5A0A] bg-[#FEF5DF] border border-[#EFE0B8] rounded-xl px-4 py-2.5 max-w-lg mx-auto">
+              <p className="text-center text-xs text-[#8A5A0A] dark:text-[#FDE68A] bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] rounded-xl px-4 py-2.5 max-w-lg mx-auto">
                 {micError}
               </p>
             )}
 
             {/* Tactile Accessible Letter Pad (works alongside voice or in quiet rooms) */}
-            <div className="p-4 rounded-2xl bg-[#F2F6EC] border border-[#DCE5D5]">
+            <div className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234]">
               <div className="flex items-center justify-between mb-3 px-1">
-                <span className="text-xs font-medium text-[#516354]">
+                <span className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
                   Tactile Letter Pad (tap letters or type on your keyboard)
                 </span>
                 <div className="flex items-center gap-2">
@@ -671,7 +671,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                     <button
                       type="button"
                       onClick={handleBackspace}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FBFDF7] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23] cursor-pointer"
                     >
                       <Delete className="w-3.5 h-3.5" />
                       <span>Undo</span>
@@ -686,7 +686,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                         setSpelled('');
                         setRawTranscript('');
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FBFDF7] cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23] cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Clear</span>
@@ -703,7 +703,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                         key={letter}
                         type="button"
                         onClick={() => handleAddLetter(letter)}
-                        className="w-8 h-11 sm:w-11 sm:h-12 rounded-xl bg-white border border-[#D4DFCD] shadow-[0_2px_0_#CBD7C4] font-display text-base sm:text-lg font-bold uppercase text-[#1C2B1E] hover:bg-[#FEF5DF] active:translate-y-0.5 transition-all cursor-pointer"
+                        className="w-8 h-11 sm:w-11 sm:h-12 rounded-xl bg-white dark:bg-[#18251C] border border-[#D4DFCD] shadow-[0_2px_0_#CBD7C4] font-display text-base sm:text-lg font-bold uppercase text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] active:translate-y-0.5 transition-all cursor-pointer"
                       >
                         {letter}
                       </button>

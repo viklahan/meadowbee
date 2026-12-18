@@ -21,9 +21,9 @@ export const StageResultBanner: React.FC<StageResultBannerProps> = ({
     : null;
 
   return (
-    <div className="mb-6 p-5 rounded-2xl bg-[#FEF5DF]/80 border border-[#EFE0B8] text-center space-y-3">
-      <div className="text-xs font-semibold text-[#8A5A0A] flex items-center justify-center gap-1.5">
-        {summary.stage.isBoss && <Crown className="w-4 h-4 text-[#C27A0A]" />}
+    <div className="mb-6 p-5 rounded-2xl bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border border-[#EFE0B8] dark:border-[#5A461C] text-center space-y-3">
+      <div className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] flex items-center justify-center gap-1.5">
+        {summary.stage.isBoss && <Crown className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E]" />}
         <span>
           Stage {summary.stage.number} · {summary.stage.title}
         </span>
@@ -42,7 +42,7 @@ export const StageResultBanner: React.FC<StageResultBannerProps> = ({
         ))}
       </div>
 
-      <div className="font-display text-lg font-bold text-[#1C2B1E]">
+      <div className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
         {summary.passed
           ? summary.starsEarned === 3
             ? 'Perfect 3-Star Clear!'
@@ -51,14 +51,14 @@ export const StageResultBanner: React.FC<StageResultBannerProps> = ({
       </div>
 
       {summary.bonusPoints > 0 && (
-        <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#2A7D4F] bg-white px-3 py-1 rounded-lg border border-[#C6E5D0]">
+        <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#2A7D4F] dark:text-[#4ADE80] bg-white dark:bg-[#18251C] px-3 py-1 rounded-lg border border-[#C6E5D0] dark:border-[#28543C]">
           <Sparkles className="w-3.5 h-3.5" />
           <span>+{summary.bonusPoints} First-Clear Stage Bonus!</span>
         </div>
       )}
 
       {bossGift && (
-        <div className="p-3 rounded-xl bg-[#E8F5EC] border border-[#A7D7B8] text-xs font-semibold text-[#1C2B1E]">
+        <div className="p-3 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#A7D7B8] dark:border-[#2E6246] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
           Boss Treasure Unlocked: <strong>{bossGift.name}</strong> has been placed in your Rewards Vault!
         </div>
       )}
@@ -77,9 +77,9 @@ export const StageResultBanner: React.FC<StageResultBannerProps> = ({
         <button
           type="button"
           onClick={onBackToMap}
-          className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-white border border-[#DCE5D5] text-[#1C2B1E] font-semibold text-sm hover:bg-[#F2F6EC] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] font-semibold text-sm hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] transition-colors cursor-pointer"
         >
-          <Map className="w-4 h-4 text-[#C27A0A]" />
+          <Map className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E]" />
           <span>Back to Meadow Map</span>
         </button>
       </div>

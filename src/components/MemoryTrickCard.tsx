@@ -60,16 +60,16 @@ export const MemoryTrickCard: React.FC<MemoryTrickCardProps> = ({
 
   if (quizSafe) {
     return (
-      <div className="rounded-xl bg-[#FEF5DF]/85 border border-[#EFE0B8] px-4 py-3 text-left flex items-start justify-between gap-3">
+      <div className="rounded-xl bg-[#FEF5DF]/85 border border-[#EFE0B8] dark:border-[#5A461C] px-4 py-3 text-left flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-[#E09114]/15 text-[#9A5F08] flex items-center justify-center shrink-0 mt-0.5">
+          <div className="w-7 h-7 rounded-lg bg-[#E09114]/15 text-[#9A5F08] dark:text-[#FDE68A] flex items-center justify-center shrink-0 mt-0.5">
             <Lightbulb className="w-4 h-4" />
           </div>
           <div className="min-w-0 space-y-0.5">
-            <div className="text-[11px] font-semibold text-[#9A5F08]">
+            <div className="text-[11px] font-semibold text-[#9A5F08] dark:text-[#FDE68A]">
               Memory Trick Clue · {trick.patternLabel}
             </div>
-            <p className="text-xs sm:text-sm text-[#1C2B1E] leading-snug">
+            <p className="text-xs sm:text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-snug">
               {trick.safeRetryHint}
             </p>
           </div>
@@ -77,7 +77,7 @@ export const MemoryTrickCard: React.FC<MemoryTrickCardProps> = ({
         <button
           type="button"
           onClick={handleHearTrick}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white border border-[#EFE0B8] text-[11px] font-semibold text-[#8A5A0A] hover:bg-[#FFF9E8] shrink-0 cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white dark:bg-[#18251C] border border-[#EFE0B8] dark:border-[#5A461C] text-[11px] font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:bg-[#FFF9E8] shrink-0 cursor-pointer whitespace-nowrap"
         >
           <Volume2 className={`w-3.5 h-3.5 ${speaking ? 'animate-pulse text-[#E09114]' : ''}`} />
           <span>{speaking ? 'Reading…' : 'Hear Clue'}</span>
@@ -88,22 +88,22 @@ export const MemoryTrickCard: React.FC<MemoryTrickCardProps> = ({
 
   return (
     <div
-      className={`rounded-2xl bg-[#FBFDF7] border border-[#DCE5D5] text-left space-y-3 ${
+      className={`rounded-2xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-left space-y-3 ${
         compact ? 'p-3.5' : 'p-4 sm:p-5'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A5F08]">
+        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A5F08] dark:text-[#FDE68A]">
           <Sparkles className="w-3.5 h-3.5 text-[#E09114]" />
           <span>Memory Trick</span>
           <span className="text-[#9AA89B]">·</span>
-          <span className="text-[#516354]">{trick.patternLabel}</span>
+          <span className="text-[#516354] dark:text-[#A9BBA8]">{trick.patternLabel}</span>
         </div>
 
         <button
           type="button"
           onClick={handleHearTrick}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-xl bg-white border border-[#DCE5D5] text-xs font-semibold text-[#1C2B1E] hover:bg-[#FEF5DF] hover:border-[#EFE0B8] transition-colors cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] hover:border-[#EFE0B8] dark:hover:border-[#7A5D24] transition-colors cursor-pointer whitespace-nowrap"
         >
           <Volume2 className={`w-3.5 h-3.5 text-[#E09114] ${speaking ? 'animate-pulse' : ''}`} />
           <span>{speaking ? 'Speaking…' : 'Hear Trick Aloud'}</span>
@@ -114,13 +114,13 @@ export const MemoryTrickCard: React.FC<MemoryTrickCardProps> = ({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-1">
         {renderedSyllables.map((syl, idx) => (
           <React.Fragment key={syl.chunkIdx}>
-            <span className="inline-flex items-baseline font-display text-lg sm:text-xl font-bold tracking-wide text-[#1C2B1E]">
+            <span className="inline-flex items-baseline font-display text-lg sm:text-xl font-bold tracking-wide text-[#1C2B1E] dark:text-[#F2F7F0]">
               {syl.letters.map((l) => (
                 <span
                   key={l.key}
                   className={
                     l.isTricky
-                      ? 'bg-[#FEF5DF] text-[#9A5F08] border-b-2 border-[#E09114] rounded-sm px-0.5 mx-[0.5px]'
+                      ? 'bg-[#FEF5DF] dark:bg-[#2E2514] text-[#9A5F08] dark:text-[#FDE68A] border-b-2 border-[#E09114] rounded-sm px-0.5 mx-[0.5px]'
                       : ''
                   }
                 >

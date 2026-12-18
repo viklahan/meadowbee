@@ -266,8 +266,8 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
 
   if (!words.length) {
     return (
-      <div className="max-w-xl mx-auto text-center py-12 bg-white border border-[#DCE5D5] rounded-2xl p-8">
-        <p className="text-[#516354] mb-4">No words are queued in your deck yet.</p>
+      <div className="max-w-xl mx-auto text-center py-12 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-8">
+        <p className="text-[#516354] dark:text-[#A9BBA8] mb-4">No words are queued in your deck yet.</p>
         <button
           type="button"
           onClick={onBack}
@@ -281,14 +281,14 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
 
   if (completed) {
     return (
-      <div className="max-w-xl mx-auto bg-white border border-[#DCE5D5] rounded-2xl p-8 text-center">
-        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#E8F5EC] text-[#2A7D4F] flex items-center justify-center">
+      <div className="max-w-xl mx-auto bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-8 text-center">
+        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#E8F5EC] dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80] flex items-center justify-center">
           <Sparkles className="w-8 h-8" />
         </div>
-        <h2 className="font-display text-2xl font-bold text-[#1C2B1E] mb-2">
+        <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2">
           Flash Card Deck Complete!
         </h2>
-        <p className="text-sm text-[#516354] mb-6">
+        <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mb-6">
           You listened and spelled your way through {words.length} meadow flashcards.
         </p>
 
@@ -302,15 +302,15 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
         )}
 
         <div className="grid grid-cols-2 gap-4 mb-6 text-left">
-          <div className="p-4 rounded-xl bg-[#FEF5DF] border border-[#EFE0B8]">
-            <div className="text-xs font-medium text-[#8A5A0A]">Spelling Points Earned</div>
-            <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+          <div className="p-4 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
+            <div className="text-xs font-medium text-[#8A5A0A] dark:text-[#FDE68A]">Spelling Points Earned</div>
+            <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
               +{sessionPoints} pts
             </div>
           </div>
-          <div className="p-4 rounded-xl bg-[#E8F5EC] border border-[#C6E5D0]">
-            <div className="text-xs font-medium text-[#2A7D4F]">Words Spelled Right</div>
-            <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums mt-1">
+          <div className="p-4 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
+            <div className="text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">Words Spelled Right</div>
+            <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
               {correctCount} / {words.length}
             </div>
           </div>
@@ -334,7 +334,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
           <button
             type="button"
             onClick={handleRestart}
-            className="px-4 py-3 rounded-xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#E7EFE0] transition-colors cursor-pointer"
+            className="px-4 py-3 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer"
           >
             Play Again
           </button>
@@ -365,26 +365,26 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{revisionContext ? 'Exit Revision' : 'Back to Meadow'}</span>
         </button>
 
-        <div className="flex items-center gap-3 text-sm text-[#516354]">
-          <span className="font-medium text-[#1C2B1E]">Listen & Spell Flash Cards</span>
+        <div className="flex items-center gap-3 text-sm text-[#516354] dark:text-[#A9BBA8]">
+          <span className="font-medium text-[#1C2B1E] dark:text-[#F2F7F0]">Listen & Spell Flash Cards</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums">
             Card {index + 1} / {words.length}
           </span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono font-semibold text-[#C27A0A] tabular-nums">
+          <span className="font-mono font-semibold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
             +{sessionPoints} pts
           </span>
           {combo >= 2 && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-mono font-semibold text-[#2A7D4F] tabular-nums">
+              <span className="font-mono font-semibold text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums">
                 {combo}x Combo
               </span>
             </>
@@ -403,7 +403,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       {/* Floating point celebration */}
       <div className="h-7 mb-2 flex items-center justify-center">
         {pointToast && (
-          <span className="font-mono text-sm font-bold text-[#2A7D4F] bg-[#E8F5EC] border border-[#A7D7B8] px-3 py-1 rounded-lg">
+          <span className="font-mono text-sm font-bold text-[#2A7D4F] dark:text-[#4ADE80] bg-[#E8F5EC] dark:bg-[#152E21] border border-[#A7D7B8] dark:border-[#2E6246] px-3 py-1 rounded-lg">
             {pointToast}
           </span>
         )}
@@ -417,8 +417,8 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
           }`}
         >
           {/* FRONT FACE: Audio Pronunciation + Spell Entry */}
-          <div className="absolute inset-0 backface-hidden overflow-y-auto bg-white border border-[#DCE5D5] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-[0_8px_24px_rgba(28,43,30,0.05)]">
-            <div className="flex items-center justify-between text-xs text-[#516354]">
+          <div className="absolute inset-0 backface-hidden overflow-y-auto bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-[0_8px_24px_rgba(28,43,30,0.05)]">
+            <div className="flex items-center justify-between text-xs text-[#516354] dark:text-[#A9BBA8]">
               <span>
                 {[tierInfo.label, current.partOfSpeech, `${spellingKey(current.word).length} letters`, `+${tierInfo.basePoints} pts`].filter(Boolean).join(' · ')}
               </span>
@@ -426,7 +426,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                 <button
                   type="button"
                   onClick={handleFlip}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[#1F6899] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>Flip for Clues</span>
@@ -437,7 +437,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
             <div className="my-auto py-4 text-center space-y-6">
               {/* Audio Pronouncer Buttons */}
               <div className="space-y-2">
-                <p className="text-sm font-medium text-[#516354]">
+                <p className="text-sm font-medium text-[#516354] dark:text-[#A9BBA8]">
                   Listen to the pronunciation and type how to spell the word
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
@@ -464,9 +464,9 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                         speakText(current.word, { slow: true });
                         inputRef.current?.focus();
                       }}
-                      className="inline-flex items-center gap-2 px-4 py-3.5 min-h-[48px] rounded-2xl bg-[#F2F6EC] text-[#1C2B1E] border border-[#DCE5D5] font-semibold text-sm hover:bg-[#E7EFE0] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-2 px-4 py-3.5 min-h-[48px] rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer"
                     >
-                      <Turtle className="w-4 h-4 text-[#2A7D4F]" />
+                      <Turtle className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
                       <span>Slow & Clear</span>
                     </button>
                   </Tooltip>
@@ -482,10 +482,10 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                       key={i}
                       className={`w-9 h-10 sm:w-10 sm:h-11 rounded-lg font-display text-lg font-bold uppercase flex items-center justify-center transition-colors ${
                         status === 'correct'
-                          ? 'bg-[#E8F5EC] border-2 border-[#2A7D4F] text-[#1C2B1E]'
+                          ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-2 border-[#2A7D4F] text-[#1C2B1E] dark:text-[#F2F7F0]'
                           : ch
-                          ? 'bg-[#FEF5DF] border border-[#E09114] text-[#1C2B1E]'
-                          : 'bg-[#F2F6EC] border border-dashed border-[#C7D4BF] text-transparent'
+                          ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#E09114] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                          : 'bg-[#F2F6EC] dark:bg-[#203025] border border-dashed border-[#C7D4BF] dark:border-[#3A5442] text-transparent'
                       }`}
                     >
                       {ch || '_'}
@@ -519,7 +519,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     }}
                     placeholder="Type the spelling here..."
                     aria-label="Type the spelling of the spoken word"
-                    className="flex-1 px-4 py-3.5 rounded-xl bg-[#FBFDF7] border-2 border-[#DCE5D5] font-display text-xl font-bold tracking-wide text-center text-[#1C2B1E] placeholder:text-[#8A998C] placeholder:font-sans placeholder:text-sm placeholder:font-normal focus:outline-none focus:border-[#2A7D4F]"
+                    className="flex-1 px-4 py-3.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#DCE5D5] dark:border-[#2D4234] font-display text-xl font-bold tracking-wide text-center text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#8A998C] placeholder:font-sans placeholder:text-sm placeholder:font-normal focus:outline-none focus:border-[#2A7D4F]"
                   />
                   <Tooltip content="Check your spelling (or press Enter) to earn points and advance">
                     <button
@@ -538,8 +538,8 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     <div
                       className={`px-4 py-2.5 rounded-xl text-xs font-semibold border ${
                         status === 'correct'
-                          ? 'bg-[#E8F5EC] border-[#A7D7B8] text-[#2A7D4F]'
-                          : 'bg-[#FCECE8] border-[#F2C3B7] text-[#7F2D1D]'
+                          ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-[#A7D7B8] dark:border-[#2E6246] text-[#2A7D4F] dark:text-[#4ADE80]'
+                          : 'bg-[#FCECE8] dark:bg-[#331B18] border-[#F2C3B7] dark:border-[#66332B] text-[#7F2D1D] dark:text-[#FCA5A5]'
                       }`}
                     >
                       {feedbackMsg}
@@ -550,14 +550,14 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
               </form>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-[#516354] pt-2 border-t border-[#EDF3E7]">
+            <div className="flex items-center justify-between text-xs text-[#516354] dark:text-[#A9BBA8] pt-2 border-t border-[#EDF3E7] dark:border-[#24362A]">
               <span>Need a hint? Flip card for Definition, Sentence & Word History.</span>
               {attemptsOnWord >= 2 && status !== 'correct' && (
                 <Tooltip content="Skip this word. No points for it, and your combo resets. It will come back for practice.">
                   <button
                     type="button"
                     onClick={() => void handleSkipWord()}
-                    className="inline-flex items-center gap-1 font-semibold text-[#516354] hover:text-[#1C2B1E] cursor-pointer whitespace-nowrap shrink-0 ml-2"
+                    className="inline-flex items-center gap-1 font-semibold text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] cursor-pointer whitespace-nowrap shrink-0 ml-2"
                   >
                     <SkipForward className="w-3.5 h-3.5" />
                     <span>Skip Word</span>
@@ -568,13 +568,13 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
           </div>
 
           {/* BACK FACE: Clues Only (Definition, Masked Sentence, Masked Word History) */}
-          <div className="absolute inset-0 backface-hidden rotate-y-180 bg-[#FBFDF7] border-2 border-[#C8DEC0] rounded-2xl p-6 sm:p-8 flex flex-col justify-between text-left shadow-[0_8px_24px_rgba(28,43,30,0.06)]">
-            <div className="flex items-center justify-between border-b border-[#DCE5D5] pb-3">
+          <div className="absolute inset-0 backface-hidden rotate-y-180 bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#C8DEC0] rounded-2xl p-6 sm:p-8 flex flex-col justify-between text-left shadow-[0_8px_24px_rgba(28,43,30,0.06)]">
+            <div className="flex items-center justify-between border-b border-[#DCE5D5] dark:border-[#2D4234] pb-3">
               <div>
-                <span className="font-display text-lg font-bold text-[#1C2B1E] mr-2">
+                <span className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mr-2">
                   Official Bee Clues
                 </span>
-                <span className="font-mono text-xs text-[#516354]">
+                <span className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8]">
                   {[current.partOfSpeech, `${spellingKey(current.word).length} letters`].filter(Boolean).join(' · ')}
                 </span>
               </div>
@@ -589,9 +589,9 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
             </div>
 
             <div className="space-y-3 my-4">
-              <div className="p-3.5 rounded-xl bg-white border border-[#DCE5D5]">
+              <div className="p-3.5 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-[#2A7D4F]">Definition</span>
+                  <span className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">Definition</span>
                   <button
                     type="button"
                     disabled={!current.definition}
@@ -599,17 +599,17 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                       asmrAudio.playHoneyPlop();
                       speakText(current.definition);
                     }}
-                    className="text-xs font-semibold text-[#2A7D4F] hover:underline cursor-pointer disabled:hidden"
+                    className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] hover:underline cursor-pointer disabled:hidden"
                   >
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#1C2B1E] leading-relaxed">{current.definition || <span className="italic text-[#7B8B7D]">Not available yet: the official list prints spellings only.</span>}</p>
+                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">{current.definition || <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-white border border-[#DCE5D5]">
+              <div className="p-3.5 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-[#1F6899] flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] flex items-center gap-1.5">
                     <MessageSquareQuote className="w-3.5 h-3.5" />
                     Word in a Sentence
                   </span>
@@ -620,17 +620,17 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                       asmrAudio.playHoneyPlop();
                       speakText(current.sentence);
                     }}
-                    className="text-xs font-semibold text-[#1F6899] hover:underline cursor-pointer disabled:hidden"
+                    className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer disabled:hidden"
                   >
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#1C2B1E] italic leading-relaxed">{current.sentence ? `“${maskedSentence}”` : <span className="italic text-[#7B8B7D]">Not available yet: the official list prints spellings only.</span>}</p>
+                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">{current.sentence ? `“${maskedSentence}”` : <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#FEF5DF]/80 border border-[#EFE0B8]">
+              <div className="p-3.5 rounded-xl bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border border-[#EFE0B8] dark:border-[#5A461C]">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-[#8A5A0A] flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5" />
                     {current.origin ? `History of the Word · ${current.origin}` : 'History of the Word'}
                   </span>
@@ -641,23 +641,23 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                       asmrAudio.playHoneyPlop();
                       speakText(`Origin: ${current.origin}. ${current.wordHistory}`);
                     }}
-                    className="text-xs font-semibold text-[#8A5A0A] hover:underline cursor-pointer disabled:hidden"
+                    className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:underline cursor-pointer disabled:hidden"
                   >
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#3E2C0A] leading-relaxed">{current.wordHistory ? maskedHistory : <span className="italic text-[#7B8B7D]">Not available yet: the official list prints spellings only.</span>}</p>
+                <p className="text-sm text-[#3E2C0A] leading-relaxed">{current.wordHistory ? maskedHistory : <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#DCE5D5]">
+            <div className="flex items-center justify-between pt-2 border-t border-[#DCE5D5] dark:border-[#2D4234]">
               <button
                 type="button"
                 onClick={() => {
                   asmrAudio.playHoneyPlop();
                   speakText(current.word);
                 }}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C27A0A] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C27A0A] dark:text-[#F5B82E] hover:underline cursor-pointer"
               >
                 <Volume2 className="w-4 h-4" />
                 <span>Hear Pronunciation Again</span>
@@ -665,7 +665,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
               <button
                 type="button"
                 onClick={handleFlip}
-                className="text-xs font-semibold text-[#2A7D4F] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] hover:underline cursor-pointer"
               >
                 Flip back to enter spelling
               </button>

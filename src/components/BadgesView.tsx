@@ -124,27 +124,27 @@ export const BadgesView: React.FC = () => {
       <CelebrationPetals active={celebrateBurst} />
 
       {/* Top Rewards Vault Banner with Spendable vs Lifetime Points */}
-      <section className="bg-white border border-[#DCE5D5] rounded-3xl p-6 sm:p-8 space-y-6">
+      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 sm:p-8 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
-            <div className="text-xs font-medium text-[#516354] mb-1">
+            <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
               MeadowBee · Part of Beuk Studio · {activeChild.name}’s Rewards Vault · {activeChild.ownedGiftIds.length} Gifts Stored · {unlockedBadgeCount} of {BADGE_DEFINITIONS.length} Badges
             </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E]">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
               Treasure Chest, Family Gifts &amp; Badges
             </h1>
-            <p className="text-sm text-[#516354] mt-1 max-w-2xl">
+            <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mt-1 max-w-2xl">
               Spend your Spelling Points on Slime Lab jars, K-Pop Studio collectibles, Zinnia’s costumes, meadow garden items, or real-world family prizes—your Meadow Rank and Lifetime Points always stay safe!
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Tooltip content="Points ready to spend on Zinnia gifts or parent real-world rewards">
-              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FEF5DF] border border-[#EFE0B8]">
+              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
                 <Gift className="w-5 h-5 text-[#E09114]" />
                 <div>
-                  <div className="text-[11px] font-medium text-[#8A5A0A]">Spendable Points</div>
-                  <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums leading-tight">
+                  <div className="text-[11px] font-medium text-[#8A5A0A] dark:text-[#FDE68A]">Spendable Points</div>
+                  <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums leading-tight">
                     {availablePoints.toLocaleString()} pts
                   </div>
                 </div>
@@ -152,11 +152,11 @@ export const BadgesView: React.FC = () => {
             </Tooltip>
 
             <Tooltip content="Your lifetime score determines your Meadow Rank and never drops when you shop">
-              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#E8F5EC] border border-[#C6E5D0]">
-                <Star className="w-5 h-5 text-[#2A7D4F]" />
+              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
+                <Star className="w-5 h-5 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 <div>
-                  <div className="text-[11px] font-medium text-[#2A7D4F]">Lifetime · {currentRank.name}</div>
-                  <div className="font-mono text-2xl font-bold text-[#1C2B1E] tabular-nums leading-tight">
+                  <div className="text-[11px] font-medium text-[#2A7D4F] dark:text-[#4ADE80]">Lifetime · {currentRank.name}</div>
+                  <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums leading-tight">
                     {activeChild.points.toLocaleString()} pts
                   </div>
                 </div>
@@ -166,8 +166,8 @@ export const BadgesView: React.FC = () => {
         </div>
 
         {/* Vault Section Segmented Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EDF3E7]">
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F2F6EC] border border-[#DCE5D5] rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EDF3E7] dark:border-[#24362A]">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-xl">
             {(
               [
                 { id: 'treasure', label: `Treasure Chest (${activeChild.ownedGiftIds.length}/${DIGITAL_GIFTS.length})`, icon: <Sparkles className="w-3.5 h-3.5" /> },
@@ -184,8 +184,8 @@ export const BadgesView: React.FC = () => {
                 }}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   section === tab.id
-                    ? 'bg-white text-[#1C2B1E] shadow-xs'
-                    : 'text-[#516354] hover:text-[#1C2B1E]'
+                    ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs'
+                    : 'text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]'
                 }`}
               >
                 {tab.icon}
@@ -195,7 +195,7 @@ export const BadgesView: React.FC = () => {
           </div>
 
           {toastMsg && (
-            <div className="text-xs font-semibold text-[#2A7D4F] bg-[#E8F5EC] border border-[#A7D7B8] px-3.5 py-2 rounded-xl">
+            <div className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] bg-[#E8F5EC] dark:bg-[#152E21] border border-[#A7D7B8] dark:border-[#2E6246] px-3.5 py-2 rounded-xl">
               {toastMsg}
             </div>
           )}
@@ -214,7 +214,7 @@ export const BadgesView: React.FC = () => {
           {/* Category Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1.5">
-              <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">
+              <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Collectible Gifts &amp; Locker
               </h2>
               <HelpTip
@@ -222,7 +222,7 @@ export const BadgesView: React.FC = () => {
                 text="Buy Slime Lab jars, K-Pop collectibles, Zinnia costumes, or Garden items using Spendable Points. Spending never lowers your Meadow Rank!"
               />
             </div>
-            <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F2F6EC] border border-[#DCE5D5] rounded-xl">
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-xl">
               {(
                 [
                   { id: 'all', label: 'All Gifts' },
@@ -243,8 +243,8 @@ export const BadgesView: React.FC = () => {
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     giftCategory === cat.id
-                      ? 'bg-white text-[#1C2B1E] shadow-xs'
-                      : 'text-[#516354] hover:text-[#1C2B1E]'
+                      ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs'
+                      : 'text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]'
                   }`}
                 >
                   {cat.label}
@@ -254,7 +254,7 @@ export const BadgesView: React.FC = () => {
           </div>
 
           {visibleGifts.length === 0 ? (
-            <div className="bg-white border border-[#DCE5D5] rounded-2xl p-10 text-center text-sm text-[#516354]">
+            <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center text-sm text-[#516354] dark:text-[#A9BBA8]">
               Your Treasure Chest locker is waiting for its first gift! Earn Spelling Points or clear a Boss Stage on the Meadow Map to collect treasures.
             </div>
           ) : (
@@ -275,12 +275,12 @@ export const BadgesView: React.FC = () => {
                 return (
                   <div
                     key={gift.id}
-                    className={`bg-white rounded-2xl p-5 border flex flex-col justify-between gap-4 transition-colors ${
+                    className={`bg-white dark:bg-[#18251C] rounded-2xl p-5 border flex flex-col justify-between gap-4 transition-colors ${
                       isEquipped
                         ? 'border-2 border-[#2A7D4F]'
                         : isOwned
-                        ? 'border-[#E5C97B]'
-                        : 'border-[#DCE5D5]'
+                        ? 'border-[#E5C97B] dark:border-[#7A5D24]'
+                        : 'border-[#DCE5D5] dark:border-[#2D4234]'
                     }`}
                   >
                     <div className="flex items-start gap-4">
@@ -291,7 +291,7 @@ export const BadgesView: React.FC = () => {
                         <GiftIconSvg giftId={gift.id} className="w-12 h-12" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-medium text-[#516354]">
+                        <div className="text-[11px] font-medium text-[#516354] dark:text-[#A9BBA8]">
                           {gift.category === 'costume'
                             ? 'Zinnia Costume'
                             : gift.category === 'garden'
@@ -305,17 +305,17 @@ export const BadgesView: React.FC = () => {
                             : 'Sticker Book'}
                           {gift.unlockStageId ? ' · Free on Boss Clear' : ''}
                         </div>
-                        <h3 className="font-display text-lg font-bold text-[#1C2B1E] leading-snug">
+                        <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0] leading-snug">
                           {gift.name}
                         </h3>
-                        <p className="text-xs text-[#516354] mt-1 leading-relaxed">
+                        <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 leading-relaxed">
                           {gift.description}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EDF3E7]">
-                      <span className="font-mono text-xs font-bold text-[#C27A0A] tabular-nums">
+                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EDF3E7] dark:border-[#24362A]">
+                      <span className="font-mono text-xs font-bold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
                         {isOwned ? 'Stored in Locker' : `${gift.costPoints} pts`}
                       </span>
 
@@ -324,7 +324,7 @@ export const BadgesView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => asmrAudio.playSuccessChime(3)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-[#FEF5DF] text-[#8A5A0A] text-xs font-semibold hover:bg-[#FCEBBF] cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#8A5A0A] dark:text-[#FDE68A] text-xs font-semibold hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] cursor-pointer whitespace-nowrap"
                           >
                             <Sparkles className="w-3.5 h-3.5" />
                             <span>Tap Chime</span>
@@ -335,7 +335,7 @@ export const BadgesView: React.FC = () => {
                             onClick={() => void toggleEquipGift(gift.id)}
                             className={`px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                               isEquipped
-                                ? 'bg-[#E8F5EC] text-[#2A7D4F] border border-[#A7D7B8] hover:bg-[#D8EEDF]'
+                                ? 'bg-[#E8F5EC] dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80] border border-[#A7D7B8] dark:border-[#2E6246] hover:bg-[#D8EEDF] dark:hover:bg-[#214834]'
                                 : 'bg-[#2A7D4F] text-white hover:bg-[#226640]'
                             }`}
                           >
@@ -373,7 +373,7 @@ export const BadgesView: React.FC = () => {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <div className="flex items-center gap-1.5">
-                <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">
+                <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                   Family Real-World Rewards Store
                 </h2>
                 <HelpTip
@@ -381,14 +381,14 @@ export const BadgesView: React.FC = () => {
                   text="When a child taps Request Reward, points are reserved on a ticket until a parent approves delivery or refunds the points inside Parent Hub."
                 />
               </div>
-              <p className="text-xs text-[#516354] mt-0.5">
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5">
                 Redeem Spelling Points for special family moments. Parents can customize rewards and approve requests inside the Parent Hub.
               </p>
             </div>
           </div>
 
           {activeParentRewards.length === 0 ? (
-            <div className="bg-white border border-[#DCE5D5] rounded-2xl p-10 text-center text-sm text-[#516354]">
+            <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center text-sm text-[#516354] dark:text-[#A9BBA8]">
               No family rewards are listed yet. Parents can add custom real-world rewards in the Parent Hub!
             </div>
           ) : (
@@ -398,26 +398,26 @@ export const BadgesView: React.FC = () => {
                 return (
                   <div
                     key={reward.id}
-                    className="bg-white border border-[#DCE5D5] rounded-2xl p-5 flex flex-col justify-between gap-4"
+                    className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="flex items-start gap-3.5">
-                      <div className="w-12 h-12 rounded-2xl bg-[#FEF5DF] text-[#C27A0A] flex items-center justify-center shrink-0">
+                      <div className="w-12 h-12 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] flex items-center justify-center shrink-0">
                         {renderParentRewardIcon(reward.iconKind)}
                       </div>
                       <div className="min-w-0">
-                        <h3 className="font-display text-lg font-bold text-[#1C2B1E] leading-snug">
+                        <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0] leading-snug">
                           {reward.title}
                         </h3>
                         {reward.description && (
-                          <p className="text-xs text-[#516354] mt-1 leading-relaxed">
+                          <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 leading-relaxed">
                             {reward.description}
                           </p>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EDF3E7]">
-                      <span className="font-mono text-sm font-bold text-[#C27A0A] tabular-nums">
+                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EDF3E7] dark:border-[#24362A]">
+                      <span className="font-mono text-sm font-bold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
                         {reward.costPoints.toLocaleString()} pts
                       </span>
                       <button
@@ -436,34 +436,34 @@ export const BadgesView: React.FC = () => {
           )}
 
           {/* Child's Claimed & Pending Family Rewards Locker */}
-          <section className="bg-white border border-[#DCE5D5] rounded-2xl p-6 space-y-4">
-            <h3 className="font-display text-lg font-bold text-[#1C2B1E]">
+          <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-4">
+            <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
               {activeChild.name}’s Family Reward Tickets &amp; History
             </h3>
             {childClaims.length === 0 ? (
-              <p className="text-xs text-[#516354] bg-[#FBFDF7] border border-[#EDF3E7] rounded-xl p-5 text-center">
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7] dark:bg-[#131E16] border border-[#EDF3E7] dark:border-[#24362A] rounded-xl p-5 text-center">
                 No family rewards requested yet. When {activeChild.name} redeems a reward above, the ticket will appear right here!
               </p>
             ) : (
-              <div className="divide-y divide-[#EDF3E7]">
+              <div className="divide-y divide-[#EDF3E7] dark:divide-[#24362A]">
                 {childClaims.map((claim) => (
                   <div
                     key={claim.id}
                     className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm"
                   >
                     <div>
-                      <div className="font-display font-bold text-[#1C2B1E]">{claim.rewardTitle}</div>
-                      <div className="text-xs text-[#516354] font-mono tabular-nums">
+                      <div className="font-display font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">{claim.rewardTitle}</div>
+                      <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums">
                         {claim.costPoints} pts · {new Date(claim.createdAtMs).toLocaleDateString()}
                       </div>
                     </div>
                     <div
                       className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                         claim.status === 'approved'
-                          ? 'text-[#2A7D4F]'
+                          ? 'text-[#2A7D4F] dark:text-[#4ADE80]'
                           : claim.status === 'pending'
-                          ? 'text-[#C27A0A]'
-                          : 'text-[#7B8B7D]'
+                          ? 'text-[#C27A0A] dark:text-[#F5B82E]'
+                          : 'text-[#7B8B7D] dark:text-[#8CA38D]'
                       }`}
                     >
                       {claim.status === 'approved' ? (
@@ -491,8 +491,8 @@ export const BadgesView: React.FC = () => {
       {section === 'badges' && (
         <div className="space-y-6">
           {/* Meadow Rank Journey */}
-          <section className="bg-white border border-[#DCE5D5] rounded-3xl p-6">
-            <h2 className="font-display text-xl font-bold text-[#1C2B1E] mb-4">
+          <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6">
+            <h2 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-4">
               Meadow Rank Ladder
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
@@ -504,24 +504,24 @@ export const BadgesView: React.FC = () => {
                     key={rank.name}
                     className={`p-4 rounded-2xl border transition-colors ${
                       isCurrent
-                        ? 'bg-[#FEF5DF] border-[#E09114]'
+                        ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114]'
                         : reached
-                        ? 'bg-[#E8F5EC]/60 border-[#C6E5D0]'
-                        : 'bg-[#FBFDF7] border-[#DCE5D5]'
+                        ? 'bg-[#E8F5EC]/60 dark:bg-[#152E21]/75 border-[#C6E5D0] dark:border-[#28543C]'
+                        : 'bg-[#FBFDF7] dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="font-mono text-xs font-semibold text-[#516354] tabular-nums">
+                      <span className="font-mono text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                         {rank.minPoints}+ pts
                       </span>
                       {reached ? (
-                        <CheckCircle2 className="w-4 h-4 text-[#2A7D4F]" />
+                        <CheckCircle2 className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
                       ) : (
-                        <Lock className="w-3.5 h-3.5 text-[#8A998C]" />
+                        <Lock className="w-3.5 h-3.5 text-[#8A998C] dark:text-[#8CA38D]" />
                       )}
                     </div>
-                    <div className="font-display text-base font-bold text-[#1C2B1E]">{rank.name}</div>
-                    <p className="text-xs text-[#516354] mt-1 leading-snug">{rank.tagline}</p>
+                    <div className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">{rank.name}</div>
+                    <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 leading-snug">{rank.tagline}</p>
                   </div>
                 );
               })}
@@ -532,12 +532,12 @@ export const BadgesView: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2">
               <Award className="w-5 h-5 text-[#E09114]" />
-              <h2 className="font-display text-2xl font-bold text-[#1C2B1E]">
+              <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Collectible Medallions
               </h2>
             </div>
 
-            <div className="inline-flex items-center gap-1 p-1 bg-[#F2F6EC] border border-[#DCE5D5] rounded-xl">
+            <div className="inline-flex items-center gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-xl">
               {(
                 [
                   { id: 'all', label: `All (${BADGE_DEFINITIONS.length})` },
@@ -554,8 +554,8 @@ export const BadgesView: React.FC = () => {
                   }}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     badgeFilter === tab.id
-                      ? 'bg-white text-[#1C2B1E] shadow-xs'
-                      : 'text-[#516354] hover:text-[#1C2B1E]'
+                      ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs'
+                      : 'text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]'
                   }`}
                 >
                   {tab.label}
@@ -565,8 +565,8 @@ export const BadgesView: React.FC = () => {
           </div>
 
           {visibleBadges.length === 0 ? (
-            <div className="bg-white border border-[#DCE5D5] rounded-2xl p-10 text-center">
-              <p className="text-sm text-[#516354]">
+            <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center">
+              <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">
                 Spell a few words in the Voice Spelling Bee or advance on the Meadow Map to unlock your first badge!
               </p>
             </div>
@@ -576,30 +576,30 @@ export const BadgesView: React.FC = () => {
                 <div
                   key={badge.id}
                   onClick={() => asmrAudio.playHoneyPlop()}
-                  className={`p-5 rounded-2xl border bg-white flex items-start gap-4 transition-colors cursor-pointer ${
-                    unlocked ? 'border-[#E5C97B]' : 'border-[#DCE5D5]'
+                  className={`p-5 rounded-2xl border bg-white dark:bg-[#18251C] flex items-start gap-4 transition-colors cursor-pointer ${
+                    unlocked ? 'border-[#E5C97B] dark:border-[#7A5D24]' : 'border-[#DCE5D5] dark:border-[#2D4234]'
                   }`}
                 >
                   <BadgeMedallion badge={badge} unlocked={unlocked} size="md" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-lg font-bold text-[#1C2B1E] truncate">
+                      <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
                         {badge.title}
                       </h3>
-                      {unlocked && <CheckCircle2 className="w-4 h-4 text-[#2A7D4F] shrink-0" />}
+                      {unlocked && <CheckCircle2 className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80] shrink-0" />}
                     </div>
-                    <p className="text-xs text-[#516354] mt-1 leading-relaxed">
+                    <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 leading-relaxed">
                       {badge.description}
                     </p>
 
                     <div className="mt-3">
-                      <div className="flex items-center justify-between text-xs font-mono text-[#516354] tabular-nums mb-1">
+                      <div className="flex items-center justify-between text-xs font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums mb-1">
                         <span>{unlocked ? 'Unlocked' : 'Progress'}</span>
                         <span>
                           {Math.min(currentVal, badge.targetValue)} / {badge.targetValue}
                         </span>
                       </div>
-                      <div className="w-full h-2 bg-[#EDF3E7] rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-[#EDF3E7] dark:bg-[#24362A] rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${
                             unlocked ? 'bg-[#E09114]' : 'bg-[#2A7D4F]'

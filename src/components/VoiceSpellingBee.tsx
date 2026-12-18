@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Crown, Delete, Heart, Mic, MicOff, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowLeft, Crown, Delete, Heart, Mic, MicOff, RotateCcw, Sparkles } from 'lucide-react';
 import type {
   ActiveRevisionContext,
   StageCompletionSummary,
@@ -23,6 +23,7 @@ import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
+import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
 
 const LETTER_ROWS = [
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
@@ -71,6 +72,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   // Synchronous re-entry lock: state-based guards only update after the next render,
   // so a double-click / held Enter could otherwise score or advance twice.
   const busyRef = useRef(false);
+  const inputSourceRef = useRef<'manual' | 'voice'>('manual');
   const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
   const micSupported = isSpeechRecognitionSupported();
   const current = words[index];
@@ -124,12 +126,21 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         asmrAudio.playMicReady();
         setIsListening(true);
       },
-      onResult: (transcript) => {
+      onResult: (transcript, isFinal) => {
         setRawTranscript(transcript);
         const parsed = parseSpokenSpelling(transcript, current.word);
         if (parsed) {
-          setSpelled(parsed.slice(0, spellingKey(current.word).length + 6));
-          asmrAudio.playWoodTap(parsed.length);
+          const targetLen = spellingKey(current.word).length;
+          const trimmed = parsed.slice(0, targetLen);
+          inputSourceRef.current = 'voice';
+          setSpelled(trimmed);
+          asmrAudio.playWoodTap(trimmed.length);
+          if (feedback.kind === 'retry') {
+            setFeedback({ kind: 'idle', message: '' });
+          }
+          if (trimmed.length >= targetLen && (isFinal || isAcceptedSpelling(trimmed, current))) {
+            stopListening();
+          }
         }
       },
       onError: (code, friendlyMessage) => {
@@ -160,8 +171,19 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const handleAddLetter = useCallback(
     (char: string) => {
       if (!current || feedback.kind === 'success' || feedback.kind === 'revealed') return;
-      if (spelled.length >= spellingKey(current.word).length + 6) return;
+      const targetLen = spellingKey(current.word).length;
       if (recognizerRef.current) stopListening();
+      inputSourceRef.current = 'manual';
+
+      // If all boxes were full from a wrong try, typing/tapping a new letter starts a fresh try smoothly
+      if (feedback.kind === 'retry' && spelled.length >= targetLen) {
+        asmrAudio.playWoodTap(0);
+        setSpelled(char.toLowerCase());
+        setFeedback({ kind: 'idle', message: '' });
+        return;
+      }
+
+      if (spelled.length >= targetLen) return;
       asmrAudio.playWoodTap(spelled.length);
       setSpelled((prev) => prev + char.toLowerCase());
       if (feedback.kind === 'retry') {
@@ -176,6 +198,9 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     if (recognizerRef.current) stopListening();
     asmrAudio.playWoodTap(0);
     setSpelled((prev) => prev.slice(0, -1));
+    if (feedback.kind === 'retry') {
+      setFeedback({ kind: 'idle', message: '' });
+    }
   }, [feedback.kind, stopListening]);
 
   const handleSubmitSpelling = useCallback(async () => {
@@ -253,7 +278,16 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     } finally {
       busyRef.current = false;
     }
-  }, [attemptsOnWord, combo, current, feedback.kind, recordWordAttempt, spelled, stopListening]);
+  }, [activeStage?.isBoss, attemptsOnWord, combo, current, feedback.kind, recordWordAttempt, spelled, stopListening]);
+
+  // Auto-lock & check as soon as the final letter slot is filled (no manual Check click needed)
+  useEffect(() => {
+    if (!current || completed || feedback.kind !== 'idle') return;
+    const targetLen = spellingKey(current.word).length;
+    if (targetLen > 0 && spelled.length === targetLen && (!isListening || inputSourceRef.current === 'manual')) {
+      void handleSubmitSpelling();
+    }
+  }, [completed, current, feedback.kind, handleSubmitSpelling, isListening, spelled.length]);
 
   // Physical keyboard support
   useEffect(() => {
@@ -564,7 +598,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                 feedback.kind === 'success'
                   ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-[#A7D7B8] dark:border-[#2E6246] text-[#1C2B1E] dark:text-[#F2F7F0]'
                   : feedback.kind === 'revealed'
-                  ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#EFE0B8] dark:border-[#5A461C] text-[#5C3D05]'
+                  ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#EFE0B8] dark:border-[#5A461C] text-[#5C3D05] dark:text-[#FDE68A]'
                   : 'bg-[#FCECE8] dark:bg-[#331B18] border-[#F2C3B7] dark:border-[#66332B] text-[#7F2D1D] dark:text-[#FCA5A5]'
               }`}
               role="status"
@@ -578,16 +612,22 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                   </span>
                 )}
               </div>
-              {feedback.kind === 'success' && (current.wordHistory || current.sentence) && (
-                <div className="mt-3 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] space-y-1">
-                  <div>
-                    <strong>Word History ({current.origin}):</strong> {current.wordHistory}
+              {feedback.kind === 'success' && (() => {
+                const h = formatWordHistory(current, { quizMode: false });
+                const s = getExampleSentence(current);
+                return (
+                  <div className="mt-3 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] dark:text-[#C6E5D0] space-y-1">
+                    {h.hasHistory && (
+                      <div>
+                        <strong>{h.heading}:</strong> {h.text}
+                      </div>
+                    )}
+                    <div>
+                      <strong>Sentence:</strong> “{s.raw}”
+                    </div>
                   </div>
-                  <div>
-                    <strong>Sentence:</strong> “{current.sentence}”
-                  </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
 
             {feedback.kind === 'retry' && <MemoryTrickCard entry={current} quizSafe={true} />}
@@ -628,18 +668,6 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                 </button>
               </Tooltip>
 
-              <Tooltip content="Submit your spelling (+5 Voice Bee bonus points)">
-                <button
-                  type="button"
-                  disabled={!spelled.trim()}
-                  onClick={() => void handleSubmitSpelling()}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 min-h-[52px] rounded-2xl bg-[#E09114] text-white font-display font-bold text-base hover:bg-[#C27A0A] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  <Check className="w-5 h-5" />
-                  <span>Check Spelling</span>
-                </button>
-              </Tooltip>
-
               {attemptsOnWord >= 3 && (
                 <Tooltip content="Stuck? See the spelling and move on. This word will come back for practice.">
                   <button
@@ -662,11 +690,11 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
 
             {/* Tactile Accessible Letter Pad (works alongside voice or in quiet rooms) */}
             <div className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234]">
-              <div className="flex items-center justify-between mb-3 px-1">
+              <div className="flex items-center justify-between gap-2 mb-3 px-1">
                 <span className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
-                  Tactile Letter Pad (tap letters or type on your keyboard)
+                  Tap letters or type on your keyboard — locks in automatically on the last letter
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <Tooltip content="Remove the last letter">
                     <button
                       type="button"
@@ -685,6 +713,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                         asmrAudio.playPaperFlip();
                         setSpelled('');
                         setRawTranscript('');
+                        setFeedback({ kind: 'idle', message: '' });
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23] cursor-pointer"
                     >

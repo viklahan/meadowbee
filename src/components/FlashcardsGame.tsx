@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Check,
   History,
   MessageSquareQuote,
   RotateCw,
@@ -19,13 +18,14 @@ import type {
 import { useFamily } from '../context/FamilyContext';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
-import { maskWordInSentence, speakText, stopSpeaking } from '../utils/speechEngine';
+import { speakText, stopSpeaking } from '../utils/speechEngine';
 import { CelebrationPetals } from './MeadowArtwork';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
+import { formatWordHistory, getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
 
 interface FlashcardsGameProps {
   words: WordEntry[];
@@ -144,10 +144,9 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitSpelling = useCallback(async (rawInput: string) => {
     if (!current || status === 'correct') return;
-    const cleaned = typed.trim().toLowerCase().replace(/[^a-z]/g, '');
+    const cleaned = rawInput.trim().toLowerCase().replace(/[^a-z]/g, '');
     if (!cleaned) return;
     if (busyRef.current) return;
     busyRef.current = true;
@@ -239,6 +238,20 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       busyRef.current = false;
       throw err;
     }
+  }, [attemptsOnWord, combo, correctCount, current, recordWordAttempt, sessionPoints, status]);
+
+  // Auto-lock & check as soon as the final letter is entered (no manual Check click needed)
+  useEffect(() => {
+    if (!current || completed || status !== 'idle') return;
+    const targetLen = spellingKey(current.word).length;
+    if (targetLen > 0 && typed.length === targetLen) {
+      void submitSpelling(typed);
+    }
+  }, [completed, current, status, submitSpelling, typed]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitSpelling(typed);
   };
 
   const handleSkipWord = async () => {
@@ -344,8 +357,10 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   }
 
   const tierInfo = TIER_META[current.tier];
-  const maskedSentence = maskWordInSentence(current.sentence, current.word);
-  const maskedHistory = maskWordInSentence(current.wordHistory, current.word);
+  const targetLen = spellingKey(current.word).length;
+  const sentenceInfo = getExampleSentence(current);
+  const historyInfo = formatWordHistory(current, { quizMode: true });
+  const safeDefinition = maskSpellingLeak(current.definition, current.word, current.alternateSpellings);
 
   return (
     <div className="max-w-3xl mx-auto">
@@ -494,9 +509,9 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                 })}
               </div>
 
-              {/* Spelling Input Form */}
+              {/* Spelling Input Form — locks in automatically on the final letter */}
               <form onSubmit={(e) => void handleSubmit(e)} className="max-w-md mx-auto space-y-3">
-                <div className="flex items-center gap-2">
+                <div>
                   <input
                     ref={inputRef}
                     type="text"
@@ -508,29 +523,29 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     value={typed}
                     onChange={(e) => {
                       const clean = e.target.value.replace(/[^a-zA-Z]/g, '');
-                      setTyped(clean);
-                      if (clean.length > typed.length) {
-                        asmrAudio.playWoodTap(clean.length);
+                      // If the previous attempt was full & wrong and the child types a new letter, start fresh
+                      if (status === 'retry' && typed.length >= targetLen && clean.length > typed.length) {
+                        const fresh = clean.slice(-1);
+                        setTyped(fresh);
+                        asmrAudio.playWoodTap(1);
+                        setStatus('idle');
+                        setFeedbackMsg('');
+                        return;
+                      }
+                      const capped = clean.slice(0, targetLen);
+                      setTyped(capped);
+                      if (capped.length > typed.length) {
+                        asmrAudio.playWoodTap(capped.length);
                       }
                       if (status === 'retry') {
                         setStatus('idle');
                         setFeedbackMsg('');
                       }
                     }}
-                    placeholder="Type the spelling here..."
+                    placeholder="Type the spelling — locks in on the last letter..."
                     aria-label="Type the spelling of the spoken word"
-                    className="flex-1 px-4 py-3.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#DCE5D5] dark:border-[#2D4234] font-display text-xl font-bold tracking-wide text-center text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#8A998C] placeholder:font-sans placeholder:text-sm placeholder:font-normal focus:outline-none focus:border-[#2A7D4F]"
+                    className="w-full px-4 py-3.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#DCE5D5] dark:border-[#2D4234] font-display text-xl font-bold tracking-wide text-center text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#8A998C] placeholder:font-sans placeholder:text-sm placeholder:font-normal focus:outline-none focus:border-[#2A7D4F]"
                   />
-                  <Tooltip content="Check your spelling (or press Enter) to earn points and advance">
-                    <button
-                      type="submit"
-                      disabled={!typed.trim() || status === 'correct'}
-                      className="inline-flex items-center gap-1.5 px-5 py-3.5 min-h-[54px] rounded-xl bg-[#2A7D4F] text-white font-display font-bold text-sm hover:bg-[#226640] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Check className="w-4 h-4" />
-                      <span>Check</span>
-                    </button>
-                  </Tooltip>
                 </div>
 
                 {feedbackMsg && (
@@ -604,7 +619,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">{current.definition || <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
+                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">{safeDefinition || <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
@@ -615,38 +630,37 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                   </span>
                   <button
                     type="button"
-                    disabled={!current.sentence}
                     onClick={() => {
                       asmrAudio.playHoneyPlop();
-                      speakText(current.sentence);
+                      speakText(sentenceInfo.raw);
                     }}
-                    className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer disabled:hidden"
+                    className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer"
                   >
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">{current.sentence ? `“${maskedSentence}”` : <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
+                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">“{sentenceInfo.masked}”</p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border border-[#EFE0B8] dark:border-[#5A461C]">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5" />
-                    {current.origin ? `History of the Word · ${current.origin}` : 'History of the Word'}
+                    {historyInfo.heading}
                   </span>
                   <button
                     type="button"
-                    disabled={!current.wordHistory}
+                    disabled={!historyInfo.hasHistory}
                     onClick={() => {
                       asmrAudio.playHoneyPlop();
-                      speakText(`Origin: ${current.origin}. ${current.wordHistory}`);
+                      speakText(historyInfo.spokenText);
                     }}
                     className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:underline cursor-pointer disabled:hidden"
                   >
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#3E2C0A] leading-relaxed">{current.wordHistory ? maskedHistory : <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
+                <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">{historyInfo.hasHistory ? historyInfo.text : <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
               </div>
             </div>
 

@@ -17,6 +17,7 @@ import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
+import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
 
 interface TileItem {
   id: string;
@@ -492,16 +493,22 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                   </span>
                 )}
               </div>
-              {feedback.kind === 'success' && (current.wordHistory || current.sentence) && (
-                <div className="mt-4 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] space-y-1">
-                  <div>
-                    <strong>Word History ({current.origin}):</strong> {current.wordHistory}
+              {feedback.kind === 'success' && (() => {
+                const h = formatWordHistory(current, { quizMode: false });
+                const s = getExampleSentence(current);
+                return (
+                  <div className="mt-4 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] dark:text-[#C6E5D0] space-y-1">
+                    {h.hasHistory && (
+                      <div>
+                        <strong>{h.heading}:</strong> {h.text}
+                      </div>
+                    )}
+                    <div>
+                      <strong>Sentence:</strong> “{s.raw}”
+                    </div>
                   </div>
-                  <div>
-                    <strong>Sentence:</strong> “{current.sentence}”
-                  </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
 
             {feedback.kind === 'retry' && <MemoryTrickCard entry={current} quizSafe={true} />}

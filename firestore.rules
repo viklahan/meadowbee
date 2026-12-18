@@ -423,16 +423,13 @@ service cloud.firestore {
       }
     }
 
-    // ── Official Words of the Champions list (copyrighted; invite-only) ──────────────
-    // Readable only by signed-in, email-verified accounts whose lowercase email is in
-    // access/officialList.emails (edited by the family admin in the console; never in
-    // this public repo). Clients never write here: uploads use the project owner's
-    // Google credentials through the REST API, which bypass these rules.
+    // ── Official Words of the Champions list ────────────────────────────────────────
+    // Readable by any signed-in, email-verified Google account. Clients never write
+    // here: uploads use the project owner's Google credentials through the REST API,
+    // which bypass these rules.
     function canReadOfficialList() {
       return isVerified()
-        && request.auth.token.email is string
-        && request.auth.token.email.lower() in
-             get(/databases/$(database)/documents/access/officialList).data.emails;
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
     match /officialLists/{year} {
@@ -447,8 +444,7 @@ service cloud.firestore {
       }
     }
 
-    // The allow-list itself is never readable or writable by clients; get() inside
-    // rules (above) still reads it.
+    // Legacy access documents remain unreadable and unwritable by clients.
     match /access/{docId} {
       allow read, write: if false;
     }

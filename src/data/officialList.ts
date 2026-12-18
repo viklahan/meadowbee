@@ -6,8 +6,9 @@ import { MW_REF_LABEL, type MwCluesFile } from './mwClues';
  * Scripps "Words of the Champions" list, as produced by scripts/parse-woc.py.
  *
  * The list is copyrighted (The E.W. Scripps Company) and the repo is public, so the JSON
- * lives in data/private/ (gitignored) and is picked up at build/dev time when present.
- * A fresh clone, CI, or the Node test runner simply gets an empty list.
+ * lives in data/private/ (gitignored) and is never bundled. scripts/upload-official-list.ts
+ * builds entries with the functions below and uploads them to Firestore, where only
+ * allow-listed accounts can read them (see officialListRemote.ts and firestore.rules).
  */
 export interface OfficialListEntry {
   word: string;
@@ -102,25 +103,6 @@ export function applyMwClues(entries: WordEntry[], file: MwCluesFile): WordEntry
   });
 }
 
-function loadFromPrivateData(): OfficialList | null {
-  let modules: Record<string, unknown> = {};
-  let mwModules: Record<string, unknown> = {};
-  try {
-    // Vite replaces these calls at build time; under plain Node (tests) they throw → no list.
-    modules = import.meta.glob('../../data/private/woc-*.json', { eager: true, import: 'default' });
-    mwModules = import.meta.glob('../../data/private/mw-*.json', { eager: true, import: 'default' });
-  } catch {
-    return null;
-  }
-  const paths = Object.keys(modules).sort();
-  const latest = paths[paths.length - 1];
-  if (!latest) return null;
-  const file = modules[latest] as OfficialListFile;
-  const year = latest.match(/woc-(\d{4})\.json$/)?.[1] ?? '';
-  let entries = buildOfficialEntries(file);
-  const mw = mwModules[latest.replace(/woc-(\d{4})\.json$/, 'mw-$1.json')] as MwCluesFile | undefined;
-  if (mw) entries = applyMwClues(entries, mw);
-  return { year, source: file.source, entries };
-}
-
-export const OFFICIAL_LIST: OfficialList | null = loadFromPrivateData();
+/** The list year the app asks Firestore for. One year is installed at a time; word ids
+ * (woc_<letters>) don't include the year, so progress carries over to the next list. */
+export const OFFICIAL_LIST_YEAR = '2027';

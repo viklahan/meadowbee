@@ -4,18 +4,31 @@
 
 | What | Count | Status |
 |---|---|---|
-| **Official 2027 Words of the Champions** (`data/private/woc-2027.json`, gitignored) | 4,000 (1,000 / 2,000 / 1,000) | Shown when the file is present. Spellings, tiers and printed alternate spellings only; definitions, word histories, examples and pronunciations come from Merriam-Webster once `npm run words:mw` has fetched them (see below); until then they are **blank and labelled "not loaded yet"**. |
+| **Official 2027 Words of the Champions** (`data/private/woc-2027.json`, gitignored) | 4,000 (1,000 / 2,000 / 1,000) | Served from Firestore to invited accounts only (see below). Spellings, tiers and printed alternate spellings only; definitions, word histories, examples and pronunciations come from Merriam-Webster once `npm run words:mw` has fetched them (see below); until then they are **blank and labelled "not loaded yet"**. |
 | Curated entries (`src/data/featuredWords.ts`) | 90 → 75 extras | 15 are also official words: they keep their id and hand-written clues but take the official tier. Clues are **not yet checked against Merriam-Webster**. |
 | Generated entries (`wordEnricher.ts` templates) | 3,910 | **Hidden** (`INCLUDE_GENERATED_WORDS = false`). Placeholder content; never used for official words. |
 
-Without `data/private/woc-2027.json` (fresh clone, CI, `npm test`) the app falls back to the 90 hand-written words.
+The list is **never bundled**. After sign-in the app reads it from Firestore
+(`officialLists/2027` + `chunks/{n}`), which `firestore.rules` opens only to verified accounts
+listed in `access/officialList`, and keeps a copy on the device (IndexedDB). Not invited →
+the 90 hand-written words plus an "invite-only" note showing the email to add.
 
 ### Loading the official list
 
 1. Put the Scripps "words only" PDF at `data/private/woc-2027.pdf`.
 2. `pip install pymupdf`, then from `data/private/`: `python -P ../../scripts/parse-woc.py woc-2027.pdf woc-2027.json`
 3. `npm test` — `officialList.test.ts` asserts exactly 4,000 unique words, 1,000 / 2,000 / 1,000, Firestore-safe ids.
-4. Restart the dev server. Ids are `woc_<letters>` with no year, so progress carries over to next year's list.
+4. `npm run words:upload -- --dry-run`, then `npm run words:upload` (needs `npx firebase-tools login` as the
+   project owner; pass `--account <owner email>` or set `FIREBASE_ADMIN_ACCOUNT` in `.env`). One atomic
+   commit; the version hash makes devices re-download. Ids are `woc_<letters>` with no year, so progress
+   carries over to next year's list.
+
+### Inviting someone
+
+Add their email (one per line) to gitignored `data/private/allow-list.txt`, then
+`npm run words:upload -- --allow-list-only`. They sign out and back in. Removing an address revokes
+access on their next start and wipes that device's copy. `npm run check:rules` confirms the list
+is still unreadable without sign-in (run it after any AI Studio push).
 
 Validated 2026-12-16 two ways (PyMuPDF line boxes vs pdftotext layout split): both 4,000, zero
 mismatches; 58 "OR" alternates + 1 slash pair = 59 alternates in the JSON.
@@ -53,8 +66,9 @@ is tested on is the school's call — ask the teacher.
 ## Copyright caution
 
 The Scripps lists are copyrighted (© The E.W. Scripps Company). This repo is **public**:
-the PDF and JSON live in gitignored `data/private/` and must never be committed. Note that
-`npm run build` bundles the list into `dist/` — a build deployed publicly would distribute it.
+the PDF and JSON live in gitignored `data/private/` and must never be committed. Builds don't
+include the list (no `data/private` import anywhere in `src/`); it reaches invited accounts only
+through Firestore.
 
 ## Definitions: Merriam-Webster fill (built 2026-12-17)
 
@@ -77,7 +91,7 @@ npm run words:mw -- --offline        # rebuild the output from the cache, no req
   re-runs never spend quota on a word twice. Key/quota errors are not cached, and the run
   stops for that dictionary.
 - **Output:** `data/private/mw-<year>.json` (gitignored: MW content is not committed),
-  merged into the official words at dev/build time (`applyMwClues` in `officialList.ts`).
+  merged into the official words by `npm run words:upload` (`applyMwClues` in `officialList.ts`); re-run the upload after a `words:mw` run.
 - **Rules** (`src/data/mwClues.ts`, tested): only fields MW returns are filled. Etymology goes to
   "History of the Word". Entries MW flags offensive are skipped. A pronunciation fragment
   (`-ˈlish-nəst`) is dropped. An example is used only if it contains the exact word, so quiz

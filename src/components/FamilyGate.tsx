@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Cloud, Lock, Mail, WifiOff } from 'lucide-react';
 import { useFamily } from '../context/FamilyContext';
 import { emailSignUpProblem, familyGatePhase, isValidParentPin } from '../context/familySetup';
 import { CHILD_AVATARS } from '../data/badgesAndRanks';
+import { loadOfficialListFor } from '../data/officialListRemote';
+import { isWordBankSettled } from '../data/wordBank';
+import { useWordBank } from '../hooks/useWordBank';
 import type { BeeTier } from '../types';
 import { LandingPage } from './LandingPage';
 
@@ -22,8 +25,20 @@ export const FamilyGate: React.FC<{ children: React.ReactNode }> = ({ children }
     hasParentProfile,
     childCount: childrenList.length,
   });
+  const words = useWordBank();
 
-  if (phase === 'ready') return <>{children}</>;
+  // The official list is fetched per account (only invited accounts can read it).
+  // Keyed on uid + verification so a token refresh doesn't re-download mid-game.
+  const uid = user?.uid ?? null;
+  useEffect(() => {
+    void loadOfficialListFor(user, emailVerified);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, emailVerified]);
+
+  // Practice views build today's list from the bank, so they wait until the official list
+  // has settled (loaded, not invited, or offline): no progress is recorded against the
+  // hand-written stand-in while an invited account's list is still on its way.
+  if (phase === 'ready' && isWordBankSettled(words.status)) return <>{children}</>;
   if (phase === 'signed-out') {
     return (
       <LandingPage>
@@ -39,6 +54,7 @@ export const FamilyGate: React.FC<{ children: React.ReactNode }> = ({ children }
           <h1 className="font-display text-2xl font-bold text-[#1C2B1E]">MeadowBee</h1>
         </div>
         {phase === 'loading' && <p className="text-center text-sm text-[#516354]">Loading your family…</p>}
+        {phase === 'ready' && <p className="text-center text-sm text-[#516354]">Loading the word list…</p>}
         {phase === 'verify-email' && <VerifyEmailPanel />}
         {phase === 'offline' && <OfflinePanel />}
         {phase === 'setup' && <SetupPanel needsPin={!hasParentProfile} />}

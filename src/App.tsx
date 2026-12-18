@@ -48,6 +48,7 @@ import { BadgeMedallion, CelebrationPetals } from './components/MeadowArtwork';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { Tooltip } from './components/Tooltip';
 
+import { useWordBank } from './hooks/useWordBank';
 const REVISION_ROUND_ORDER: PracticeMode[] = ['flashcards', 'scramble', 'voice_bee'];
 const REVISION_ROUND_LABELS: Record<PracticeMode, string> = {
   flashcards: 'Flash Cards',
@@ -92,9 +93,10 @@ const MeadowBeeShell: React.FC = () => {
   const [showAccountsModal, setShowAccountsModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
 
+  const { version: wordBankVersion } = useWordBank();
   const defaultDailyWords = useMemo(
     () => buildDailyWordList(activeChild, progressMap),
-    [activeChild, progressMap]
+    [activeChild, progressMap, wordBankVersion]
   );
 
   const handleNavigate = (tab: NavTab) => {

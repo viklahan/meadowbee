@@ -36,6 +36,8 @@ import { WordFileDropzone } from './PersonalListImportModal';
 import { PWAInstallButton } from './PWAControls';
 import { HelpTip, Tooltip } from './Tooltip';
 
+import { useWordBank } from '../hooks/useWordBank';
+import { OfficialListNotice } from './OfficialListNotice';
 function getLast7DateKeys(): { key: string; label: string }[] {
   const days: { key: string; label: string }[] = [];
   const weekdayFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
@@ -128,8 +130,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   );
 
   const selectedProgressMap = allProgressByChild[activeChild.id] || {};
+  const { version: wordBankVersion } = useWordBank();
   const selectedSessions = allSessionsByChild[activeChild.id] || [];
-  const tierCounts = useMemo(() => getTierCounts(), []);
+  const tierCounts = useMemo(() => getTierCounts(), [wordBankVersion]);
 
   // Compute Parent Dashboard Analytics
   const analytics = useMemo(() => {
@@ -1041,6 +1044,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 </>
               )}
             </p>
+            <OfficialListNotice />
             <p className="text-xs text-[#516354] leading-relaxed">
               Official study words (the School Spelling Bee Study List and <em>Words of the Champions</em>) come from Scripps, with Merriam-Webster Unabridged as the official dictionary. Check with your child’s school which list their bee uses.
             </p>

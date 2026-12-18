@@ -43,6 +43,7 @@ import { PersonalListImportModal } from './PersonalListImportModal';
 import { MiniRoundPicker } from './MiniRoundPicker';
 import { HelpTip, Tooltip } from './Tooltip';
 
+import { useWordBank } from '../hooks/useWordBank';
 function formatTestCountdown(testDate: string): string {
   if (!testDate || !/^\d{4}-\d{2}-\d{2}$/.test(testDate)) return '';
   const today = new Date();
@@ -80,9 +81,10 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
   const [editingPersonalList, setEditingPersonalList] = useState<CustomWordList | null>(null);
   const [expandedListId, setExpandedListId] = useState<string | null>(null);
 
+  const { version: wordBankVersion } = useWordBank();
   const dailyWords = useMemo(
     () => buildDailyWordList(activeChild, progressMap),
-    [activeChild, progressMap]
+    [activeChild, progressMap, wordBankVersion]
   );
 
   const assignedSchoolLists = useMemo(
@@ -106,7 +108,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
     [revisionItems]
   );
 
-  const tierCounts = useMemo(() => getTierCounts(), []);
+  const tierCounts = useMemo(() => getTierCounts(), [wordBankVersion]);
   const rank = getMeadowRank(activeChild.points);
   const completedTodayCount = activeChild.dailyCompletedWordIds.length;
   const dailyPct = Math.min(100, Math.round((completedTodayCount / activeChild.dailyGoal) * 100));

@@ -3,7 +3,6 @@ import { getTodayDateKey } from './badgesAndRanks';
 import { FEATURED_WORDS, type CuratedWordSeed } from './featuredWords';
 import { buildRawTierLists } from './lexiconRaw';
 import { enrichWordEntry } from './wordEnricher';
-import { OFFICIAL_LIST } from './officialList';
 import { spellingKey } from '../utils/spelling';
 
 const featuredMap = new Map<string, CuratedWordSeed>();
@@ -90,30 +89,103 @@ export function mergeWordSources(curated: WordEntry[], official: WordEntry[]): W
     .map(({ w }) => w);
 }
 
-const allWords = mergeWordSources(curatedWords, OFFICIAL_LIST?.entries ?? []);
-const byId = new Map<string, WordEntry>(allWords.map((w) => [w.id, w]));
-const byTier: Record<BeeTier, WordEntry[]> = { one_bee: [], two_bee: [], three_bee: [] };
-for (const w of allWords) byTier[w.tier].push(w);
+/**
+ * Official-list loading state. The list itself is downloaded after sign-in
+ * (officialListRemote.ts); until then the bank holds only the hand-written words.
+ * - idle/loading: not settled yet. Practice views wait, so no progress is written
+ *   against the hand-written stand-in while an allow-listed account's list is coming.
+ * - loaded: official words installed. not-listed: this account isn't invited.
+ * - offline: couldn't reach Firestore and no copy on this device.
+ */
+export type OfficialListStatus = 'idle' | 'loading' | 'loaded' | 'not-listed' | 'offline';
 
-/** Official list metadata for UI copy, or null when data/private has no list. */
-export const OFFICIAL_LIST_INFO = OFFICIAL_LIST
-  ? { year: OFFICIAL_LIST.year, count: OFFICIAL_LIST.entries.length }
-  : null;
+export interface OfficialListInfo {
+  year: string;
+  count: number;
+}
 
-export const WORD_BANK: WordEntry[] = allWords;
+export interface WordBankState {
+  status: OfficialListStatus;
+  info: OfficialListInfo | null;
+  /** Bumped on every change, for useMemo deps and useSyncExternalStore. */
+  version: number;
+}
 
+// The exports below are live: arrays are refilled in place and `let` bindings are
+// reassigned by installOfficialList(), so module-level readers always see the current bank.
+// React components re-render through useWordBank() (src/hooks/useWordBank.ts).
+export const WORD_BANK: WordEntry[] = [];
+export const WORD_BANK_BY_TIER: Record<BeeTier, WordEntry[]> = { one_bee: [], two_bee: [], three_bee: [] };
+const byId = new Map<string, WordEntry>();
+
+/** Official list metadata for UI copy, or null when no official list is installed. */
+export let OFFICIAL_LIST_INFO: OfficialListInfo | null = null;
 /** Honest one-line description of what the bank holds, for footers and headers. */
-export const WORD_LIST_SUMMARY = OFFICIAL_LIST_INFO
-  ? `${OFFICIAL_LIST_INFO.count.toLocaleString()} official ${OFFICIAL_LIST_INFO.year} Words of the Champions words` +
-    (allWords.length > OFFICIAL_LIST_INFO.count
-      ? ` + ${(allWords.length - OFFICIAL_LIST_INFO.count).toLocaleString()} hand-written extras`
-      : '')
-  : `${allWords.length} hand-written practice words`;
-export const WORD_BANK_BY_TIER: Record<BeeTier, WordEntry[]> = byTier;
-
-export const TOTAL_WORD_COUNT = WORD_BANK.length;
+export let WORD_LIST_SUMMARY = '';
+export let TOTAL_WORD_COUNT = 0;
 /** How many placeholder-content words are hidden (for honest UI copy). */
 export const HIDDEN_GENERATED_WORD_COUNT = generatedHidden;
+
+let state: WordBankState = { status: 'idle', info: null, version: 0 };
+const listeners = new Set<() => void>();
+
+function rebuild(official: { year: string; entries: WordEntry[] } | null) {
+  const all = mergeWordSources(curatedWords, official?.entries ?? []);
+  WORD_BANK.length = 0;
+  byId.clear();
+  WORD_BANK_BY_TIER.one_bee = [];
+  WORD_BANK_BY_TIER.two_bee = [];
+  WORD_BANK_BY_TIER.three_bee = [];
+  for (const w of all) {
+    WORD_BANK.push(w);
+    byId.set(w.id, w);
+    WORD_BANK_BY_TIER[w.tier].push(w);
+  }
+  OFFICIAL_LIST_INFO = official ? { year: official.year, count: official.entries.length } : null;
+  TOTAL_WORD_COUNT = all.length;
+  WORD_LIST_SUMMARY = OFFICIAL_LIST_INFO
+    ? `${OFFICIAL_LIST_INFO.count.toLocaleString()} official ${OFFICIAL_LIST_INFO.year} Words of the Champions words` +
+      (all.length > OFFICIAL_LIST_INFO.count
+        ? ` + ${(all.length - OFFICIAL_LIST_INFO.count).toLocaleString()} hand-written extras`
+        : '')
+    : `${all.length} hand-written practice words`;
+}
+
+rebuild(null);
+
+function emit(next: Omit<WordBankState, 'version'>) {
+  state = { ...next, version: state.version + 1 };
+  for (const fn of listeners) fn();
+}
+
+/** Installs the official list (status 'loaded'), or removes it (any other status). */
+export function installOfficialList(
+  official: { year: string; entries: WordEntry[] } | null,
+  status: OfficialListStatus = official ? 'loaded' : 'not-listed'
+) {
+  rebuild(official);
+  emit({ status: official ? 'loaded' : status, info: OFFICIAL_LIST_INFO });
+}
+
+/** Changes only the status (e.g. 'loading'), keeping whatever words are installed. */
+export function setOfficialListStatus(status: OfficialListStatus) {
+  if (status === state.status) return;
+  emit({ status, info: OFFICIAL_LIST_INFO });
+}
+
+export function getWordBankState(): WordBankState {
+  return state;
+}
+
+export function subscribeWordBank(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** True once loading has settled one way or another (practice views may start). */
+export function isWordBankSettled(status: OfficialListStatus): boolean {
+  return status !== 'idle' && status !== 'loading';
+}
 
 export function getWordById(id: string): WordEntry | undefined {
   return byId.get(id);
@@ -121,9 +193,9 @@ export function getWordById(id: string): WordEntry | undefined {
 
 export function getTierCounts(): Record<BeeTier, number> {
   return {
-    one_bee: byTier.one_bee.length,
-    two_bee: byTier.two_bee.length,
-    three_bee: byTier.three_bee.length,
+    one_bee: WORD_BANK_BY_TIER.one_bee.length,
+    two_bee: WORD_BANK_BY_TIER.two_bee.length,
+    three_bee: WORD_BANK_BY_TIER.three_bee.length,
   };
 }
 
@@ -177,7 +249,7 @@ export function buildDailyWordList(
   }
 
   // 3. Fresh unseen words from the child's active Bee tier
-  const tierWords = byTier[child.activeTier];
+  const tierWords = WORD_BANK_BY_TIER[child.activeTier];
   for (const entry of tierWords) {
     if (chosen.length >= goal) break;
     const prog = progressMap[entry.id];

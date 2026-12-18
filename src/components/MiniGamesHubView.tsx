@@ -15,6 +15,7 @@ import {
 import { MiniRoundPicker } from './MiniRoundPicker';
 import { Tooltip } from './Tooltip';
 
+import { useWordBank } from '../hooks/useWordBank';
 interface MiniGamesHubViewProps {
   onLaunchGame: (mode: PracticeMode, words: WordEntry[]) => void;
   onOpenHoneycombReview: () => void;
@@ -28,9 +29,10 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
   const [deckSource, setDeckSource] = useState<string>('daily');
   const [selectedMiniRoundId, setSelectedMiniRoundId] = useState<string>('round_1');
 
+  const { version: wordBankVersion } = useWordBank();
   const dailyWords = useMemo(
     () => buildDailyWordList(activeChild, progressMap),
-    [activeChild, progressMap]
+    [activeChild, progressMap, wordBankVersion]
   );
 
   const assignedSchoolLists = useMemo(

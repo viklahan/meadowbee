@@ -12,7 +12,9 @@
     "clean": "rm -rf dist dev-dist",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/**/*.test.ts",
-    "words:mw": "tsx scripts/enrich-from-mw.ts"
+    "words:mw": "tsx scripts/enrich-from-mw.ts",
+    "words:upload": "tsx scripts/upload-official-list.ts",
+    "check:rules": "tsx scripts/check-rules.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

@@ -10,6 +10,8 @@ import { WordCluePanel } from './WordCluePanel';
 import { PersonalListImportModal } from './PersonalListImportModal';
 import { Tooltip } from './Tooltip';
 
+import { useWordBank } from '../hooks/useWordBank';
+import { OfficialListNotice } from './OfficialListNotice';
 const PAGE_SIZE = 36;
 
 interface WordBankViewProps {
@@ -23,9 +25,10 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
   const [queryText, setQueryText] = useState('');
   const [page, setPage] = useState(1);
   const [selectedWord, setSelectedWord] = useState<WordEntry | null>(null);
+  const { version: wordBankVersion } = useWordBank();
   const [showImportModal, setShowImportModal] = useState(false);
 
-  const tierCounts = useMemo(() => getTierCounts(), []);
+  const tierCounts = useMemo(() => getTierCounts(), [wordBankVersion]);
 
   const filtered = useMemo(() => {
     const q = queryText.trim().toLowerCase();
@@ -47,7 +50,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
       }
       return true;
     });
-  }, [activeChild.focusWordIds, progressMap, queryText, statusFilter, tierFilter]);
+  }, [activeChild.focusWordIds, progressMap, queryText, statusFilter, tierFilter, wordBankVersion]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -61,6 +64,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
           <div className="text-xs font-medium text-[#516354] mb-1">
             MeadowBee · Part of Beuk Studio · {WORD_LIST_SUMMARY}
           </div>
+          <OfficialListNotice className="mb-2 max-w-xl" />
           <h1 className="font-display text-3xl font-extrabold text-[#1C2B1E]">
             Spelling Word Explorer
           </h1>

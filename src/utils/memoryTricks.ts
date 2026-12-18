@@ -9,14 +9,30 @@ import type {
   WordEntry,
   WordProgress,
 } from '../types';
-import { getWordById, WORD_BANK } from '../data/wordBank';
+import { getWordBankState, getWordById, WORD_BANK } from '../data/wordBank';
 import { enrichWordEntry, splitSyllables } from '../data/wordEnricher';
 
-// Fast lowercase lookup index over the 4,000-word Merriam-Webster lexicon
-const wordByLowercase = new Map<string, WordEntry>();
-for (const entry of WORD_BANK) {
-  wordByLowercase.set(entry.word.toLowerCase(), entry);
-}
+// Lowercase lookup over the word bank, rebuilt whenever the bank changes (the official
+// list arrives after sign-in, so an index built at import time would miss it).
+const lowercaseIndex = new Map<string, WordEntry>();
+let lowercaseIndexVersion = -1;
+const wordByLowercase = {
+  map(): Map<string, WordEntry> {
+    const { version } = getWordBankState();
+    if (version !== lowercaseIndexVersion) {
+      lowercaseIndex.clear();
+      for (const entry of WORD_BANK) lowercaseIndex.set(entry.word.toLowerCase(), entry);
+      lowercaseIndexVersion = version;
+    }
+    return lowercaseIndex;
+  },
+  get(key: string) {
+    return this.map().get(key);
+  },
+  has(key: string) {
+    return this.map().has(key);
+  },
+};
 
 interface CuratedMnemonic {
   patternLabel: string;

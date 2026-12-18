@@ -732,15 +732,18 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         clearLocalSnapshot();
         resetFamilyState();
         setFamilyLoadStatus('idle');
-      } else if (initialLocal.ownerUid === firebaseUser.uid) {
-        // This device's cache is this account's: usable offline until the cloud answers.
-        setHasParentProfile(isValidParentPin(settingsRef.current.parentPin));
-        setFamilyLoadStatus('loading');
       } else {
-        // Cache from another account (or none): never show it.
-        clearLocalSnapshot();
-        resetFamilyState();
-        setFamilyLoadStatus('loading');
+        const cached = loadLocalSnapshot();
+        if (cached.ownerUid === firebaseUser.uid && cached.children.length > 0) {
+          // This device's cache is this account's: usable offline until the cloud answers.
+          setHasParentProfile(isValidParentPin(settingsRef.current.parentPin));
+          setFamilyLoadStatus('loading');
+        } else {
+          // Cache from another account (or cleared after sign-out): never show stale data.
+          clearLocalSnapshot();
+          resetFamilyState();
+          setFamilyLoadStatus('loading');
+        }
       }
       setUser(firebaseUser);
       setEmailVerified(Boolean(firebaseUser?.emailVerified));
@@ -750,7 +753,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     });
     return unsubscribe;
-  }, [loadCloudFamily, resetFamilyState, initialLocal]);
+  }, [loadCloudFamily, resetFamilyState]);
 
   const activeChild = useMemo(() => {
     const found = childrenList.find((c) => c.id === settings.activeChildId);

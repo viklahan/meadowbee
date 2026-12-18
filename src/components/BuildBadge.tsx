@@ -33,7 +33,7 @@ export const BuildBadge: React.FC<BuildBadgeProps> = ({ variant = 'corner', clas
     <div
       aria-label={label}
       title={title}
-      className={`fixed bottom-1.5 right-3 z-30 hidden md:block pointer-events-none select-none font-mono text-[10px] tabular-nums text-[#516354]/75 dark:text-[#A9BBA8]/65 bg-[#FBFDF7]/85 dark:bg-[#111A14]/85 backdrop-blur-[2px] px-2 py-0.5 rounded-md border border-[#DCE5D5]/70 dark:border-[#2D4234]/70 print:hidden ${className}`}
+      className={`fixed bottom-1.5 right-3 z-[60] hidden md:block pointer-events-none select-none font-mono text-[10px] tabular-nums text-[#516354]/80 dark:text-[#A9BBA8]/75 bg-[#FBFDF7]/90 dark:bg-[#111A14]/90 backdrop-blur-[2px] px-2 py-0.5 rounded-md border border-[#DCE5D5]/80 dark:border-[#2D4234]/80 print:hidden ${className}`}
     >
       {label}
     </div>

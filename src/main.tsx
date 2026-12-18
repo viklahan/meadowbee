@@ -43,9 +43,9 @@ if (typeof window !== 'undefined' && isLocalhostOrigin(window.location.hostname)
   });
 
   let lastUpdateCheck = 0;
-  const checkForSwUpdate = () => {
+  const checkForSwUpdate = (force = false) => {
     const now = Date.now();
-    if (now - lastUpdateCheck < 60_000) return;
+    if (!force && now - lastUpdateCheck < 30_000) return;
     lastUpdateCheck = now;
     void navigator.serviceWorker
       .getRegistration()
@@ -55,10 +55,23 @@ if (typeof window !== 'undefined' && isLocalhostOrigin(window.location.hostname)
       });
   };
 
-  window.addEventListener('load', checkForSwUpdate);
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then((reg) => reg.update())
+      .catch(() => {
+        // Registration may fail in restricted preview contexts; app still runs normally
+      });
+  });
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       checkForSwUpdate();
+    }
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      checkForSwUpdate(true);
     }
   });
 }

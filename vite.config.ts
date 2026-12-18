@@ -57,6 +57,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: null,
         manifest: {
           id: '/',
           name: 'MeadowBee Spelling',

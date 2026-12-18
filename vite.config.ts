@@ -6,30 +6,17 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-interface BuildMeta {
-  buildNumber: number;
-  stamp: string;
-  builtAt: string;
-  shortSha: string;
-}
+const BUILD_VERSION_PATH = path.resolve(process.cwd(), 'src/buildVersion.ts');
 
-const BUILD_META_PATH = path.resolve(process.cwd(), 'build-meta.json');
-
-function readBuildMeta(): BuildMeta {
+function readAppBuildNumber(): number {
   try {
-    if (fs.existsSync(BUILD_META_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(BUILD_META_PATH, 'utf8')) as Partial<BuildMeta>;
-      return {
-        buildNumber: typeof parsed.buildNumber === 'number' ? parsed.buildNumber : 0,
-        stamp: typeof parsed.stamp === 'string' ? parsed.stamp : '',
-        builtAt: typeof parsed.builtAt === 'string' ? parsed.builtAt : '',
-        shortSha: typeof parsed.shortSha === 'string' ? parsed.shortSha : '',
-      };
-    }
+    const src = fs.readFileSync(BUILD_VERSION_PATH, 'utf8');
+    const match = src.match(/APP_BUILD_NUMBER\s*=\s*(\d+)/);
+    if (match) return Number(match[1]);
   } catch {
-    // Fall back to defaults if build-meta.json is unreadable
+    // Fall back to 1
   }
-  return {buildNumber: 0, stamp: '', builtAt: '', shortSha: ''};
+  return 1;
 }
 
 function formatBuildStamp(d: Date): string {
@@ -52,27 +39,18 @@ function detectShortSha(): string {
   }
 }
 
-export default defineConfig(({command}) => {
-  const previous = readBuildMeta();
-  const isBuild = command === 'build';
+export default defineConfig(() => {
   const now = new Date();
-  const currentBuild: BuildMeta = isBuild
-    ? {
-        buildNumber: previous.buildNumber + 1,
-        stamp: formatBuildStamp(now),
-        builtAt: now.toISOString(),
-        shortSha: detectShortSha(),
-      }
-    : previous;
+  const buildInfo = {
+    number: readAppBuildNumber(),
+    stamp: formatBuildStamp(now),
+    builtAt: now.toISOString(),
+    shortSha: detectShortSha(),
+  };
 
   return {
     define: {
-      __MEADOWBEE_BUILD__: JSON.stringify({
-        number: currentBuild.buildNumber,
-        stamp: currentBuild.stamp,
-        builtAt: currentBuild.builtAt,
-        shortSha: currentBuild.shortSha,
-      }),
+      __MEADOWBEE_BUILD__: JSON.stringify(buildInfo),
     },
     plugins: [
       react(),
@@ -114,14 +92,34 @@ export default defineConfig(({command}) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
+          // Exclude HTML from Cache-First precache so online loads always fetch the latest
+          // index.html via NetworkFirst below (prevents stale PWA builds from getting stuck).
+          globPatterns: ['**/*.{js,css,ico,png,jpg,svg,woff,woff2}'],
+          globIgnores: ['**/assets/aistudio/image_*.png'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
-          navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/__\/auth\//, /^\/api\//],
+          navigateFallback: null,
           runtimeCaching: [
+            {
+              urlPattern: ({request, url}) =>
+                request.mode === 'navigate' &&
+                !url.pathname.startsWith('/__/auth/') &&
+                !url.pathname.startsWith('/api/'),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'meadowbee-pages-v1',
+                networkTimeoutSeconds: 3,
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -174,21 +172,6 @@ export default defineConfig(({command}) => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
-          }
-        },
-      },
-      // Persists the incremented build number ONLY after a successful production compilation.
-      {
-        name: 'record-successful-build',
-        apply: 'build',
-        closeBundle(error?: Error): void {
-          if (error) {
-            return;
-          }
-          try {
-            fs.writeFileSync(BUILD_META_PATH, `${JSON.stringify(currentBuild, null, 2)}\n`, 'utf8');
-          } catch {
-            // Ignore read-only filesystem errors in CI environments
           }
         },
       },

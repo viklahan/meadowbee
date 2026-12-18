@@ -1,4 +1,5 @@
 import React from 'react';
+import { APP_BUILD_NUMBER } from '../buildVersion';
 
 interface BuildBadgeProps {
   /** 'corner' floats subtly in the bottom-right corner on desktop; 'inline' fits cleanly inside a footer. */
@@ -10,13 +11,11 @@ export const BuildBadge: React.FC<BuildBadgeProps> = ({ variant = 'corner', clas
   const info =
     typeof __MEADOWBEE_BUILD__ !== 'undefined'
       ? __MEADOWBEE_BUILD__
-      : { number: 0, stamp: '', builtAt: '', shortSha: '' };
+      : { number: APP_BUILD_NUMBER, stamp: '', builtAt: '', shortSha: '' };
 
-  // Only show once at least one successful build has been recorded
-  if (!info.number) return null;
-
+  const buildNum = info.number || APP_BUILD_NUMBER;
   const suffix = info.shortSha ? ` · ${info.shortSha}` : info.stamp ? ` · ${info.stamp}` : '';
-  const label = `Build #${info.number}${suffix}`;
+  const label = `Build #${buildNum}${suffix}`;
   const title = info.builtAt ? `MeadowBee ${label} (built ${info.builtAt})` : `MeadowBee ${label}`;
 
   if (variant === 'inline') {
@@ -34,7 +33,7 @@ export const BuildBadge: React.FC<BuildBadgeProps> = ({ variant = 'corner', clas
     <div
       aria-label={label}
       title={title}
-      className={`fixed bottom-1.5 right-3 z-30 hidden md:block pointer-events-none select-none font-mono text-[10px] tabular-nums text-[#516354]/70 dark:text-[#A9BBA8]/60 bg-[#FBFDF7]/75 dark:bg-[#111A14]/75 backdrop-blur-[2px] px-2 py-0.5 rounded-md border border-[#DCE5D5]/60 dark:border-[#2D4234]/60 print:hidden ${className}`}
+      className={`fixed bottom-1.5 right-3 z-30 hidden md:block pointer-events-none select-none font-mono text-[10px] tabular-nums text-[#516354]/75 dark:text-[#A9BBA8]/65 bg-[#FBFDF7]/85 dark:bg-[#111A14]/85 backdrop-blur-[2px] px-2 py-0.5 rounded-md border border-[#DCE5D5]/70 dark:border-[#2D4234]/70 print:hidden ${className}`}
     >
       {label}
     </div>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   BookOpen,
   Cloud,
+  Compass,
   Gift,
   HelpCircle,
   Lock,
@@ -19,12 +20,14 @@ interface HelpGuideModalProps {
   initialSection?: 'kids' | 'parents' | 'app';
   onClose: () => void;
   onOpenAccounts?: () => void;
+  onOpenTour?: () => void;
 }
 
 export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
   initialSection = 'kids',
   onClose,
   onOpenAccounts,
+  onOpenTour,
 }) => {
   const [tab, setTab] = useState<'kids' | 'parents' | 'app'>(initialSection);
 
@@ -246,17 +249,33 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
           </div>
         )}
 
-        <div className="mt-6 pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] flex items-center justify-between gap-3">
+        <div className="mt-6 pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] flex flex-wrap items-center justify-between gap-3">
           <span className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
             Tip: Hover or tap any <strong className="text-[#1C2B1E] dark:text-[#F2F7F0]">?</strong> icon anywhere in MeadowBee for instant help!
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2.5 min-h-[40px] rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] text-xs font-semibold hover:bg-[#2C4230] dark:hover:bg-[#FBBF24] cursor-pointer whitespace-nowrap"
-          >
-            Got It
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenTour && (
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playHoneyPlop();
+                  onClose();
+                  onOpenTour();
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[40px] rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-[#2A7D4F] dark:text-[#4ADE80] text-xs font-semibold hover:bg-[#D8EEDF] dark:hover:bg-[#1E3F2D] cursor-pointer whitespace-nowrap"
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Take Visual Tour</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2.5 min-h-[40px] rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] text-xs font-semibold hover:bg-[#2C4230] dark:hover:bg-[#FBBF24] cursor-pointer whitespace-nowrap"
+            >
+              Got It
+            </button>
+          </div>
         </div>
       </div>
     </div>

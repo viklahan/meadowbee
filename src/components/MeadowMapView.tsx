@@ -234,9 +234,9 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({ onStartStage }) =>
                               ? isFrontier
                                 ? 'bg-[#FEF5DF]/70 dark:bg-[#2E2514]/80 border-2 border-[#E09114] shadow-[0_6px_18px_rgba(224,145,20,0.14)] hover:-translate-y-0.5 cursor-pointer'
                                 : stage.isBoss
-                                ? 'bg-[#FFF9EB] border-[#E5C97B] dark:border-[#7A5D24] hover:border-[#E09114] hover:-translate-y-0.5 cursor-pointer'
+                                ? 'bg-[#FFF9EB] dark:bg-[#2E2514]/85 border-[#E5C97B] dark:border-[#7A5D24] hover:border-[#E09114] hover:-translate-y-0.5 cursor-pointer'
                                 : 'bg-[#FBFDF7] dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234] hover:border-[#2A7D4F] dark:hover:border-[#4ADE80] hover:-translate-y-0.5 cursor-pointer'
-                              : 'bg-[#F5F7F2] border-[#E4EBDF] opacity-70 cursor-not-allowed'
+                              : 'bg-[#F5F7F2] dark:bg-[#131E16] border-[#E4EBDF] dark:border-[#24362A] opacity-70 cursor-not-allowed'
                           }`}
                         >
                           {/* Top Node Medallion + Stars */}

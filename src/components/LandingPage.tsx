@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Cloud, Flower2, Keyboard, Moon, Sticker, Sun, Sunrise, Volume2, X } from 'lucide-react';
+import { Cloud, Compass, Flower2, Keyboard, Moon, Sticker, Sun, Sunrise, Volume2, X } from 'lucide-react';
 import { type ThemePreference, useTheme } from '../context/ThemeContext';
 import { speakText, stopSpeaking } from '../utils/speechEngine';
 import {
@@ -9,6 +9,11 @@ import {
 import { MeadowBeeLogo } from './MeadowBeeLogo';
 import { BuildBadge } from './BuildBadge';
 import { StickerGiveawayModal } from './StickerPackGiveaway';
+import {
+  clearWebsiteTourQueryParam,
+  hasWebsiteTourQueryParam,
+  WebsiteTourModal,
+} from './WebsiteTourModal';
 
 export interface LandingPageProps {
   onSignIn?: () => void;
@@ -527,8 +532,11 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
   const isSpeakingRef = useRef(false);
   const [srAnnouncement, setSrAnnouncement] = useState('');
   const [stickerModalOpen, setStickerModalOpen] = useState(() => hasStickerGiveawayQueryParam());
-  const stickerModalOpenRef = useRef(stickerModalOpen);
-  stickerModalOpenRef.current = stickerModalOpen;
+  const [tourModalOpen, setTourModalOpen] = useState(
+    () => !hasStickerGiveawayQueryParam() && hasWebsiteTourQueryParam()
+  );
+  const modalOpenRef = useRef(stickerModalOpen || tourModalOpen);
+  modalOpenRef.current = stickerModalOpen || tourModalOpen;
 
   const simActionsRef = useRef<{
     triggerDemoLand: () => void;
@@ -1409,7 +1417,7 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
   // Keyboard listener: type a-z (up to 24 chars); Backspace removes; Escape releases
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (stickerModalOpenRef.current) return;
+      if (modalOpenRef.current) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const active = document.activeElement as HTMLElement | null;
@@ -1789,6 +1797,16 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
 
           <button
             type="button"
+            onClick={() => setTourModalOpen(true)}
+            aria-label="Take a guided visual tour of MeadowBee"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#E8F5EC]/95 dark:bg-[#152E21]/95 border border-[#C6E5D0] dark:border-[#28543C] text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] hover:bg-[#D8EEDF] hover:border-[#2A7D4F] dark:hover:bg-[#1E3F2D] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A7D4F] dark:focus-visible:outline-[#F5B82E]"
+          >
+            <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Tour</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setStickerModalOpen(true)}
             aria-label="Open free MeadowBee character and meadow sticker pack giveaway"
             className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#FEF5DF]/95 dark:bg-[#2E2514]/95 border border-[#EFE0B8] dark:border-[#5A461C] text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:bg-[#FCEBBF] hover:border-[#E09114] dark:hover:bg-[#3A2E18] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A7D4F] dark:focus-visible:outline-[#F5B82E]"
@@ -1874,6 +1892,17 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
             setStickerModalOpen(false);
             clearStickerGiveawayQueryParam();
           }}
+        />
+      )}
+
+      {tourModalOpen && (
+        <WebsiteTourModal
+          onClose={() => {
+            setTourModalOpen(false);
+            clearWebsiteTourQueryParam();
+          }}
+          onOpenStickers={() => setStickerModalOpen(true)}
+          onSignIn={onSignIn}
         />
       )}
     </div>

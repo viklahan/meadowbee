@@ -61,6 +61,11 @@ import {
   clearStickerGiveawayQueryParam,
   hasStickerGiveawayQueryParam,
 } from './utils/stickerExport';
+import {
+  clearWebsiteTourQueryParam,
+  hasWebsiteTourQueryParam,
+  WebsiteTourModal,
+} from './components/WebsiteTourModal';
 
 const REVISION_ROUND_ORDER: PracticeMode[] = ['flashcards', 'scramble', 'voice_bee'];
 const REVISION_ROUND_LABELS: Record<PracticeMode, string> = {
@@ -112,6 +117,9 @@ const MeadowBeeShell: React.FC = () => {
   const [parentUnlocked, setParentUnlocked] = useState(false);
   const [showAccountsModal, setShowAccountsModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
+  const [showTourModal, setShowTourModal] = useState(
+    () => !hasStickerGiveawayQueryParam() && hasWebsiteTourQueryParam()
+  );
   const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [speechPrefs, setSpeechPrefs] = useState(() => getSpeechPreferences());
   const badgeKeepSpellingBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -121,6 +129,9 @@ const MeadowBeeShell: React.FC = () => {
   useEffect(() => {
     if (hasStickerGiveawayQueryParam()) {
       clearStickerGiveawayQueryParam();
+    }
+    if (hasWebsiteTourQueryParam()) {
+      clearWebsiteTourQueryParam();
     }
   }, []);
 
@@ -848,6 +859,19 @@ const MeadowBeeShell: React.FC = () => {
           initialSection={activeTab === 'parent' ? 'parents' : 'kids'}
           onClose={() => setShowHelpModal(false)}
           onOpenAccounts={() => setShowAccountsModal(true)}
+          onOpenTour={() => setShowTourModal(true)}
+        />
+      )}
+
+      {/* Interactive 7-Chapter Visual Tour Modal */}
+      {showTourModal && (
+        <WebsiteTourModal
+          onClose={() => setShowTourModal(false)}
+          onOpenStickers={() => {
+            setVaultInitialSection('stickers');
+            setVaultOpenKey((k) => k + 1);
+            handleNavigate('badges');
+          }}
         />
       )}
 

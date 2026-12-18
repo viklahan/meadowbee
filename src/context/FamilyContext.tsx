@@ -726,6 +726,16 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   useEffect(() => {
+    if (
+      import.meta.env.DEV &&
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('demo_screenshot') === '1'
+    ) {
+      setHasParentProfile(true);
+      setFamilyLoadStatus('loaded');
+      setAuthReady(true);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       loadGenRef.current += 1; // any in-flight load belongs to the previous session
       if (!firebaseUser) {

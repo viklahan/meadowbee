@@ -36,6 +36,14 @@ export const FamilyGate: React.FC<{ children: React.ReactNode }> = ({ children }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, emailVerified]);
 
+  if (
+    import.meta.env.DEV &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('demo_screenshot') === '1'
+  ) {
+    return <>{children}</>;
+  }
+
   // Practice views build today's list from the bank, so they wait until the official list
   // has settled (loaded, not invited, or offline): no progress is recorded against the
   // hand-written stand-in while an invited account's list is still on its way.

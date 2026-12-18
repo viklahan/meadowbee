@@ -56,6 +56,9 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
         registerType: 'autoUpdate',
         injectRegister: null,
         manifest: {
@@ -92,72 +95,56 @@ export default defineConfig(() => {
             },
           ],
         },
-        workbox: {
-          // Exclude HTML from Cache-First precache so online loads always fetch the latest
-          // index.html via NetworkFirst below (prevents stale PWA builds from getting stuck).
+        injectManifest: {
+          // Exclude HTML and chat attachments from precache so navigations always use NetworkFirst.
           globPatterns: ['**/*.{js,css,ico,png,jpg,svg,woff,woff2}'],
           globIgnores: ['**/assets/aistudio/image_*.png'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          cleanupOutdatedCaches: true,
-          clientsClaim: true,
-          skipWaiting: true,
-          navigateFallback: null,
-          runtimeCaching: [
-            {
-              urlPattern: ({request, url}) =>
-                request.mode === 'navigate' &&
-                !url.pathname.startsWith('/__/auth/') &&
-                !url.pathname.startsWith('/api/'),
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'meadowbee-pages-v1',
-                networkTimeoutSeconds: 3,
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 7,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-          ],
         },
         devOptions: {
-          // Never register a dev service worker on local 127.0.0.1/localhost dev servers,
-          // which caused broken localhost PWA installs; keep enabled only in AI Studio preview.
+          // Keep Service Worker disabled on local dev servers; enabled only in AI Studio preview.
           enabled: process.env.DISABLE_HMR === 'true',
           type: 'module',
         },
       }),
+      // Emits /version.json in both dev and production builds so the pre-boot updater can
+      // compare the live server build number against the running bundle before the app opens.
+      {
+        name: 'meadowbee-version-manifest',
+        configureServer(server) {
+          server.middlewares.use('/version.json', (_req, res) => {
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.end(
+              JSON.stringify({
+                buildNumber: buildInfo.number,
+                stamp: buildInfo.stamp,
+                builtAt: buildInfo.builtAt,
+                shortSha: buildInfo.shortSha,
+              })
+            );
+          });
+        },
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const distDir = path.resolve(process.cwd(), 'dist');
+          if (!fs.existsSync(distDir)) return;
+          fs.writeFileSync(
+            path.join(distDir, 'version.json'),
+            JSON.stringify(
+              {
+                buildNumber: buildInfo.number,
+                stamp: buildInfo.stamp,
+                builtAt: buildInfo.builtAt,
+                shortSha: buildInfo.shortSha,
+              },
+              null,
+              2
+            ) + '\n',
+            'utf8'
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

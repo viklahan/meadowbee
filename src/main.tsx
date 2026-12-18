@@ -1,11 +1,32 @@
-import {createRoot} from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
-import {PRODUCTION_APP_URL, isLocalhostOrigin} from './hooks/usePWAInstall';
+import { UpdatingSplash } from './components/PreBootUpdater.tsx';
+import { PRODUCTION_APP_URL, isLocalhostOrigin } from './hooks/usePWAInstall';
+import {
+  checkForPendingUpdate,
+  evictAppCachesAndRefreshSw,
+  getRunningBuildNumber,
+  recordUpgradeAttempt,
+} from './utils/appUpdater';
 import './index.css';
 
-if (typeof window !== 'undefined' && isLocalhostOrigin(window.location.hostname)) {
-  // Clean up any stale local dev service workers (from earlier 127.0.0.1:3001 PWA installs)
-  // so local dev never serves a cached blank shell.
+const rootEl = document.getElementById('root')!;
+const root = createRoot(rootEl);
+
+let isUpgrading = false;
+
+async function triggerUpgradeReload(targetBuild: number): Promise<void> {
+  if (isUpgrading) return;
+  isUpgrading = true;
+  const currentBuild = getRunningBuildNumber();
+  recordUpgradeAttempt(targetBuild);
+  root.render(<UpdatingSplash currentBuild={currentBuild} targetBuild={targetBuild} />);
+  await evictAppCachesAndRefreshSw();
+  window.location.reload();
+}
+
+function setupLocalhostCleanup(): void {
+  // Clean up any stale local dev service workers so local dev never serves a cached shell.
   if ('serviceWorker' in navigator) {
     void navigator.serviceWorker.getRegistrations().then((regs) => {
       regs.forEach((reg) => {
@@ -16,7 +37,7 @@ if (typeof window !== 'undefined' && isLocalhostOrigin(window.location.hostname)
   if ('caches' in window) {
     void caches.keys().then((keys) => {
       keys.forEach((key) => {
-        if (key.includes('workbox') || key.includes('precache')) {
+        if (key.includes('workbox') || key.includes('precache') || key.includes('meadowbee')) {
           void caches.delete(key);
         }
       });
@@ -31,49 +52,91 @@ if (typeof window !== 'undefined' && isLocalhostOrigin(window.location.hostname)
   if (isStandalone) {
     window.location.replace(PRODUCTION_APP_URL);
   }
-} else if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  // Automatically pick up new production builds on both desktop browsers and installed phone PWAs
-  // so an older cached Service Worker can never trap the app on an outdated bundle or Firebase config.
+}
+
+function setupProductionServiceWorker(): void {
+  if (!('serviceWorker' in navigator)) return;
+
   const hadController = Boolean(navigator.serviceWorker.controller);
-  let reloadedForUpdate = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloadedForUpdate) return;
-    reloadedForUpdate = true;
+  let reloadedForSw = false;
+
+  const reloadOnceForSw = () => {
+    if (!hadController || reloadedForSw || isUpgrading) return;
+    reloadedForSw = true;
     window.location.reload();
+  };
+
+  navigator.serviceWorker.addEventListener('controllerchange', reloadOnceForSw);
+
+  // Listen for activation broadcasts from our self-healing Service Worker.
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    const data = event.data as { type?: string; buildNumber?: number } | null;
+    if (
+      data?.type === 'MEADOWBEE_SW_ACTIVATED' &&
+      typeof data.buildNumber === 'number' &&
+      data.buildNumber > getRunningBuildNumber()
+    ) {
+      void triggerUpgradeReload(data.buildNumber);
+    }
   });
 
-  let lastUpdateCheck = 0;
-  const checkForSwUpdate = (force = false) => {
+  // Register our custom self-healing SW immediately, bypassing browser HTTP cache on /sw.js.
+  void navigator.serviceWorker
+    .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+    .then((reg) => reg.update())
+    .catch(() => {
+      // Registration may fail in restricted preview contexts; app still runs normally.
+    });
+
+  // Re-check for new releases when returning to a backgrounded browser tab or phone PWA.
+  let lastResumeCheck = 0;
+  const checkOnResume = (force = false) => {
+    if (isUpgrading) return;
     const now = Date.now();
-    if (!force && now - lastUpdateCheck < 30_000) return;
-    lastUpdateCheck = now;
+    if (!force && now - lastResumeCheck < 30_000) return;
+    lastResumeCheck = now;
+
     void navigator.serviceWorker
       .getRegistration()
       .then((reg) => reg?.update())
-      .catch(() => {
-        // Offline or transient network error — keep using cached offline bundle
-      });
-  };
+      .catch(() => undefined);
 
-  window.addEventListener('load', () => {
-    void navigator.serviceWorker
-      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
-      .then((reg) => reg.update())
-      .catch(() => {
-        // Registration may fail in restricted preview contexts; app still runs normally
-      });
-  });
+    void checkForPendingUpdate().then((live) => {
+      if (live) {
+        void triggerUpgradeReload(live.buildNumber);
+      }
+    });
+  };
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      checkForSwUpdate();
+      checkOnResume();
     }
   });
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) {
-      checkForSwUpdate(true);
+      checkOnResume(true);
     }
   });
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+async function bootstrap(): Promise<void> {
+  if (typeof window !== 'undefined' && isLocalhostOrigin(window.location.hostname)) {
+    setupLocalhostCleanup();
+    root.render(<App />);
+    return;
+  }
+
+  // Pre-boot version gate: check /version.json before mounting the main app so stale
+  // browsers and phone PWAs auto-evict old caches and reload before the app ever opens.
+  const pendingUpdate = await checkForPendingUpdate();
+  if (pendingUpdate) {
+    await triggerUpgradeReload(pendingUpdate.buildNumber);
+    return;
+  }
+
+  setupProductionServiceWorker();
+  root.render(<App />);
+}
+
+void bootstrap();

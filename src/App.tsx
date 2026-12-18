@@ -14,6 +14,7 @@ import {
   RotateCw,
   ShieldCheck,
   Sparkles,
+  Sticker,
   Sun,
   Sunrise,
   Users,
@@ -41,7 +42,7 @@ import { MiniGamesHubView } from './components/MiniGamesHubView';
 import { FlashcardsGame } from './components/FlashcardsGame';
 import { LetterScrambleGame } from './components/LetterScrambleGame';
 import { VoiceSpellingBee } from './components/VoiceSpellingBee';
-import { BadgesView } from './components/BadgesView';
+import { BadgesView, type VaultSection } from './components/BadgesView';
 import { WordBankView } from './components/WordBankView';
 import { ParentGateModal } from './components/ParentGateModal';
 import { ParentHubView } from './components/ParentHubView';
@@ -56,6 +57,10 @@ import { MeadowBeeLogo } from './components/MeadowBeeLogo';
 import { VoiceSettingsModal } from './components/VoiceSettingsModal';
 import { BuildBadge } from './components/BuildBadge';
 import { getSpeechPreferences, subscribeSpeechPreferences } from './utils/speechEngine';
+import {
+  clearStickerGiveawayQueryParam,
+  hasStickerGiveawayQueryParam,
+} from './utils/stickerExport';
 
 const REVISION_ROUND_ORDER: PracticeMode[] = ['flashcards', 'scramble', 'voice_bee'];
 const REVISION_ROUND_LABELS: Record<PracticeMode, string> = {
@@ -89,7 +94,13 @@ const MeadowBeeShell: React.FC = () => {
   } = useFamily();
   const { preference, isNight, periodLabel, cyclePreference } = useTheme();
 
-  const [activeTab, setActiveTab] = useState<NavTab>('daily');
+  const [activeTab, setActiveTab] = useState<NavTab>(() =>
+    hasStickerGiveawayQueryParam() ? 'badges' : 'daily'
+  );
+  const [vaultInitialSection, setVaultInitialSection] = useState<VaultSection>(() =>
+    hasStickerGiveawayQueryParam() ? 'stickers' : 'treasure'
+  );
+  const [vaultOpenKey, setVaultOpenKey] = useState(0);
   const [showHoneycombReview, setShowHoneycombReview] = useState(false);
   const [returnAfterGame, setReturnAfterGame] = useState<'daily' | 'map' | 'review'>('daily');
   const [activeGameMode, setActiveGameMode] = useState<PracticeMode | null>(null);
@@ -106,6 +117,12 @@ const MeadowBeeShell: React.FC = () => {
   const badgeKeepSpellingBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => subscribeSpeechPreferences(() => setSpeechPrefs(getSpeechPreferences())), []);
+
+  useEffect(() => {
+    if (hasStickerGiveawayQueryParam()) {
+      clearStickerGiveawayQueryParam();
+    }
+  }, []);
 
   // Foreground focus & keyboard capture when a New Meadow Badge modal is open
   useEffect(() => {
@@ -647,7 +664,9 @@ const MeadowBeeShell: React.FC = () => {
           />
         )}
 
-        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'badges' && <BadgesView />}
+        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'badges' && (
+          <BadgesView key={`vault_${vaultOpenKey}`} initialSection={vaultInitialSection} />
+        )}
 
         {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'wordbank' && (
           <WordBankView onPracticeWord={handleStartGame} />
@@ -674,6 +693,21 @@ const MeadowBeeShell: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <PWAInstallButton variant="compact" />
+            <Tooltip content="Download or print 12 free MeadowBee character & meadow vinyl stickers" position="top">
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playHoneyPlop();
+                  setVaultInitialSection('stickers');
+                  setVaultOpenKey((k) => k + 1);
+                  handleNavigate('badges');
+                }}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Sticker className="w-4 h-4 text-[#E09114] dark:text-[#F5B82E]" />
+                <span>Free Sticker Pack</span>
+              </button>
+            </Tooltip>
             <Tooltip content="Read the Kid & Parent Guide for accounts, stages, and offline mode" position="top">
               <button
                 type="button"

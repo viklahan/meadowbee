@@ -1,9 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Cloud, Flower2, Keyboard, Moon, Sun, Sunrise, Volume2, X } from 'lucide-react';
+import { Cloud, Flower2, Keyboard, Moon, Sticker, Sun, Sunrise, Volume2, X } from 'lucide-react';
 import { type ThemePreference, useTheme } from '../context/ThemeContext';
 import { speakText, stopSpeaking } from '../utils/speechEngine';
+import {
+  clearStickerGiveawayQueryParam,
+  hasStickerGiveawayQueryParam,
+} from '../utils/stickerExport';
 import { MeadowBeeLogo } from './MeadowBeeLogo';
 import { BuildBadge } from './BuildBadge';
+import { StickerGiveawayModal } from './StickerPackGiveaway';
 
 export interface LandingPageProps {
   onSignIn?: () => void;
@@ -521,6 +526,9 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
   const [isSpeaking, setIsSpeaking] = useState(false);
   const isSpeakingRef = useRef(false);
   const [srAnnouncement, setSrAnnouncement] = useState('');
+  const [stickerModalOpen, setStickerModalOpen] = useState(() => hasStickerGiveawayQueryParam());
+  const stickerModalOpenRef = useRef(stickerModalOpen);
+  stickerModalOpenRef.current = stickerModalOpen;
 
   const simActionsRef = useRef<{
     triggerDemoLand: () => void;
@@ -1401,6 +1409,7 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
   // Keyboard listener: type a-z (up to 24 chars); Backspace removes; Escape releases
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (stickerModalOpenRef.current) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const active = document.activeElement as HTMLElement | null;
@@ -1778,6 +1787,16 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={() => setStickerModalOpen(true)}
+            aria-label="Open free MeadowBee character and meadow sticker pack giveaway"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#FEF5DF]/95 dark:bg-[#2E2514]/95 border border-[#EFE0B8] dark:border-[#5A461C] text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:bg-[#FCEBBF] hover:border-[#E09114] dark:hover:bg-[#3A2E18] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A7D4F] dark:focus-visible:outline-[#F5B82E]"
+          >
+            <Sticker className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Free Stickers</span>
+          </button>
+
           <div
             role="group"
             aria-label="Meadow theme mode"
@@ -1848,6 +1867,15 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
           <BuildBadge variant="inline" />
         </div>
       </footer>
+
+      {stickerModalOpen && (
+        <StickerGiveawayModal
+          onClose={() => {
+            setStickerModalOpen(false);
+            clearStickerGiveawayQueryParam();
+          }}
+        />
+      )}
     </div>
   );
 }

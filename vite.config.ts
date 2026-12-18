@@ -98,7 +98,7 @@ export default defineConfig(() => {
         injectManifest: {
           // Exclude HTML and chat attachments from precache so navigations always use NetworkFirst.
           globPatterns: ['**/*.{js,css,ico,png,jpg,svg,woff,woff2}'],
-          globIgnores: ['**/assets/aistudio/image_*.png'],
+          globIgnores: ['**/assets/aistudio/image_*.png', '**/assets/aistudio/AISelect_*'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         },
         devOptions: {

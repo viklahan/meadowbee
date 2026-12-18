@@ -5,6 +5,7 @@ import {
   Crown,
   Delete,
   Heart,
+  Keyboard,
   Mic,
   MicOff,
   RotateCcw,
@@ -82,6 +83,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const [attemptsOnWord, setAttemptsOnWord] = useState(0);
   const [lastWrongAttempt, setLastWrongAttempt] = useState('');
   const [stageMode, setStageMode] = useState(false);
+  const [showLetterPad, setShowLetterPad] = useState(false);
   const [timerEnabled, setTimerEnabled] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState(STAGE_TIMER_SECONDS);
   const [combo, setCombo] = useState(0);
@@ -104,9 +106,17 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const inputSourceRef = useRef<'manual' | 'voice'>('manual');
   const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
   const nextWordBtnRef = useRef<HTMLButtonElement | null>(null);
+  const spellingInputRef = useRef<HTMLInputElement | null>(null);
   const micSupported = isSpeechRecognitionSupported();
   const current = words[index];
   const { entry: liveCurrent } = useLiveWordEntry(current ?? null);
+
+  const focusSpellingInput = useCallback(() => {
+    if (completed || recentBadgeUnlock) return;
+    if (feedback.kind === 'success' || feedback.kind === 'revealed') return;
+    if (document.querySelector('[aria-modal="true"]')) return;
+    spellingInputRef.current?.focus();
+  }, [completed, feedback.kind, recentBadgeUnlock]);
 
   const stopListening = useCallback(() => {
     if (recognizerRef.current) {
@@ -206,7 +216,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     });
 
     if (!rec) {
-      setMicError('This browser does not support voice recognition—use the colorful letter pad below!');
+      setMicError('This browser does not support voice recognition—use your keyboard in the box below!');
       return;
     }
 
@@ -214,8 +224,36 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     try {
       rec.start();
     } catch {
-      setMicError('Could not start the microphone. You can tap the letter pad below to spell!');
+      setMicError('Could not start the microphone. Tap the box below to spell with your keyboard!');
       setIsListening(false);
+    }
+  };
+
+  const handleNativeInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!current || feedback.kind === 'success' || feedback.kind === 'revealed') return;
+    const maxLen = stageMode ? MAX_STAGE_LETTERS : spellingKey(current.word).length;
+    if (recognizerRef.current) stopListening();
+    inputSourceRef.current = 'manual';
+
+    const rawLetters = e.target.value.toLowerCase().replace(/[^a-z]/g, '');
+
+    // If all boxes were full from a previous wrong try and the child starts typing a new letter,
+    // start a fresh attempt cleanly with that letter instead of forcing them to clear first.
+    if (feedback.kind === 'retry' && spelled.length >= maxLen && rawLetters.length > spelled.length) {
+      const freshChar = rawLetters.slice(-1);
+      asmrAudio.playWoodTap(0);
+      setSpelled(freshChar);
+      setFeedback({ kind: 'idle', message: '' });
+      return;
+    }
+
+    const next = rawLetters.slice(0, maxLen);
+    if (next !== spelled) {
+      asmrAudio.playWoodTap(next.length > spelled.length ? next.length : 0);
+      setSpelled(next);
+    }
+    if (feedback.kind === 'retry') {
+      setFeedback({ kind: 'idle', message: '' });
     }
   };
 
@@ -399,18 +437,19 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     }
   }, [completed, current, feedback.kind, handleSubmitSpelling, isListening, spelled.length, stageMode]);
 
-  // Focus Next Word button only when no foreground badge/modal dialog is covering the game
+  // Focus Next Word button when word completes, or focus native keyboard input on new words
   useEffect(() => {
     if (completed || recentBadgeUnlock) return;
-    if (feedback.kind === 'success' || feedback.kind === 'revealed') {
-      const raf = window.requestAnimationFrame(() => {
-        if (!document.querySelector('[aria-modal="true"]')) {
-          nextWordBtnRef.current?.focus();
-        }
-      });
-      return () => window.cancelAnimationFrame(raf);
-    }
-  }, [completed, feedback.kind, recentBadgeUnlock]);
+    const raf = window.requestAnimationFrame(() => {
+      if (document.querySelector('[aria-modal="true"]')) return;
+      if (feedback.kind === 'success' || feedback.kind === 'revealed') {
+        nextWordBtnRef.current?.focus();
+      } else if (feedback.kind === 'idle' && !isListening) {
+        spellingInputRef.current?.focus({ preventScroll: true });
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [completed, current?.id, feedback.kind, isListening, recentBadgeUnlock]);
 
   // Physical keyboard support
   useEffect(() => {
@@ -743,13 +782,16 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           hideLetterCount={stageMode}
         />
 
-        {/* Live Spelled Letters Display */}
-        <div className="my-7">
+        {/* Live Spelled Letters Display (tap anywhere here to open the default device keyboard) */}
+        <div
+          className="my-7 cursor-text"
+          onClick={focusSpellingInput}
+        >
           {stageMode && feedback.kind !== 'revealed' ? (
             <div className="flex flex-wrap items-center justify-center gap-2 min-h-[64px]">
               {spelled.length === 0 ? (
                 <div className="px-5 py-3.5 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border-2 border-dashed border-[#C7D4BF] dark:border-[#3A5442] text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
-                  Listen carefully &amp; spell — letter count is hidden in Real Bee Stage Mode
+                  Tap here to type — letter count is hidden in Real Bee Stage Mode
                 </div>
               ) : (
                 spelled.split('').map((ch, i) => {
@@ -792,7 +834,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             </div>
           )}
           {rawTranscript && (
-            <p className="text-center text-xs text-[#516354] dark:text-[#A9BBA8] mt-2" title="What the microphone heard. If it's wrong, fix it with the letter pad.">
+            <p className="text-center text-xs text-[#516354] dark:text-[#A9BBA8] mt-2" title="What the microphone heard. If it's wrong, edit it in the typing box below.">
               Heard: “{rawTranscript}”
             </p>
           )}
@@ -889,7 +931,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                       ? 'Listening... Tap to Stop'
                       : micSupported
                       ? 'Tap & Spell Aloud'
-                      : 'Voice Unavailable (Use Pad)'}
+                      : 'Voice Unavailable (Use Keyboard)'}
                   </span>
                 </button>
               </Tooltip>
@@ -926,19 +968,52 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
               </p>
             )}
 
-            {/* Tactile Accessible Letter Pad (works alongside voice or in quiet rooms) */}
-            <div className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234]">
-              <div className="flex items-center justify-between gap-2 mb-3 px-1">
-                <span className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
-                  {stageMode
-                    ? 'Tap letters or type on your keyboard, then press Enter or tap Lock In Spelling'
-                    : 'Tap letters or type on your keyboard — locks in automatically on the last letter'}
-                </span>
+            {/* Native Device Keyboard Input (opens iOS / Android / desktop default keyboard directly) */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSubmitSpelling();
+              }}
+              className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                <label
+                  htmlFor="voice-bee-spelling-input"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#516354] dark:text-[#A9BBA8]"
+                >
+                  <Keyboard className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                  <span>
+                    {stageMode
+                      ? 'Type your spelling below, then press Enter or tap Lock In Spelling'
+                      : 'Tap the box to open your keyboard — checks automatically on the last letter'}
+                  </span>
+                </label>
                 <div className="flex items-center gap-2 shrink-0">
+                  <Tooltip content={showLetterPad ? 'Hide the on-screen letter pad' : 'Show an optional on-screen letter pad'}>
+                    <button
+                      type="button"
+                      aria-pressed={showLetterPad}
+                      onClick={() => {
+                        asmrAudio.playWoodTap(2);
+                        setShowLetterPad((prev) => !prev);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                        showLetterPad
+                          ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] text-[#8A5A0A] dark:text-[#FDE68A]'
+                          : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23]'
+                      }`}
+                    >
+                      <Keyboard className="w-3.5 h-3.5" />
+                      <span>{showLetterPad ? 'Hide Pad' : 'Letter Pad'}</span>
+                    </button>
+                  </Tooltip>
                   <Tooltip content="Remove the last letter">
                     <button
                       type="button"
-                      onClick={handleBackspace}
+                      onClick={() => {
+                        handleBackspace();
+                        if (!showLetterPad) focusSpellingInput();
+                      }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23] cursor-pointer"
                     >
                       <Delete className="w-3.5 h-3.5" />
@@ -954,6 +1029,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                         setSpelled('');
                         setRawTranscript('');
                         setFeedback({ kind: 'idle', message: '' });
+                        if (!showLetterPad) focusSpellingInput();
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23] cursor-pointer"
                     >
@@ -964,23 +1040,47 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-2">
-                {LETTER_ROWS.map((row, rIdx) => (
-                  <div key={rIdx} className="flex items-center justify-center gap-1.5">
-                    {row.map((letter) => (
-                      <button
-                        key={letter}
-                        type="button"
-                        onClick={() => handleAddLetter(letter)}
-                        className="w-8 h-11 sm:w-11 sm:h-12 rounded-xl bg-white dark:bg-[#18251C] border border-[#D4DFCD] shadow-[0_2px_0_#CBD7C4] font-display text-base sm:text-lg font-bold uppercase text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] active:translate-y-0.5 transition-all cursor-pointer"
-                      >
-                        {letter}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
+              <input
+                ref={spellingInputRef}
+                id="voice-bee-spelling-input"
+                name="meadowbee-spelling-attempt"
+                type="text"
+                inputMode="text"
+                enterKeyHint={stageMode ? 'done' : 'go'}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={spelled}
+                onChange={handleNativeInputChange}
+                placeholder={
+                  stageMode
+                    ? 'Tap here and type the word…'
+                    : `Tap here to type (${spellingKey(current.word).length} letters)…`
+                }
+                aria-label="Type your spelling"
+                className="w-full px-4 py-3.5 min-h-[52px] rounded-xl bg-white dark:bg-[#18251C] border-2 border-[#C7D4BF] dark:border-[#3A5442] focus:border-[#E09114] dark:focus:border-[#F5B82E] focus:outline-none font-display text-lg sm:text-xl font-bold tracking-[0.2em] uppercase text-center text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:tracking-normal placeholder:normal-case placeholder:font-sans placeholder:text-sm placeholder:font-medium placeholder:text-[#7A8C7D] dark:placeholder:text-[#8CA08E] transition-colors"
+              />
+
+              {showLetterPad && (
+                <div className="space-y-2 pt-1">
+                  {LETTER_ROWS.map((row, rIdx) => (
+                    <div key={rIdx} className="flex items-center justify-center gap-1.5">
+                      {row.map((letter) => (
+                        <button
+                          key={letter}
+                          type="button"
+                          onClick={() => handleAddLetter(letter)}
+                          className="w-8 h-11 sm:w-11 sm:h-12 rounded-xl bg-white dark:bg-[#18251C] border border-[#D4DFCD] dark:border-[#2D4234] shadow-[0_2px_0_#CBD7C4] dark:shadow-[0_2px_0_#1D2E23] font-display text-base sm:text-lg font-bold uppercase text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] active:translate-y-0.5 transition-all cursor-pointer"
+                        >
+                          {letter}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </form>
           </div>
         ) : (
           <div className="flex justify-center">

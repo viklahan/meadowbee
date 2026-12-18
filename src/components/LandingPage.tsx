@@ -3,6 +3,7 @@ import { Cloud, Flower2, Keyboard, Moon, Sun, Sunrise, Volume2, X } from 'lucide
 import { type ThemePreference, useTheme } from '../context/ThemeContext';
 import { speakText, stopSpeaking } from '../utils/speechEngine';
 import { MeadowBeeLogo } from './MeadowBeeLogo';
+import { BuildBadge } from './BuildBadge';
 
 export interface LandingPageProps {
   onSignIn?: () => void;
@@ -1839,10 +1840,13 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
       </main>
 
       {/* Tiny Footer */}
-      <footer className="relative z-10 w-full px-4 py-4 pb-safe text-center">
+      <footer className="relative z-10 w-full px-4 py-4 pb-safe text-center space-y-1">
         <p className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
           Word clues from Merriam-Webster&apos;s dictionaries.
         </p>
+        <div className="md:hidden">
+          <BuildBadge variant="inline" />
+        </div>
       </footer>
     </div>
   );

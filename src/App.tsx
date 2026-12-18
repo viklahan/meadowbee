@@ -54,6 +54,7 @@ import { Tooltip } from './components/Tooltip';
 import { FamilyGate } from './components/FamilyGate';
 import { MeadowBeeLogo } from './components/MeadowBeeLogo';
 import { VoiceSettingsModal } from './components/VoiceSettingsModal';
+import { BuildBadge } from './components/BuildBadge';
 import { getSpeechPreferences, subscribeSpeechPreferences } from './utils/speechEngine';
 
 const REVISION_ROUND_ORDER: PracticeMode[] = ['flashcards', 'scramble', 'voice_bee'];
@@ -750,6 +751,7 @@ const MeadowBeeShell: React.FC = () => {
                 <span>ASMR Sounds {settings.soundEnabled ? 'On' : 'Off'}</span>
               </button>
             </Tooltip>
+            <BuildBadge variant="inline" className="md:hidden" />
           </div>
         </div>
       </footer>
@@ -888,6 +890,7 @@ export default function App() {
           <FamilyGate>
             <MeadowBeeShell />
           </FamilyGate>
+          <BuildBadge variant="corner" />
         </FamilyProvider>
       </ThemeProvider>
     </ErrorBoundary>

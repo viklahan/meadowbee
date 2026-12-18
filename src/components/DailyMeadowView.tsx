@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
-  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -12,6 +11,7 @@ import {
   Mic,
   Pencil,
   Play,
+  Printer,
   Puzzle,
   Sparkles,
   Star,
@@ -26,7 +26,7 @@ import { MeadowBeeLogo } from './MeadowBeeLogo';
 import { buildDailyWordList, getTierCounts, TOTAL_WORD_COUNT } from '../data/wordBank';
 import { ASSETS, COMEBACK_MASTERY_BONUS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
-import { speakText } from '../utils/speechEngine';
+import { speakWord } from '../utils/speechEngine';
 import {
   buildKidRevisionList,
   buildRevisionQueue,
@@ -41,6 +41,8 @@ import { GiftIconSvg } from './GiftArtwork';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { WordCluePanel } from './WordCluePanel';
 import { PersonalListImportModal } from './PersonalListImportModal';
+import { PrintSheetModal } from './PrintSheetModal';
+import { FamilyWordOfDayCard } from './FamilyWordOfDayCard';
 import { MiniRoundPicker } from './MiniRoundPicker';
 import { HelpTip, Tooltip } from './Tooltip';
 
@@ -81,6 +83,11 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
   const [showImportModal, setShowImportModal] = useState(false);
   const [editingPersonalList, setEditingPersonalList] = useState<CustomWordList | null>(null);
   const [expandedListId, setExpandedListId] = useState<string | null>(null);
+  const [printSheet, setPrintSheet] = useState<{
+    title: string;
+    subtitle: string;
+    words: WordEntry[];
+  } | null>(null);
 
   const { version: wordBankVersion } = useWordBank();
   const dailyWords = useMemo(
@@ -338,6 +345,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
         </Tooltip>
       </section>
 
+      {/* Family Word of the Day Shared Challenge */}
+      <FamilyWordOfDayCard />
+
       {/* Kid Answer Revision List + Personal & School Spelling Lists */}
       <section className="space-y-4">
         <div className="grid gap-4 lg:grid-cols-12">
@@ -494,6 +504,23 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
+                            <Tooltip content="Print study or blank quiz sheet">
+                              <button
+                                type="button"
+                                aria-label={`Print ${list.title}`}
+                                onClick={() => {
+                                  asmrAudio.playPaperFlip();
+                                  setPrintSheet({
+                                    title: list.title,
+                                    subtitle: `${entries.length} words${countdown ? ` · ${countdown}` : ''}`,
+                                    words: entries,
+                                  });
+                                }}
+                                className="w-7 h-7 rounded-lg text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] flex items-center justify-center cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
+                            </Tooltip>
                             <Tooltip content="Export this list to CSV">
                               <button
                                 type="button"
@@ -701,8 +728,27 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               Tap any word to hear pronunciation, read the history of the word, and see it in a sentence.
             </p>
           </div>
-          <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-            Showing {dailyWords.length} personalized {activeTierMeta.label} words
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+              Showing {dailyWords.length} personalized {activeTierMeta.label} words
+            </span>
+            <Tooltip content="Open printable Study Sheet or blank-line Quiz Sheet for offline practice">
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playPaperFlip();
+                  setPrintSheet({
+                    title: `${activeChild.name}’s Daily Word List`,
+                    subtitle: `${activeTierMeta.label} · ${dailyWords.length} words`,
+                    words: dailyWords,
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                <span>Print Sheet</span>
+              </button>
+            </Tooltip>
           </div>
         </div>
 
@@ -757,7 +803,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                       aria-label={`Hear pronunciation of ${entry.word}`}
                       onClick={() => {
                         asmrAudio.playHoneyPlop();
-                        speakText(entry.word);
+                        speakWord(entry.word);
                       }}
                       className="w-10 h-10 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] flex items-center justify-center transition-colors cursor-pointer"
                     >
@@ -849,6 +895,15 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
             setShowImportModal(false);
             setEditingPersonalList(null);
           }}
+        />
+      )}
+      {printSheet && (
+        <PrintSheetModal
+          title={printSheet.title}
+          subtitle={printSheet.subtitle}
+          childName={activeChild.name}
+          words={printSheet.words}
+          onClose={() => setPrintSheet(null)}
         />
       )}
     </div>

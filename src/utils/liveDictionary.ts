@@ -1,6 +1,12 @@
 import type { WordEntry } from '../types';
 import { cleanArchaicChars, maskSpellingLeak } from './clueSafety';
 
+export interface LiveWordAudioUrls {
+  us?: string;
+  uk?: string;
+  any?: string;
+}
+
 export interface LiveWordLookup {
   word: string;
   definition: string;
@@ -9,12 +15,13 @@ export interface LiveWordLookup {
   origin: string;
   wordHistory: string;
   pronunciation: string;
+  audioUrls?: LiveWordAudioUrls;
   sourceName: string;
   sourceUrl: string;
   fetchedAt: string;
 }
 
-const CACHE_KEY = 'meadowbee_live_dict_v2';
+const CACHE_KEY = 'meadowbee_live_dict_v3';
 const MAX_CACHE_ENTRIES = 800;
 
 const memoryCache = new Map<string, LiveWordLookup | null>();
@@ -243,8 +250,98 @@ interface DictApiMeaning {
 
 interface DictApiEntry {
   phonetic?: string;
-  phonetics?: Array<{ text?: string }>;
+  phonetics?: Array<{ text?: string; audio?: string }>;
   meanings?: DictApiMeaning[];
+}
+
+function extractAudioUrls(entries: DictApiEntry[]): LiveWordAudioUrls | undefined {
+  const urls: LiveWordAudioUrls = {};
+  for (const entry of entries) {
+    for (const p of entry.phonetics ?? []) {
+      const raw = (p.audio ?? '').trim();
+      if (!raw || !/^https?:\/\//i.test(raw)) continue;
+      if (!urls.any) urls.any = raw;
+      if (!urls.us && /[-_/](?:us|am)(?:[-_.]|\.mp3|\.ogg|$)/i.test(raw)) {
+        urls.us = raw;
+      } else if (!urls.uk && /[-_/](?:uk|gb|au)(?:[-_.]|\.mp3|\.ogg|$)/i.test(raw)) {
+        urls.uk = raw;
+      }
+    }
+  }
+  return urls.any || urls.us || urls.uk ? urls : undefined;
+}
+
+export function pickAudioUrlForAccent(
+  audioUrls: LiveWordAudioUrls | undefined,
+  accent: 'us' | 'uk' | 'auto'
+): string | null {
+  if (!audioUrls) return null;
+  if (accent === 'uk') return audioUrls.uk || audioUrls.us || audioUrls.any || null;
+  return audioUrls.us || audioUrls.any || audioUrls.uk || null;
+}
+
+const audioOnlyCache = new Map<string, LiveWordAudioUrls | null>();
+const audioInFlight = new Map<string, Promise<LiveWordAudioUrls | null>>();
+
+export function getCachedAudioUrl(word: string, accent: 'us' | 'uk' | 'auto' = 'us'): string | null {
+  ensureStorageLoaded();
+  const key = normalizeKey(word);
+  if (!key) return null;
+  const full = memoryCache.get(key);
+  if (full?.audioUrls) {
+    return pickAudioUrlForAccent(full.audioUrls, accent);
+  }
+  const cachedOnly = audioOnlyCache.get(key);
+  if (cachedOnly) {
+    return pickAudioUrlForAccent(cachedOnly, accent);
+  }
+  return null;
+}
+
+/**
+ * Fetches a studio human pronunciation MP3 URL for any word (including curated words)
+ * from Free Dictionary API, with in-memory caching and in-flight deduplication.
+ */
+export async function lookupWordAudioUrl(
+  rawWord: string,
+  accent: 'us' | 'uk' | 'auto' = 'us'
+): Promise<string | null> {
+  ensureStorageLoaded();
+  const key = normalizeKey(rawWord);
+  if (!key || /\s/.test(key)) return null;
+
+  const full = memoryCache.get(key);
+  if (full !== undefined) {
+    return pickAudioUrlForAccent(full?.audioUrls, accent);
+  }
+  if (audioOnlyCache.has(key)) {
+    return pickAudioUrlForAccent(audioOnlyCache.get(key) ?? undefined, accent);
+  }
+
+  let pending = audioInFlight.get(key);
+  if (!pending) {
+    pending = (async (): Promise<LiveWordAudioUrls | null> => {
+      try {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(key)}`);
+        if (!res.ok) {
+          audioOnlyCache.set(key, null);
+          return null;
+        }
+        const data = (await res.json()) as DictApiEntry[];
+        const urls = Array.isArray(data) ? extractAudioUrls(data) ?? null : null;
+        audioOnlyCache.set(key, urls);
+        return urls;
+      } catch {
+        return null;
+      } finally {
+        audioInFlight.delete(key);
+      }
+    })();
+    audioInFlight.set(key, pending);
+  }
+
+  const urls = await pending;
+  return pickAudioUrlForAccent(urls ?? undefined, accent);
 }
 
 async function fetchFreeDictionary(word: string): Promise<Partial<LiveWordLookup> | null> {
@@ -275,16 +372,18 @@ async function fetchFreeDictionary(word: string): Promise<Partial<LiveWordLookup
     }
 
     const sentence = pickBestExampleSentence(candidateExamples, word);
+    const audioUrls = extractAudioUrls(data);
     const phonetic = (first.phonetic || first.phonetics?.find((p) => p.text)?.text || '')
       .replace(/^\/|\/$/g, '')
       .trim();
 
-    if (!definition && !sentence) return null;
+    if (!definition && !sentence && !audioUrls) return null;
     return {
       definition,
       partOfSpeech,
       sentence,
       pronunciation: phonetic,
+      audioUrls,
       sourceName: 'Free Dictionary (Wiktionary)',
       sourceUrl: `https://en.wiktionary.org/wiki/${encodeURIComponent(word)}`,
     };
@@ -554,6 +653,7 @@ export async function lookupLiveWord(rawWord: string): Promise<LiveWordLookup | 
       origin: etymRes?.origin ?? '',
       wordHistory: etymRes?.wordHistory ?? '',
       pronunciation,
+      audioUrls: dictRes?.audioUrls,
       sourceName: sourceName || (etymRes ? 'Wiktionary' : 'Dictionary'),
       sourceUrl: sourceUrl || `https://en.wiktionary.org/wiki/${encodeURIComponent(key)}`,
       fetchedAt: new Date().toISOString(),

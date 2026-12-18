@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { BookOpen, History, MessageSquareQuote, Turtle, Volume2 } from 'lucide-react';
 import type { WordEntry } from '../types';
-import { speakText } from '../utils/speechEngine';
+import { speakText, speakWord } from '../utils/speechEngine';
 import { asmrAudio } from '../utils/asmrAudio';
 import { Tooltip } from './Tooltip';
 import { spellingKey } from '../utils/spelling';
@@ -12,6 +12,8 @@ interface WordCluePanelProps {
   entry: WordEntry;
   /** When true (Voice Bee / Scramble), masks the target word inside clues & hides phonetic spelling */
   quizMode?: boolean;
+  /** When true (Real Bee Stage competition mode), hides letter-count hint */
+  hideLetterCount?: boolean;
   /** Which panels start expanded in quiz mode */
   defaultOpenClue?: 'none' | 'definition' | 'sentence' | 'history';
 }
@@ -19,6 +21,7 @@ interface WordCluePanelProps {
 export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   entry: rawEntry,
   quizMode = false,
+  hideLetterCount = false,
   defaultOpenClue = 'none',
 }) => {
   const { entry: liveEntry, loading: lookingUp } = useLiveWordEntry(rawEntry);
@@ -45,6 +48,13 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     if (!text.trim()) return;
     asmrAudio.playHoneyPlop();
     setSpeakingKind(kind);
+    if (kind === 'word' || kind === 'slow') {
+      speakWord(text, {
+        slow,
+        onEnd: () => setSpeakingKind(null),
+      });
+      return;
+    }
     speakText(text, {
       slow,
       onEnd: () => setSpeakingKind(null),
@@ -69,7 +79,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   // In quiz mode, NEVER show phonetic pronunciation text (it reveals letters/spelling).
   const quizMetaParts = [
     entry.partOfSpeech,
-    `${spellingKey(entry.word).length} letters`,
+    hideLetterCount ? 'Real Bee Stage · Letter count hidden' : `${spellingKey(entry.word).length} letters`,
   ].filter(Boolean);
   const missing = <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">{NOT_YET}</span>;
   const sourceHref =

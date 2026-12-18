@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Gamepad2,
   Gift,
+  Headphones,
   HelpCircle,
   Map,
   Moon,
@@ -52,6 +53,8 @@ import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import { Tooltip } from './components/Tooltip';
 import { FamilyGate } from './components/FamilyGate';
 import { MeadowBeeLogo } from './components/MeadowBeeLogo';
+import { VoiceSettingsModal } from './components/VoiceSettingsModal';
+import { getSpeechPreferences, subscribeSpeechPreferences } from './utils/speechEngine';
 
 const REVISION_ROUND_ORDER: PracticeMode[] = ['flashcards', 'scramble', 'voice_bee'];
 const REVISION_ROUND_LABELS: Record<PracticeMode, string> = {
@@ -97,7 +100,11 @@ const MeadowBeeShell: React.FC = () => {
   const [parentUnlocked, setParentUnlocked] = useState(false);
   const [showAccountsModal, setShowAccountsModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
+  const [showVoiceModal, setShowVoiceModal] = useState(false);
+  const [speechPrefs, setSpeechPrefs] = useState(() => getSpeechPreferences());
   const badgeKeepSpellingBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => subscribeSpeechPreferences(() => setSpeechPrefs(getSpeechPreferences())), []);
 
   // Foreground focus & keyboard capture when a New Meadow Badge modal is open
   useEffect(() => {
@@ -713,6 +720,22 @@ const MeadowBeeShell: React.FC = () => {
                 )}
               </button>
             </Tooltip>
+            <Tooltip content="Choose real human dictionary audio, US/UK accent, and speaking speed" position="top">
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playWoodTap(2);
+                  setShowVoiceModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Headphones className="w-4 h-4 text-[#1F6899] dark:text-[#7DD3FC]" />
+                <span>
+                  Voice · {speechPrefs.accent === 'uk' ? 'UK' : speechPrefs.accent === 'auto' ? 'Auto' : 'US'}
+                  {speechPrefs.speed !== 'normal' ? ` (${speechPrefs.speed})` : ''}
+                </span>
+              </button>
+            </Tooltip>
             <Tooltip content="Toggle gentle wooden clicks, paper flips, and harp chimes" position="top" align="right">
               <button
                 type="button"
@@ -803,6 +826,9 @@ const MeadowBeeShell: React.FC = () => {
           onCancel={() => setShowParentGate(false)}
         />
       )}
+
+      {/* Voice & Speed Picker Modal */}
+      {showVoiceModal && <VoiceSettingsModal onClose={() => setShowVoiceModal(false)} />}
 
       {/* Celebratory Badge Unlock Modal */}
       {recentBadgeUnlock && (

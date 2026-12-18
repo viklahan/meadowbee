@@ -9,9 +9,10 @@ import type {
 import { useFamily } from '../context/FamilyContext';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
-import { speakText, stopSpeaking } from '../utils/speechEngine';
+import { speakWord, stopSpeaking } from '../utils/speechEngine';
 import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
+import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { CelebrationPetals } from './MeadowArtwork';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
@@ -69,6 +70,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   );
   const [placed, setPlaced] = useState<TileItem[]>([]);
   const [attemptsOnWord, setAttemptsOnWord] = useState(0);
+  const [lastWrongAttempt, setLastWrongAttempt] = useState('');
   const [combo, setCombo] = useState(0);
   const [sessionPoints, setSessionPoints] = useState(0);
   const [correctWordsCount, setCorrectWordsCount] = useState(0);
@@ -93,8 +95,9 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
     setTiles(buildScrambledTiles(spellingKey(current.word)));
     setPlaced([]);
     setAttemptsOnWord(0);
+    setLastWrongAttempt('');
     setFeedback({ kind: 'idle', message: '' });
-    speakText(current.word);
+    speakWord(current.word);
     return () => stopSpeaking();
   }, [current, completed]);
 
@@ -208,6 +211,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
       asmrAudio.playGentleRetry();
       setCombo(0);
       setAttemptsOnWord((a) => a + 1);
+      setLastWrongAttempt(attempt);
       await recordWordAttempt({
         entry: current,
         correct: false,
@@ -535,6 +539,22 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
               })()}
             </div>
 
+            {feedback.kind === 'retry' && lastWrongAttempt && (
+              <SpellingDiffStrip
+                attempt={lastWrongAttempt}
+                targetWord={current.word}
+                revealCorrect={false}
+                compact
+              />
+            )}
+            {feedback.kind === 'success' && attemptsOnWord > 0 && lastWrongAttempt && (
+              <SpellingDiffStrip
+                attempt={lastWrongAttempt}
+                targetWord={current.word}
+                revealCorrect={true}
+                compact
+              />
+            )}
             {feedback.kind === 'retry' && <MemoryTrickCard entry={current} quizSafe={true} />}
             {feedback.kind === 'success' && attemptsOnWord > 0 && (
               <MemoryTrickCard entry={current} compact />

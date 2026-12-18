@@ -1601,7 +1601,7 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
         className="relative z-10 w-full max-w-xl mx-auto px-5 pt-8 sm:pt-12 text-center"
       >
         <div className="flex justify-center">
-          <MeadowBeeLogo variant="hero" as="h1" />
+          <MeadowBeeLogo variant="hero" as="h1" subtitle="From Beuk Studio" />
         </div>
         <p className="mt-3 text-sm sm:text-base text-[#516354] dark:text-[#A9BBA8] leading-relaxed text-balance">
           Spelling practice for our family, one honeyed word at a time.

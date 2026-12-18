@@ -5,7 +5,7 @@ import { useFamily } from '../context/FamilyContext';
 import { getTierCounts, OFFICIAL_LIST_INFO, TOTAL_WORD_COUNT, WORD_BANK, WORD_LIST_SUMMARY } from '../data/wordBank';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
-import { speakText } from '../utils/speechEngine';
+import { speakWord } from '../utils/speechEngine';
 import { WordCluePanel } from './WordCluePanel';
 import { PersonalListImportModal } from './PersonalListImportModal';
 import { Tooltip } from './Tooltip';
@@ -207,7 +207,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
                         onClick={(e) => {
                           e.stopPropagation();
                           asmrAudio.playHoneyPlop();
-                          speakText(entry.word);
+                          speakWord(entry.word);
                         }}
                         className="w-8 h-8 rounded-lg bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] flex items-center justify-center cursor-pointer"
                       >

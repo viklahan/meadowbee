@@ -7,6 +7,7 @@ import {
   Layers,
   Mic,
   Play,
+  Printer,
   RotateCw,
   Shuffle,
   Sparkles,
@@ -16,12 +17,14 @@ import type { KidRevisionItem, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { ASSETS, COMEBACK_MASTERY_BONUS } from '../data/badgesAndRanks';
 import { buildKidRevisionList, buildRevisionQueue } from '../utils/memoryTricks';
-import { speakText } from '../utils/speechEngine';
+import { speakWord } from '../utils/speechEngine';
 import { asmrAudio } from '../utils/asmrAudio';
 import { getCachedLiveLookup } from '../utils/liveDictionary';
 import { StorybookImage } from './MeadowArtwork';
 import { GiftIconSvg } from './GiftArtwork';
 import { MemoryTrickCard } from './MemoryTrickCard';
+import { SpellingDiffStrip } from './SpellingDiffStrip';
+import { PrintSheetModal } from './PrintSheetModal';
 import { HelpTip, Tooltip } from './Tooltip';
 
 interface HoneycombReviewViewProps {
@@ -41,40 +44,6 @@ const MODE_LABELS: Record<PracticeMode, string> = {
   scramble: 'Letter Scramble',
 };
 
-/**
- * Renders the child's wrong spelling with subtle letter-by-letter mismatch cues against the target word.
- */
-const AnswerDiffDisplay: React.FC<{ kidAnswer: string; correctWord: string }> = ({
-  kidAnswer,
-  correctWord,
-}) => {
-  const cleanKid = kidAnswer.toLowerCase();
-  const cleanTarget = correctWord.toLowerCase();
-  if (!cleanKid) {
-    return <span className="italic text-[#A63A24]/80">missed attempt</span>;
-  }
-
-  return (
-    <span className="font-mono font-bold tracking-wide">
-      {cleanKid.split('').map((ch, idx) => {
-        const matchesPos = cleanTarget[idx] === ch;
-        return (
-          <span
-            key={`${idx}_${ch}`}
-            className={
-              matchesPos
-                ? 'text-[#7C3120]'
-                : 'text-[#C62828] underline decoration-[#D95B43] decoration-2 underline-offset-2'
-            }
-          >
-            {ch}
-          </span>
-        );
-      })}
-    </span>
-  );
-};
-
 export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
   onLaunchPractice,
   onStartFullRevision,
@@ -83,6 +52,7 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
   const { activeChild, progressMap, customWordLists } = useFamily();
   const [filterMode, setFilterMode] = useState<'all' | 'red' | 'green'>('all');
   const [includeAllRight, setIncludeAllRight] = useState(false);
+  const [showPrintModal, setShowPrintModal] = useState(false);
 
   const revisionItems = useMemo(
     () => buildKidRevisionList(activeChild, progressMap, customWordLists),
@@ -345,9 +315,26 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
               ))}
             </div>
 
-            <span className="text-xs text-[#516354] dark:text-[#A9BBA8]">
-              Red words stay at the top until spelled cleanly on Try 1.
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs text-[#516354] dark:text-[#A9BBA8]">
+                Red words stay at the top until spelled cleanly on Try 1.
+              </span>
+              {visibleItems.length > 0 && (
+                <Tooltip content="Print a Study Sheet or blank Quiz Sheet for these revision words">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      asmrAudio.playPaperFlip();
+                      setShowPrintModal(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                    <span>Print Sheet</span>
+                  </button>
+                </Tooltip>
+              )}
+            </div>
           </section>
 
           {/* Word-by-Word Answer Comparison Cards */}
@@ -379,7 +366,7 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
                               <button
                                 type="button"
                                 aria-label={`Pronounce ${item.entry.word}`}
-                                onClick={() => speakText(item.entry.word)}
+                                onClick={() => speakWord(item.entry.word)}
                                 className="w-8 h-8 rounded-lg bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[#2A7D4F] dark:text-[#4ADE80] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] flex items-center justify-center cursor-pointer"
                               >
                                 <Volume2 className="w-4 h-4" />
@@ -406,27 +393,21 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
 
                       {/* Kid's Provided Answer Comparison Box */}
                       {item.isRed ? (
-                        <div className="rounded-xl bg-[#FCECE8]/75 border border-[#F2C3B7] dark:border-[#66332B] p-3 grid grid-cols-2 gap-3 text-xs">
-                          <div>
-                            <div className="text-[10px] font-semibold uppercase tracking-wide text-[#A63A24] dark:text-[#FCA5A5]">
-                              {activeChild.name}’s Answer
-                            </div>
-                            <div className="mt-0.5 text-sm break-all">
-                              <AnswerDiffDisplay
-                                kidAnswer={item.wrongAnswer || item.kidAnswer}
-                                correctWord={item.entry.word}
-                              />
-                            </div>
+                        (item.wrongAnswer || item.kidAnswer) ? (
+                          <SpellingDiffStrip
+                            attempt={item.wrongAnswer || item.kidAnswer}
+                            targetWord={item.entry.word}
+                            revealCorrect={true}
+                            compact
+                          />
+                        ) : (
+                          <div className="rounded-xl bg-[#FCECE8]/75 dark:bg-[#331B18]/80 border border-[#F2C3B7] dark:border-[#66332B] p-3 flex items-center justify-between gap-3 text-xs">
+                            <span className="italic text-[#A63A24] dark:text-[#FCA5A5]">Missed attempt</span>
+                            <span className="font-mono font-bold text-[#2A7D4F] dark:text-[#4ADE80]">
+                              Correct: {item.entry.word}
+                            </span>
                           </div>
-                          <div>
-                            <div className="text-[10px] font-semibold uppercase tracking-wide text-[#2A7D4F] dark:text-[#4ADE80]">
-                              Correct Spelling
-                            </div>
-                            <div className="mt-0.5 text-sm font-mono font-bold text-[#2A7D4F] dark:text-[#4ADE80] break-all">
-                              {item.entry.word}
-                            </div>
-                          </div>
-                        </div>
+                        )
                       ) : (
                         <div className="rounded-xl bg-[#E8F5EC]/70 dark:bg-[#152E21]/80 border border-[#C6E5D0] dark:border-[#28543C] p-3 flex items-center justify-between gap-3 text-xs">
                           <div>
@@ -500,6 +481,21 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
             </section>
           )}
         </>
+      )}
+      {showPrintModal && (
+        <PrintSheetModal
+          title={`${activeChild.name}’s Revision Sheet`}
+          subtitle={`${
+            filterMode === 'red'
+              ? 'Red (Missed) Words'
+              : filterMode === 'green'
+              ? 'Green (Mastered) Words'
+              : 'All Revision Words'
+          } · ${visibleItems.length} words`}
+          childName={activeChild.name}
+          words={visibleItems.map((item) => item.entry)}
+          onClose={() => setShowPrintModal(false)}
+        />
       )}
     </div>
   );

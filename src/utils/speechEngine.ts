@@ -1,4 +1,5 @@
-// Browser SpeechSynthesis pronouncer + Web Speech API voice-to-letter spelling parser
+// Browser SpeechSynthesis pronouncer + studio human dictionary audio + Web Speech API voice-to-letter spelling parser
+import { getCachedAudioUrl, lookupWordAudioUrl } from './liveDictionary';
 
 interface SpeechRecognitionEventLike {
   resultIndex: number;
@@ -214,54 +215,166 @@ export function createSpeechRecognizer(callbacks: {
   return rec;
 }
 
-let cachedVoice: SpeechSynthesisVoice | null = null;
+export type SpeechAccent = 'us' | 'uk' | 'auto';
+export type SpeechSpeed = 'slow' | 'normal' | 'brisk';
 
-function pickWarmEnglishVoice(): SpeechSynthesisVoice | null {
+export interface SpeechPreferences {
+  accent: SpeechAccent;
+  speed: SpeechSpeed;
+  /** Specific SpeechSynthesisVoice.name, or '' for automatic warm English voice */
+  voiceName: string;
+  /** Play real human dictionary MP3 recordings when available (falls back to device voice) */
+  preferHumanAudio: boolean;
+}
+
+const SPEECH_PREFS_KEY = 'meadowbee_speech_prefs_v1';
+
+const DEFAULT_SPEECH_PREFS: SpeechPreferences = {
+  accent: 'us',
+  speed: 'normal',
+  voiceName: '',
+  preferHumanAudio: true,
+};
+
+let currentSpeechPrefs: SpeechPreferences | null = null;
+const prefListeners = new Set<() => void>();
+
+export function getSpeechPreferences(): SpeechPreferences {
+  if (currentSpeechPrefs) return currentSpeechPrefs;
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return DEFAULT_SPEECH_PREFS;
+  }
+  try {
+    const raw = window.localStorage.getItem(SPEECH_PREFS_KEY);
+    if (!raw) {
+      currentSpeechPrefs = { ...DEFAULT_SPEECH_PREFS };
+      return currentSpeechPrefs;
+    }
+    const parsed = JSON.parse(raw) as Partial<SpeechPreferences>;
+    currentSpeechPrefs = {
+      accent: parsed.accent === 'uk' || parsed.accent === 'auto' ? parsed.accent : 'us',
+      speed: parsed.speed === 'slow' || parsed.speed === 'brisk' ? parsed.speed : 'normal',
+      voiceName: typeof parsed.voiceName === 'string' ? parsed.voiceName : '',
+      preferHumanAudio: parsed.preferHumanAudio !== false,
+    };
+    return currentSpeechPrefs;
+  } catch {
+    currentSpeechPrefs = { ...DEFAULT_SPEECH_PREFS };
+    return currentSpeechPrefs;
+  }
+}
+
+export function setSpeechPreferences(patch: Partial<SpeechPreferences>): SpeechPreferences {
+  const prev = getSpeechPreferences();
+  const next: SpeechPreferences = { ...prev, ...patch };
+  currentSpeechPrefs = next;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(SPEECH_PREFS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+  prefListeners.forEach((fn) => fn());
+  return next;
+}
+
+export function subscribeSpeechPreferences(listener: () => void): () => void {
+  prefListeners.add(listener);
+  return () => {
+    prefListeners.delete(listener);
+  };
+}
+
+export function getAvailableEnglishVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  return window.speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang.toLowerCase().startsWith('en'));
+}
+
+function pickEnglishVoice(prefs: SpeechPreferences): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  if (cachedVoice) return cachedVoice;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
 
-  const preferred = [
-    'Google US English',
-    'Samantha',
-    'Karen',
-    'Moira',
-    'Aria',
-    'Jenny',
-    'Zira',
-  ];
-
-  for (const name of preferred) {
-    const match = voices.find((v) => v.name.includes(name) && v.lang.startsWith('en'));
-    if (match) {
-      cachedVoice = match;
-      return match;
-    }
+  if (prefs.voiceName) {
+    const exact = voices.find((v) => v.name === prefs.voiceName);
+    if (exact) return exact;
   }
 
-  const enUS = voices.find((v) => v.lang === 'en-US') || voices.find((v) => v.lang.startsWith('en'));
-  cachedVoice = enUS || null;
-  return cachedVoice;
+  const targetLangPrefix = prefs.accent === 'uk' ? 'en-gb' : prefs.accent === 'us' ? 'en-us' : 'en';
+  const preferredNames =
+    prefs.accent === 'uk'
+      ? ['Google UK English Female', 'Google UK English Male', 'Daniel', 'Serena', 'Martha', 'Kate', 'Libby']
+      : ['Google US English', 'Samantha', 'Aria', 'Jenny', 'Zira', 'Karen', 'Moira'];
+
+  for (const name of preferredNames) {
+    const match = voices.find(
+      (v) => v.name.includes(name) && v.lang.toLowerCase().startsWith(targetLangPrefix)
+    );
+    if (match) return match;
+  }
+
+  return (
+    voices.find((v) => v.lang.toLowerCase().startsWith(targetLangPrefix)) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
+    null
+  );
+}
+
+function rateForSpeed(speed: SpeechSpeed, slowOverride?: boolean): number {
+  if (slowOverride) return 0.66;
+  if (speed === 'slow') return 0.78;
+  if (speed === 'brisk') return 1.06;
+  return 0.92;
+}
+
+function audioPlaybackRateForSpeed(speed: SpeechSpeed): number {
+  if (speed === 'slow') return 0.84;
+  if (speed === 'brisk') return 1.1;
+  return 1.0;
+}
+
+let activeAudio: HTMLAudioElement | null = null;
+let speakSeq = 0;
+
+function stopActiveAudio(): void {
+  if (activeAudio) {
+    try {
+      activeAudio.onended = null;
+      activeAudio.onerror = null;
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+    } catch {
+      // Ignore teardown errors
+    }
+    activeAudio = null;
+  }
 }
 
 export function speakText(
   text: string,
   options: { slow?: boolean; onStart?: () => void; onEnd?: () => void } = {}
 ): void {
+  stopActiveAudio();
+  speakSeq += 1;
+
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     options.onEnd?.();
     return;
   }
 
   try {
+    const prefs = getSpeechPreferences();
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    const voice = pickWarmEnglishVoice();
+    const voice = pickEnglishVoice(prefs);
     if (voice) utterance.voice = voice;
-    utterance.lang = 'en-US';
-    utterance.rate = options.slow ? 0.68 : 0.92;
-    utterance.pitch = 1.04;
+    utterance.lang = voice?.lang || (prefs.accent === 'uk' ? 'en-GB' : 'en-US');
+    utterance.rate = rateForSpeed(prefs.speed, options.slow);
+    utterance.pitch = 1.02;
     utterance.volume = 1;
 
     utterance.onstart = () => options.onStart?.();
@@ -274,7 +387,88 @@ export function speakText(
   }
 }
 
+/**
+ * Pronounces a single spelling word. When Real Human Audio is enabled and `slow` is false,
+ * tries a studio human dictionary MP3 recording first (with a fast timeout) and seamlessly
+ * falls back to the chosen browser voice if unavailable or offline.
+ */
+export function speakWord(
+  word: string,
+  options: { slow?: boolean; onStart?: () => void; onEnd?: () => void; onSource?: (kind: 'human' | 'tts') => void } = {}
+): void {
+  const clean = word.trim();
+  if (!clean) {
+    options.onEnd?.();
+    return;
+  }
+
+  const prefs = getSpeechPreferences();
+  if (options.slow || !prefs.preferHumanAudio || typeof window === 'undefined' || typeof Audio === 'undefined' || /\s/.test(clean)) {
+    options.onSource?.('tts');
+    speakText(clean, options);
+    return;
+  }
+
+  stopSpeaking();
+  const seq = ++speakSeq;
+
+  const playUrlOrFallback = (url: string | null) => {
+    if (seq !== speakSeq) return;
+    if (!url) {
+      options.onSource?.('tts');
+      speakText(clean, options);
+      return;
+    }
+
+    try {
+      const audio = new Audio(url);
+      audio.playbackRate = audioPlaybackRateForSpeed(prefs.speed);
+      activeAudio = audio;
+      let settled = false;
+
+      const fallback = () => {
+        if (settled || seq !== speakSeq) return;
+        settled = true;
+        stopActiveAudio();
+        options.onSource?.('tts');
+        speakText(clean, options);
+      };
+
+      audio.onended = () => {
+        if (settled) return;
+        settled = true;
+        activeAudio = null;
+        options.onEnd?.();
+      };
+      audio.onerror = fallback;
+
+      options.onSource?.('human');
+      options.onStart?.();
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(fallback);
+      }
+    } catch {
+      options.onSource?.('tts');
+      speakText(clean, options);
+    }
+  };
+
+  // Fast path: cached human MP3 URL plays immediately
+  const cached = getCachedAudioUrl(clean, prefs.accent);
+  if (cached) {
+    playUrlOrFallback(cached);
+    return;
+  }
+
+  // Live lookup raced against a short 450ms ceiling so pronunciation always feels crisp
+  const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 450));
+  void Promise.race([lookupWordAudioUrl(clean, prefs.accent), timeout]).then(playUrlOrFallback);
+}
+
 export function stopSpeaking(): void {
+  speakSeq += 1;
+  stopActiveAudio();
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }

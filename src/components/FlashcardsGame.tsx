@@ -18,9 +18,10 @@ import type {
 import { useFamily } from '../context/FamilyContext';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
-import { speakText, stopSpeaking } from '../utils/speechEngine';
+import { speakText, speakWord, stopSpeaking } from '../utils/speechEngine';
 import { CelebrationPetals } from './MeadowArtwork';
 import { MemoryTrickCard } from './MemoryTrickCard';
+import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
@@ -50,6 +51,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   const [flipped, setFlipped] = useState(false);
   const [typed, setTyped] = useState('');
   const [attemptsOnWord, setAttemptsOnWord] = useState(0);
+  const [lastWrongAttempt, setLastWrongAttempt] = useState('');
   const [combo, setCombo] = useState(0);
   const [sessionPoints, setSessionPoints] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -86,9 +88,10 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       setFlipped(false);
       setTyped('');
       setAttemptsOnWord(0);
+      setLastWrongAttempt('');
       setStatus('idle');
       setFeedbackMsg('');
-      speakText(current.word);
+      speakWord(current.word);
       window.setTimeout(() => {
         if (!document.querySelector('[aria-modal="true"]')) {
           inputRef.current?.focus();
@@ -224,6 +227,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       asmrAudio.playGentleRetry();
       const nextAttempts = attemptsOnWord + 1;
       setAttemptsOnWord(nextAttempts);
+      setLastWrongAttempt(cleaned);
       setCombo(0);
       setStatus('retry');
 
@@ -479,7 +483,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                       type="button"
                       onClick={() => {
                         asmrAudio.playHoneyPlop();
-                        speakText(current.word);
+                        speakWord(current.word);
                         inputRef.current?.focus();
                       }}
                       className="inline-flex items-center gap-2.5 px-6 py-3.5 min-h-[48px] rounded-2xl bg-[#E09114] text-white font-display font-bold text-base hover:bg-[#C27A0A] transition-colors cursor-pointer"
@@ -494,7 +498,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                       type="button"
                       onClick={() => {
                         asmrAudio.playHoneyPlop();
-                        speakText(current.word, { slow: true });
+                        speakWord(current.word, { slow: true });
                         inputRef.current?.focus();
                       }}
                       className="inline-flex items-center gap-2 px-4 py-3.5 min-h-[48px] rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer"
@@ -577,6 +581,14 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     >
                       {feedbackMsg}
                     </div>
+                    {status === 'retry' && lastWrongAttempt && (
+                      <SpellingDiffStrip
+                        attempt={lastWrongAttempt}
+                        targetWord={current.word}
+                        revealCorrect={false}
+                        compact
+                      />
+                    )}
                     {status === 'retry' && <MemoryTrickCard entry={current} quizSafe={true} />}
                   </div>
                 )}
@@ -707,7 +719,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                 type="button"
                 onClick={() => {
                   asmrAudio.playHoneyPlop();
-                  speakText(current.word);
+                  speakWord(current.word);
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C27A0A] dark:text-[#F5B82E] hover:underline cursor-pointer"
               >

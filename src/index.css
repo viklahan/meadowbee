@@ -123,3 +123,27 @@
     animation: none !important;
   }
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #1C2B1E !important;
+  }
+
+  header,
+  footer,
+  nav,
+  main {
+    display: none !important;
+  }
+
+  #meadowbee-print-sheet {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    color: #1C2B1E !important;
+  }
+}

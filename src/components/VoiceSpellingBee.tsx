@@ -1,5 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Crown, Delete, Heart, Mic, MicOff, RotateCcw, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Crown,
+  Delete,
+  Heart,
+  Mic,
+  MicOff,
+  RotateCcw,
+  Sparkles,
+  Timer,
+  Trophy,
+} from 'lucide-react';
 import type {
   ActiveRevisionContext,
   StageCompletionSummary,
@@ -13,11 +25,12 @@ import {
   createSpeechRecognizer,
   isSpeechRecognitionSupported,
   parseSpokenSpelling,
-  speakText,
+  speakWord,
   stopSpeaking,
 } from '../utils/speechEngine';
 import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
+import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
@@ -25,6 +38,17 @@ import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
 import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
+
+const STAGE_TIMER_SECONDS = 120;
+const STAGE_MODE_BONUS = 10;
+const MAX_STAGE_LETTERS = 32;
+
+function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, totalSeconds);
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
 
 const LETTER_ROWS = [
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
@@ -56,6 +80,10 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const [isListening, setIsListening] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const [attemptsOnWord, setAttemptsOnWord] = useState(0);
+  const [lastWrongAttempt, setLastWrongAttempt] = useState('');
+  const [stageMode, setStageMode] = useState(false);
+  const [timerEnabled, setTimerEnabled] = useState(true);
+  const [secondsLeft, setSecondsLeft] = useState(STAGE_TIMER_SECONDS);
   const [combo, setCombo] = useState(0);
   const [sessionPoints, setSessionPoints] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -104,13 +132,31 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     setRawTranscript('');
     setMicError(null);
     setAttemptsOnWord(0);
+    setLastWrongAttempt('');
+    setSecondsLeft(STAGE_TIMER_SECONDS);
     setFeedback({ kind: 'idle', message: '' });
-    speakText(current.word);
+    speakWord(current.word);
     return () => {
       stopListening();
       stopSpeaking();
     };
   }, [current, completed, stopListening]);
+
+  const handleToggleStageMode = () => {
+    if (feedback.kind === 'success' || feedback.kind === 'revealed') {
+      setStageMode((prev) => !prev);
+      return;
+    }
+    stopListening();
+    asmrAudio.playWoodTap(4);
+    setSpelled('');
+    setRawTranscript('');
+    setLastWrongAttempt('');
+    setAttemptsOnWord(0);
+    setSecondsLeft(STAGE_TIMER_SECONDS);
+    setFeedback({ kind: 'idle', message: '' });
+    setStageMode((prev) => !prev);
+  };
 
   const handleToggleMic = () => {
     if (!current || feedback.kind === 'success') return;
@@ -133,15 +179,17 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         setRawTranscript(transcript);
         const parsed = parseSpokenSpelling(transcript, current.word);
         if (parsed) {
-          const targetLen = spellingKey(current.word).length;
-          const trimmed = parsed.slice(0, targetLen);
+          const maxLen = stageMode ? MAX_STAGE_LETTERS : spellingKey(current.word).length;
+          const trimmed = parsed.slice(0, maxLen);
           inputSourceRef.current = 'voice';
           setSpelled(trimmed);
           asmrAudio.playWoodTap(trimmed.length);
           if (feedback.kind === 'retry') {
             setFeedback({ kind: 'idle', message: '' });
           }
-          if (trimmed.length >= targetLen && (isFinal || isAcceptedSpelling(trimmed, current))) {
+          if (stageMode) {
+            if (isFinal) stopListening();
+          } else if (trimmed.length >= maxLen && (isFinal || isAcceptedSpelling(trimmed, current))) {
             stopListening();
           }
         }
@@ -174,26 +222,26 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const handleAddLetter = useCallback(
     (char: string) => {
       if (!current || feedback.kind === 'success' || feedback.kind === 'revealed') return;
-      const targetLen = spellingKey(current.word).length;
+      const maxLen = stageMode ? MAX_STAGE_LETTERS : spellingKey(current.word).length;
       if (recognizerRef.current) stopListening();
       inputSourceRef.current = 'manual';
 
       // If all boxes were full from a wrong try, typing/tapping a new letter starts a fresh try smoothly
-      if (feedback.kind === 'retry' && spelled.length >= targetLen) {
+      if (feedback.kind === 'retry' && spelled.length >= maxLen) {
         asmrAudio.playWoodTap(0);
         setSpelled(char.toLowerCase());
         setFeedback({ kind: 'idle', message: '' });
         return;
       }
 
-      if (spelled.length >= targetLen) return;
+      if (spelled.length >= maxLen) return;
       asmrAudio.playWoodTap(spelled.length);
       setSpelled((prev) => prev + char.toLowerCase());
       if (feedback.kind === 'retry') {
         setFeedback({ kind: 'idle', message: '' });
       }
     },
-    [current, feedback.kind, spelled.length, stopListening]
+    [current, feedback.kind, spelled.length, stageMode, stopListening]
   );
 
   const handleBackspace = useCallback(() => {
@@ -232,6 +280,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         firstTry,
         comboCount: nextCombo,
         submittedAnswer: cleaned,
+        extraBonusPoints: stageMode ? STAGE_MODE_BONUS : 0,
       });
 
       const earned = res.award.totalPoints + res.dailyBonusAwarded;
@@ -239,6 +288,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
       setSessionPoints((p) => p + earned);
       setCorrectCount((c) => c + 1);
       const comebackTag = res.award.comebackBonus > 0 ? ` · +${res.award.comebackBonus} Comeback!` : '';
+      const stageTag = stageMode ? ` · +${STAGE_MODE_BONUS} Stage Mode!` : '';
       setFeedback({
         kind: 'success',
         message: firstTry
@@ -246,13 +296,14 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           : `Awesome persistence! "${current.word}" is locked into your hive!`,
         pointsText:
           res.award.multiplier > 1
-            ? `+${earned} pts · ${res.award.multiplier}x Combo!${comebackTag}`
-            : `+${earned} pts${comebackTag || ' (includes +5 Voice Bee bonus)'}`,
+            ? `+${earned} pts · ${res.award.multiplier}x Combo!${stageTag}${comebackTag}`
+            : `+${earned} pts${stageTag || comebackTag || ' (includes +5 Voice Bee bonus)'}`,
       });
     } else {
       asmrAudio.playGentleRetry();
       setCombo(0);
       setAttemptsOnWord((a) => a + 1);
+      setLastWrongAttempt(cleaned);
       if (activeStage?.isBoss) {
         setBossHearts((h) => Math.max(0, h - 1));
       }
@@ -265,32 +316,88 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         submittedAnswer: cleaned,
       });
 
-      // Encouraging letter-count / starting hint without harsh red buzzer
-      const startMatch = cleaned.startsWith(spellingKey(current.word)[0]);
-      const hintMsg = !startMatch
-        ? `Good try! Listen to the first sound again—this word starts with "${spellingKey(current.word)[0].toUpperCase()}".`
-        : cleaned.length !== spellingKey(current.word).length
-        ? `So close! "${cleaned}" has ${cleaned.length} letters, while our word has ${spellingKey(current.word).length} letters.`
-        : `Almost there! Tap "Slow" to listen carefully to each syllable and try again.`;
+      if (stageMode) {
+        // Real Bee Stage Mode gives 1 official attempt per word, then shows the full comparison
+        setFeedback({
+          kind: 'revealed',
+          message: `Stage Mode (1 try): The official spelling is ${spellingKey(current.word).toUpperCase().split('').join(' - ')}${spellingKey(current.word) !== current.word.toLowerCase() ? ` ("${current.word}")` : ''}. It's saved in your Revision List!`,
+        });
+      } else {
+        // Encouraging letter-count / starting hint without harsh red buzzer
+        const startMatch = cleaned.startsWith(spellingKey(current.word)[0]);
+        const hintMsg = !startMatch
+          ? `Good try! Listen to the first sound again—this word starts with "${spellingKey(current.word)[0].toUpperCase()}".`
+          : cleaned.length !== spellingKey(current.word).length
+          ? `So close! "${cleaned}" has ${cleaned.length} letters, while our word has ${spellingKey(current.word).length} letters.`
+          : `Almost there! Tap "Slow" to listen carefully to each syllable and try again.`;
 
-      setFeedback({
-        kind: 'retry',
-        message: hintMsg,
-      });
+        setFeedback({
+          kind: 'retry',
+          message: hintMsg,
+        });
+      }
     }
     } finally {
       busyRef.current = false;
     }
-  }, [activeStage?.isBoss, attemptsOnWord, combo, current, feedback.kind, recordWordAttempt, spelled, stopListening]);
+  }, [activeStage?.isBoss, attemptsOnWord, combo, current, feedback.kind, recordWordAttempt, spelled, stageMode, stopListening]);
 
-  // Auto-lock & check as soon as the final letter slot is filled (no manual Check click needed)
+  const handleStageTimeUp = useCallback(async () => {
+    if (!current || feedback.kind !== 'idle' || busyRef.current) return;
+    busyRef.current = true;
+    stopListening();
+    try {
+      asmrAudio.playGentleRetry();
+      const cleaned = spelled.toLowerCase().replace(/[^a-z]/g, '');
+      setCombo(0);
+      setAttemptsOnWord((a) => a + 1);
+      setLastWrongAttempt(cleaned);
+      if (activeStage?.isBoss) {
+        setBossHearts((h) => Math.max(0, h - 1));
+      }
+      await recordWordAttempt({
+        entry: current,
+        correct: false,
+        mode: 'voice_bee',
+        firstTry: false,
+        comboCount: 0,
+        submittedAnswer: cleaned || '(time up)',
+      });
+      setFeedback({
+        kind: 'revealed',
+        message: `Time's up on the 2-minute stage clock! The official spelling is ${spellingKey(current.word).toUpperCase().split('').join(' - ')}.`,
+      });
+    } finally {
+      busyRef.current = false;
+    }
+  }, [activeStage?.isBoss, current, feedback.kind, recordWordAttempt, spelled, stopListening]);
+
+  // Real Bee Stage 2-minute countdown timer
   useEffect(() => {
-    if (!current || completed || feedback.kind !== 'idle') return;
+    if (!stageMode || !timerEnabled || completed || !current || feedback.kind !== 'idle' || recentBadgeUnlock) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      if (document.querySelector('[aria-modal="true"]')) return;
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          void handleStageTimeUp();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [completed, current, feedback.kind, handleStageTimeUp, recentBadgeUnlock, stageMode, timerEnabled]);
+
+  // Auto-lock & check in Practice Mode only (Stage Mode hides letter count, so child locks in manually)
+  useEffect(() => {
+    if (stageMode || !current || completed || feedback.kind !== 'idle') return;
     const targetLen = spellingKey(current.word).length;
     if (targetLen > 0 && spelled.length === targetLen && (!isListening || inputSourceRef.current === 'manual')) {
       void handleSubmitSpelling();
     }
-  }, [completed, current, feedback.kind, handleSubmitSpelling, isListening, spelled.length]);
+  }, [completed, current, feedback.kind, handleSubmitSpelling, isListening, spelled.length, stageMode]);
 
   // Focus Next Word button only when no foreground badge/modal dialog is covering the game
   useEffect(() => {
@@ -553,53 +660,137 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
       {/* Stage Card */}
       <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
         {/* Pronouncer Header */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
-          <div
-            className={`w-16 h-16 rounded-full overflow-hidden border-2 border-[#E5C97B] dark:border-[#7A5D24] bg-[#FEF5DF] dark:bg-[#2E2514] shrink-0 ${
-              feedback.kind === 'success' ? 'scale-110' : 'animate-float-gentle'
-            } transition-transform`}
-          >
-            <StorybookImage
-              src={ASSETS.mascotZinnia}
-              alt="Zinnia Bee pronouncer"
-              className="w-full h-full object-cover"
-            />
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-5">
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div
+              className={`w-16 h-16 rounded-full overflow-hidden border-2 border-[#E5C97B] dark:border-[#7A5D24] bg-[#FEF5DF] dark:bg-[#2E2514] shrink-0 ${
+                feedback.kind === 'success' ? 'scale-110' : 'animate-float-gentle'
+              } transition-transform`}
+            >
+              <StorybookImage
+                src={ASSETS.mascotZinnia}
+                alt="Zinnia Bee pronouncer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="text-center sm:text-left">
+              <h2 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                {stageMode ? 'Real Bee Competition Stage' : 'Zinnia’s Meadow Stage'}
+              </h2>
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
+                {stageMode
+                  ? `${tierInfo.label} · 1 official try · letter count hidden · +${STAGE_MODE_BONUS} pt Stage bonus`
+                  : `${tierInfo.label} · +${tierInfo.basePoints + 5} pts (+${tierInfo.firstTryBonus} first-try bonus) · Say each letter clearly!`}
+              </p>
+            </div>
           </div>
-          <div className="text-center sm:text-left">
-            <h2 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
-              Zinnia’s Meadow Stage
-            </h2>
-            <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
-              {tierInfo.label} · +{tierInfo.basePoints + 5} pts (+{tierInfo.firstTryBonus} first-try bonus) · Say each letter clearly!
-            </p>
+
+          {/* Real Bee Stage Mode Toggle & Optional 2-Minute Clock */}
+          <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
+            <Tooltip content="Competition rules: hides letter-count boxes, 1 try per word, optional 2-minute Scripps timer, and +10 bonus pts">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={stageMode}
+                onClick={handleToggleStageMode}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                  stageMode
+                    ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] text-[#8A5A0A] dark:text-[#FDE68A]'
+                    : 'bg-[#F2F6EC] dark:bg-[#203025] border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]'
+                }`}
+              >
+                <Trophy className="w-3.5 h-3.5 text-[#E09114]" />
+                <span>Real Bee Stage</span>
+                <span className="font-mono text-[10px] uppercase opacity-80">
+                  {stageMode ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            </Tooltip>
+
+            {stageMode && (
+              <Tooltip content={timerEnabled ? 'Turn off the 2-minute stage clock' : 'Turn on the 2-minute stage clock'}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    asmrAudio.playWoodTap(2);
+                    setTimerEnabled((prev) => !prev);
+                    setSecondsLeft(STAGE_TIMER_SECONDS);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl border font-mono text-xs font-bold tabular-nums cursor-pointer transition-colors ${
+                    !timerEnabled
+                      ? 'bg-[#F2F6EC] dark:bg-[#203025] border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8]'
+                      : secondsLeft <= 15
+                      ? 'bg-[#FCECE8] dark:bg-[#331B18] border-[#D95B43] text-[#A63A24] dark:text-[#FCA5A5]'
+                      : secondsLeft <= 30
+                      ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] text-[#8A5A0A] dark:text-[#FDE68A]'
+                      : 'bg-white dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                  }`}
+                >
+                  <Timer className="w-3.5 h-3.5" />
+                  <span>{timerEnabled ? formatClock(secondsLeft) : 'No Timer'}</span>
+                </button>
+              </Tooltip>
+            )}
           </div>
         </div>
 
         {/* Official Pronouncer Clues (Pronunciation, Sentence, Word History, Definition) */}
-        <WordCluePanel key={current.id} entry={current} quizMode={true} defaultOpenClue="none" />
+        <WordCluePanel
+          key={current.id}
+          entry={current}
+          quizMode={true}
+          defaultOpenClue="none"
+          hideLetterCount={stageMode}
+        />
 
         {/* Live Spelled Letters Display */}
         <div className="my-7">
-          <div className="flex flex-wrap items-center justify-center gap-2 min-h-[64px]">
-            {Array.from({ length: Math.max(spellingKey(current.word).length, spelled.length) }).map((_, i) => {
-              const ch = spelled[i] || '';
-              const isSuccess = feedback.kind === 'success';
-              return (
-                <div
-                  key={i}
-                  className={`w-11 h-13 sm:w-12 sm:h-14 rounded-xl font-display text-2xl font-bold uppercase flex items-center justify-center transition-all duration-150 ${
-                    ch
-                      ? isSuccess
-                        ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-2 border-[#2A7D4F] text-[#1C2B1E] dark:text-[#F2F7F0]'
-                        : 'bg-[#FEF5DF] dark:bg-[#2E2514] border-2 border-[#E09114] text-[#1C2B1E] dark:text-[#F2F7F0]'
-                      : 'bg-[#F2F6EC] dark:bg-[#203025] border-2 border-dashed border-[#C7D4BF] dark:border-[#3A5442] text-transparent'
-                  }`}
-                >
-                  {ch || '_'}
+          {stageMode && feedback.kind !== 'revealed' ? (
+            <div className="flex flex-wrap items-center justify-center gap-2 min-h-[64px]">
+              {spelled.length === 0 ? (
+                <div className="px-5 py-3.5 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border-2 border-dashed border-[#C7D4BF] dark:border-[#3A5442] text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
+                  Listen carefully &amp; spell — letter count is hidden in Real Bee Stage Mode
                 </div>
-              );
-            })}
-          </div>
+              ) : (
+                spelled.split('').map((ch, i) => {
+                  const isSuccess = feedback.kind === 'success';
+                  return (
+                    <div
+                      key={i}
+                      className={`w-11 h-13 sm:w-12 sm:h-14 rounded-xl font-display text-2xl font-bold uppercase flex items-center justify-center transition-all duration-150 ${
+                        isSuccess
+                          ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-2 border-[#2A7D4F] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                          : 'bg-[#FEF5DF] dark:bg-[#2E2514] border-2 border-[#E09114] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                      }`}
+                    >
+                      {ch}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-2 min-h-[64px]">
+              {Array.from({ length: Math.max(spellingKey(current.word).length, spelled.length) }).map((_, i) => {
+                const ch = spelled[i] || '';
+                const isSuccess = feedback.kind === 'success';
+                return (
+                  <div
+                    key={i}
+                    className={`w-11 h-13 sm:w-12 sm:h-14 rounded-xl font-display text-2xl font-bold uppercase flex items-center justify-center transition-all duration-150 ${
+                      ch
+                        ? isSuccess
+                          ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-2 border-[#2A7D4F] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                          : 'bg-[#FEF5DF] dark:bg-[#2E2514] border-2 border-[#E09114] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                        : 'bg-[#F2F6EC] dark:bg-[#203025] border-2 border-dashed border-[#C7D4BF] dark:border-[#3A5442] text-transparent'
+                    }`}
+                  >
+                    {ch || '_'}
+                  </div>
+                );
+              })}
+            </div>
+          )}
           {rawTranscript && (
             <p className="text-center text-xs text-[#516354] dark:text-[#A9BBA8] mt-2" title="What the microphone heard. If it's wrong, fix it with the letter pad.">
               Heard: “{rawTranscript}”
@@ -648,7 +839,24 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
               })()}
             </div>
 
+            {feedback.kind === 'retry' && lastWrongAttempt && (
+              <SpellingDiffStrip
+                attempt={lastWrongAttempt}
+                targetWord={current.word}
+                revealCorrect={false}
+              />
+            )}
+            {(feedback.kind === 'revealed' || (feedback.kind === 'success' && attemptsOnWord > 0)) &&
+              lastWrongAttempt && (
+                <SpellingDiffStrip
+                  attempt={lastWrongAttempt}
+                  targetWord={current.word}
+                  revealCorrect={true}
+                />
+              )}
+
             {feedback.kind === 'retry' && <MemoryTrickCard entry={current} quizSafe={true} />}
+            {feedback.kind === 'revealed' && <MemoryTrickCard entry={current} compact />}
             {feedback.kind === 'success' && attemptsOnWord > 0 && (
               <MemoryTrickCard entry={current} compact />
             )}
@@ -686,7 +894,19 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                 </button>
               </Tooltip>
 
-              {attemptsOnWord >= 3 && (
+              {stageMode && (
+                <button
+                  type="button"
+                  disabled={!spelled.trim()}
+                  onClick={() => void handleSubmitSpelling()}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 min-h-[52px] rounded-2xl bg-[#E09114] text-white font-display font-bold text-base hover:bg-[#C27A0A] disabled:opacity-45 transition-colors cursor-pointer"
+                >
+                  <Check className="w-5 h-5" />
+                  <span>Lock In Spelling</span>
+                </button>
+              )}
+
+              {!stageMode && attemptsOnWord >= 3 && (
                 <Tooltip content="Stuck? See the spelling and move on. This word will come back for practice.">
                   <button
                     type="button"
@@ -710,7 +930,9 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             <div className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234]">
               <div className="flex items-center justify-between gap-2 mb-3 px-1">
                 <span className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
-                  Tap letters or type on your keyboard — locks in automatically on the last letter
+                  {stageMode
+                    ? 'Tap letters or type on your keyboard, then press Enter or tap Lock In Spelling'
+                    : 'Tap letters or type on your keyboard — locks in automatically on the last letter'}
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
                   <Tooltip content="Remove the last letter">

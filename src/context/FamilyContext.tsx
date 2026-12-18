@@ -302,6 +302,7 @@ interface FamilyContextValue {
     firstTry: boolean;
     comboCount: number;
     submittedAnswer?: string;
+    extraBonusPoints?: number;
   }) => Promise<RecordWordResult>;
   recordPracticeSession: (params: {
     mode: PracticeMode;
@@ -363,8 +364,12 @@ function friendlyAuthError(err: unknown): string {
       return 'Too many tries. Wait a few minutes and try again.';
     case 'auth/operation-not-allowed':
       return 'Email sign-in isn\u2019t switched on for MeadowBee yet. Ask the family admin.';
-    case 'auth/unauthorized-domain':
-      return 'This web address isn\u2019t allowed to sign in yet. Ask the family admin.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      return host
+        ? `This domain (${host}) isn’t authorized in Firebase yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.`
+        : 'This web address isn’t allowed to sign in yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.';
+    }
     case 'auth/network-request-failed':
       return 'No connection. Check your internet and try again.';
     default:
@@ -1194,6 +1199,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       firstTry: boolean;
       comboCount: number;
       submittedAnswer?: string;
+      extraBonusPoints?: number;
     }): Promise<RecordWordResult> => {
       const child =
         childrenRef.current.find((c) => c.id === settingsRef.current.activeChildId) ||
@@ -1296,6 +1302,13 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         nextDailyIds.length >= child.dailyGoal;
       const dailyBonusAwarded = justFinishedDailyGoal ? DAILY_LIST_COMPLETION_BONUS : 0;
 
+      const extraBonus =
+        params.correct && params.extraBonusPoints && params.extraBonusPoints > 0
+          ? Math.min(100, Math.round(params.extraBonusPoints))
+          : 0;
+      if (extraBonus > 0) {
+        award.totalPoints += extraBonus;
+      }
       const totalPointsAdded = award.totalPoints + dailyBonusAwarded;
 
       let nextStreakDays = child.streakDays;

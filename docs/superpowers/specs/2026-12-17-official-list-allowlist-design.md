@@ -64,9 +64,9 @@ first sign-in uploads that starter child into its cloud family (`FamilyContext.t
 
 ## Constraints
 
-- Firebase project is AI Studio-provisioned: `gen-lang-client-0166956124`, named Firestore
-  database `ai-studio-d3a1f333-…` (from `firebase-applet-config.json`).
-- No `firebase` CLI or `gcloud` on the Legion today.
+- Firebase project: `meadowbee-533ca`, Firestore `(default)` in `nam5` (moved 2026-12-17 from the
+  AI Studio project `gen-lang-client-0166956124`; fresh start, no data copied).
+- Rules deploy with `npx firebase-tools deploy --only firestore:rules` (`firebase.json`, `.firebaserc`).
 - V also pushes from AI Studio; `firestore.rules` in the repo must stay the single source
   of truth so an AI Studio rules deploy can't silently drop the allow-list.
 - Firestore document limit 1 MiB. Data today ≈ 840 KB raw (woc 480 KB + mw 356 KB with

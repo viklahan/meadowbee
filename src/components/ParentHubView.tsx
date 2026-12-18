@@ -73,6 +73,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     addChildProfile,
     updateChildProfile,
     deleteChildProfile,
+    resetChildProgress,
     toggleFocusWord,
     updateParentPin,
     updateParentDisplayName,
@@ -83,8 +84,10 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     updateCustomWordList,
     deleteCustomWordList,
   } = useFamily();
-  // Two-tap confirm: deleting a profile wipes that child's progress for good.
+  // Two-tap confirm: deleting a profile or resetting progress wipes that child's history for good.
   const [confirmDeleteChildId, setConfirmDeleteChildId] = useState<string | null>(null);
+  const [confirmResetChildId, setConfirmResetChildId] = useState<string | null>(null);
+  const [childActionBanner, setChildActionBanner] = useState<string | null>(null);
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
@@ -463,48 +466,99 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                   </Tooltip>
-                  {childrenList.length > 1 && (
-                    <Tooltip
-                      align="right"
-                      content={
-                        confirmDeleteChildId === child.id
-                          ? `Tap again to permanently delete ${child.name}'s account and progress`
-                          : 'Remove this Kid Account'
+                  <Tooltip
+                    align="right"
+                    content={
+                      confirmResetChildId === child.id
+                        ? `Tap again to clear ${child.name}’s points, streaks, badges, and word history`
+                        : `Reset ${child.name}’s spelling progress`
+                    }
+                  >
+                    <button
+                      type="button"
+                      aria-label={
+                        confirmResetChildId === child.id
+                          ? `Confirm: reset progress for ${child.name}`
+                          : `Reset progress for ${child.name}`
                       }
-                    >
-                      <button
-                        type="button"
-                        aria-label={
-                          confirmDeleteChildId === child.id
-                            ? `Confirm: permanently remove ${child.name}`
-                            : `Remove ${child.name}`
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmDeleteChildId(null);
+                        if (confirmResetChildId !== child.id) {
+                          setConfirmResetChildId(child.id);
+                          return;
                         }
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirmDeleteChildId !== child.id) {
-                            setConfirmDeleteChildId(child.id);
-                            return;
-                          }
-                          setConfirmDeleteChildId(null);
-                          void deleteChildProfile(child.id);
-                        }}
-                        onBlur={() => setConfirmDeleteChildId((id) => (id === child.id ? null : id))}
-                        className={`h-8 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
-                          confirmDeleteChildId === child.id
-                            ? 'px-2 bg-[#D95B43] text-white text-[11px] font-semibold'
-                            : 'w-8 text-[#7B8B7D] dark:text-[#8CA38D] hover:text-[#D95B43] dark:hover:text-[#F27E66] hover:bg-[#FCECE8] dark:hover:bg-[#44231E]'
-                        }`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        {confirmDeleteChildId === child.id && <span>Sure?</span>}
-                      </button>
-                    </Tooltip>
-                  )}
+                        setConfirmResetChildId(null);
+                        void resetChildProgress(child.id);
+                        setChildActionBanner(`Reset all spelling progress for ${child.name}.`);
+                      }}
+                      onBlur={() => setConfirmResetChildId((id) => (id === child.id ? null : id))}
+                      className={`h-8 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
+                        confirmResetChildId === child.id
+                          ? 'px-2 bg-[#C27A0A] text-white text-[11px] font-semibold'
+                          : 'w-8 text-[#7B8B7D] dark:text-[#8CA38D] hover:text-[#C27A0A] dark:hover:text-[#F5B82E] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18]'
+                      }`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      {confirmResetChildId === child.id && <span>Reset?</span>}
+                    </button>
+                  </Tooltip>
+                  <Tooltip
+                    align="right"
+                    content={
+                      confirmDeleteChildId === child.id
+                        ? `Tap again to permanently delete ${child.name}’s account and progress`
+                        : `Delete ${child.name}’s Kid Account`
+                    }
+                  >
+                    <button
+                      type="button"
+                      aria-label={
+                        confirmDeleteChildId === child.id
+                          ? `Confirm: permanently delete ${child.name}`
+                          : `Delete ${child.name}`
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setConfirmResetChildId(null);
+                        if (confirmDeleteChildId !== child.id) {
+                          setConfirmDeleteChildId(child.id);
+                          return;
+                        }
+                        setConfirmDeleteChildId(null);
+                        if (editingChildId === child.id) setEditingChildId(null);
+                        void deleteChildProfile(child.id);
+                        setChildActionBanner(`Deleted ${child.name}’s Kid Account.`);
+                      }}
+                      onBlur={() => setConfirmDeleteChildId((id) => (id === child.id ? null : id))}
+                      className={`h-8 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
+                        confirmDeleteChildId === child.id
+                          ? 'px-2 bg-[#D95B43] text-white text-[11px] font-semibold'
+                          : 'w-8 text-[#7B8B7D] dark:text-[#8CA38D] hover:text-[#D95B43] dark:hover:text-[#F27E66] hover:bg-[#FCECE8] dark:hover:bg-[#44231E]'
+                      }`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      {confirmDeleteChildId === child.id && <span>Delete?</span>}
+                    </button>
+                  </Tooltip>
                 </div>
               </div>
             );
           })}
         </div>
+
+        {childActionBanner && (
+          <div className="p-3 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-xs text-[#1C2B1E] dark:text-[#F2F7F0] flex items-center justify-between gap-3">
+            <span>{childActionBanner}</span>
+            <button
+              type="button"
+              onClick={() => setChildActionBanner(null)}
+              className="font-semibold underline cursor-pointer shrink-0"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Edit Existing Kid Account Inline Panel */}
         {editingChildId && (
@@ -606,6 +660,62 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   className="flex-1 px-3.5 py-2 rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] disabled:opacity-45 cursor-pointer whitespace-nowrap"
                 >
                   Save
+                </button>
+              </div>
+            </div>
+            <div className="pt-3 border-t border-[#DCE5D5] dark:border-[#2D4234] flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
+                Reset clears points, streaks, stages, and word history while keeping {editName || 'this'}’s profile. Delete removes the profile permanently.
+              </p>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!editingChildId) return;
+                    setConfirmDeleteChildId(null);
+                    if (confirmResetChildId !== editingChildId) {
+                      setConfirmResetChildId(editingChildId);
+                      return;
+                    }
+                    setConfirmResetChildId(null);
+                    void resetChildProgress(editingChildId);
+                    setChildActionBanner(`Reset all spelling progress for ${editName || 'this child'}.`);
+                  }}
+                  onBlur={() => setConfirmResetChildId((id) => (id === editingChildId ? null : id))}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    confirmResetChildId === editingChildId
+                      ? 'bg-[#C27A0A] text-white'
+                      : 'bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-[#8A5A0A] dark:text-[#FDE68A] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B]'
+                  }`}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{confirmResetChildId === editingChildId ? 'Tap Again to Reset' : 'Reset Progress'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!editingChildId) return;
+                    setConfirmResetChildId(null);
+                    if (confirmDeleteChildId !== editingChildId) {
+                      setConfirmDeleteChildId(editingChildId);
+                      return;
+                    }
+                    const targetId = editingChildId;
+                    const targetName = editName || 'this child';
+                    setConfirmDeleteChildId(null);
+                    setEditingChildId(null);
+                    void deleteChildProfile(targetId);
+                    setChildActionBanner(`Deleted ${targetName}’s Kid Account.`);
+                  }}
+                  onBlur={() => setConfirmDeleteChildId((id) => (id === editingChildId ? null : id))}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    confirmDeleteChildId === editingChildId
+                      ? 'bg-[#D95B43] text-white'
+                      : 'bg-[#FCECE8] dark:bg-[#331B18] border border-[#F2C3B7] dark:border-[#66332B] text-[#9A3412] dark:text-[#FCA5A5] hover:bg-[#F9DCD5] dark:hover:bg-[#44231E]'
+                  }`}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{confirmDeleteChildId === editingChildId ? 'Tap Again to Delete' : 'Delete Account'}</span>
                 </button>
               </div>
             </div>

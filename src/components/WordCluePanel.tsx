@@ -6,6 +6,7 @@ import { asmrAudio } from '../utils/asmrAudio';
 import { Tooltip } from './Tooltip';
 import { spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
+import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
 
 interface WordCluePanelProps {
   entry: WordEntry;
@@ -16,10 +17,12 @@ interface WordCluePanelProps {
 }
 
 export const WordCluePanel: React.FC<WordCluePanelProps> = ({
-  entry,
+  entry: rawEntry,
   quizMode = false,
   defaultOpenClue = 'none',
 }) => {
+  const { entry: liveEntry, loading: lookingUp } = useLiveWordEntry(rawEntry);
+  const entry = liveEntry ?? rawEntry;
   const sentenceInfo = getExampleSentence(entry);
   const historyInfo = formatWordHistory(entry, { quizMode });
   const hasDefinition = entry.definition.trim() !== '';
@@ -54,12 +57,13 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     : entry.definition;
 
   const src = entry.clueSource;
-  const NOT_YET =
-    src?.status === 'blocked'
-      ? `Not in ${src.dictionary}: needs another source.`
-      : src?.status === 'filled'
-      ? `${src.dictionary} doesn't give this for the word.`
-      : 'Not loaded yet: the official list prints spellings only.';
+  const NOT_YET = lookingUp
+    ? 'Looking up dictionary & word history…'
+    : src?.status === 'blocked'
+    ? `Not in ${src.dictionary} or Wiktionary yet.`
+    : src?.status === 'filled'
+    ? `${src.dictionary} doesn't list this detail for the word.`
+    : 'Not found in online dictionaries right now.';
 
   const withPos = (label: string) => (entry.partOfSpeech ? `${label} · ${entry.partOfSpeech}` : label);
   // In quiz mode, NEVER show phonetic pronunciation text (it reveals letters/spelling).
@@ -68,6 +72,12 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     `${spellingKey(entry.word).length} letters`,
   ].filter(Boolean);
   const missing = <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">{NOT_YET}</span>;
+  const sourceHref =
+    src?.dictionary === 'Merriam-Webster'
+      ? `https://www.merriam-webster.com/dictionary/${encodeURIComponent(entry.word)}`
+      : src?.dictionary === 'Wikipedia'
+      ? `https://en.wikipedia.org/wiki/${encodeURIComponent(entry.word)}`
+      : `https://en.wiktionary.org/wiki/${encodeURIComponent(entry.word)}`;
 
   if (!quizMode) {
     // Full study view (Word Bank details / revealed feedback)
@@ -151,16 +161,43 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           </p>
         </div>
 
-        {src?.status === 'filled' && (
-          <p className="text-xs text-[#7B8B7D] dark:text-[#8CA38D]">
-            Clues from{' '}
-            <a href="https://www.merriam-webster.com/" target="_blank" rel="noreferrer" className="underline">
-              {src.dictionary}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7B8B7D] dark:text-[#8CA38D]">
+          <span>
+            {src?.status === 'filled' ? (
+              <>
+                Clues from{' '}
+                <a href={sourceHref} target="_blank" rel="noreferrer" className="underline">
+                  {src.dictionary}
+                </a>
+                {src.headword && src.headword.toLowerCase() !== entry.word.toLowerCase()
+                  ? ` (entry for “${src.headword}”)`
+                  : ''}
+              </>
+            ) : lookingUp ? (
+              'Fetching live dictionary & etymology…'
+            ) : (
+              'Explore more:'
+            )}
+          </span>
+          <span className="flex items-center gap-3">
+            <a
+              href={`https://www.dictionary.com/browse/${encodeURIComponent(entry.word)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]"
+            >
+              Dictionary.com
             </a>
-            {src.headword ? ` (entry for “${src.headword}”)` : ''}
-            {` · fetched ${src.fetchedAt.slice(0, 10)}`}
-          </p>
-        )}
+            <a
+              href={`https://en.wiktionary.org/wiki/${encodeURIComponent(entry.word)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]"
+            >
+              Wiktionary
+            </a>
+          </span>
+        </div>
       </div>
     );
   }

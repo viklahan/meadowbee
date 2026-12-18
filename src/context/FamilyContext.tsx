@@ -22,6 +22,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, OperationType, reportFirestoreError } from '../firebase';
 import type {
@@ -292,6 +293,7 @@ interface FamilyContextValue {
     >
   ) => Promise<void>;
   deleteChildProfile: (childId: string) => Promise<void>;
+  resetChildProgress: (childId: string) => Promise<void>;
   toggleFocusWord: (childId: string, wordId: string) => Promise<void>;
   recordWordAttempt: (params: {
     entry: WordEntry;
@@ -1055,28 +1057,120 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [user]
   );
 
+  const deleteChildSubcollections = useCallback(async (uid: string, childId: string) => {
+    for (const sub of ['wordProgress', 'sessions'] as const) {
+      const snap = await getDocs(
+        query(
+          collection(db, `users/${uid}/children/${childId}/${sub}`),
+          where('ownerId', '==', uid),
+          limit(5000)
+        )
+      );
+      const docs = snap.docs;
+      for (let i = 0; i < docs.length; i += 400) {
+        const batch = writeBatch(db);
+        docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    }
+  }, []);
+
+  const resetChildProgress = useCallback(
+    async (childId: string) => {
+      setChildrenList((prev) =>
+        prev.map((c) =>
+          c.id === childId
+            ? {
+                ...c,
+                points: 0,
+                spentPoints: 0,
+                todayPoints: 0,
+                bestCombo: 0,
+                streakDays: 0,
+                lastPracticeDate: '',
+                unlockedBadgeIds: [],
+                dailyCompletedWordIds: [],
+                dailyCompletedDate: '',
+                stageStars: {},
+                ownedGiftIds: [],
+                equippedCostumeId: '',
+                equippedGardenIds: [],
+              }
+            : c
+        )
+      );
+      setProgressByChild((prev) => ({ ...prev, [childId]: {} }));
+      setSessionsByChild((prev) => ({ ...prev, [childId]: [] }));
+
+      if (user) {
+        const uid = user.uid;
+        const path = `users/${uid}/children/${childId}`;
+        syncToCloud(OperationType.UPDATE, path, async () => {
+          const childRef = doc(db, 'users', uid, 'children', childId);
+          // Action 3 first so spentPoints becomes 0 before points resets to 0 (rules require spentPoints <= points)
+          await updateDoc(childRef, {
+            spentPoints: 0,
+            ownedGiftIds: [],
+            equippedCostumeId: '',
+            equippedGardenIds: [],
+            updatedAt: serverTimestamp(),
+          });
+          // Action 1 next: reset points, streak, daily completion, badges, and stage stars
+          await updateDoc(childRef, {
+            points: 0,
+            todayPoints: 0,
+            bestCombo: 0,
+            streakDays: 0,
+            lastPracticeDate: '',
+            unlockedBadgeIds: [],
+            dailyCompletedWordIds: [],
+            dailyCompletedDate: '',
+            stageStars: {},
+            ownedGiftIds: [],
+            updatedAt: serverTimestamp(),
+          });
+          await deleteChildSubcollections(uid, childId);
+        });
+      }
+    },
+    [user, deleteChildSubcollections, syncToCloud]
+  );
+
   const deleteChildProfile = useCallback(
     async (childId: string) => {
-      if (childrenRef.current.length <= 1) return;
       const remaining = childrenRef.current.filter((c) => c.id !== childId);
       const nextActiveId =
-        settingsRef.current.activeChildId === childId ? remaining[0].id : settingsRef.current.activeChildId;
+        settingsRef.current.activeChildId === childId
+          ? (remaining[0]?.id ?? '')
+          : settingsRef.current.activeChildId;
 
       setChildrenList(remaining);
       setSettings((prev) => ({ ...prev, activeChildId: nextActiveId }));
+      setProgressByChild((prev) => {
+        const next = { ...prev };
+        delete next[childId];
+        return next;
+      });
+      setSessionsByChild((prev) => {
+        const next = { ...prev };
+        delete next[childId];
+        return next;
+      });
 
       if (user) {
-        const path = `users/${user.uid}/children/${childId}`;
+        const uid = user.uid;
+        const path = `users/${uid}/children/${childId}`;
         syncToCloud(OperationType.DELETE, path, async () => {
-          await deleteDoc(doc(db, 'users', user.uid, 'children', childId));
-          await updateDoc(doc(db, 'users', user.uid), {
+          await deleteChildSubcollections(uid, childId);
+          await deleteDoc(doc(db, 'users', uid, 'children', childId));
+          await updateDoc(doc(db, 'users', uid), {
             activeChildId: nextActiveId,
             updatedAt: serverTimestamp(),
           });
         });
       }
     },
-    [user]
+    [user, deleteChildSubcollections, syncToCloud]
   );
 
   const toggleFocusWord = useCallback(
@@ -1927,6 +2021,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addChildProfile,
     updateChildProfile,
     deleteChildProfile,
+    resetChildProgress,
     toggleFocusWord,
     recordWordAttempt,
     recordPracticeSession,

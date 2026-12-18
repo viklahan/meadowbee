@@ -9,6 +9,7 @@ import { speakText } from '../utils/speechEngine';
 import { WordCluePanel } from './WordCluePanel';
 import { PersonalListImportModal } from './PersonalListImportModal';
 import { Tooltip } from './Tooltip';
+import { useLiveWordPage } from '../hooks/useLiveWordEntry';
 
 const PAGE_SIZE = 36;
 
@@ -51,7 +52,11 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const rawPageItems = useMemo(
+    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filtered, safePage]
+  );
+  const { entries: pageItems, loadingIds } = useLiveWordPage(rawPageItems);
 
   return (
     <div className="space-y-6">
@@ -236,7 +241,11 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
 
                 <p className="text-xs text-[#516354] dark:text-[#A9BBA8] line-clamp-2 leading-relaxed">
                   {entry.definition || (
-                    <span className="italic">Definition not loaded yet (official list prints spellings only).</span>
+                    <span className="italic">
+                      {loadingIds.has(entry.id)
+                        ? 'Looking up definition…'
+                        : 'Tap word for dictionary links & pronunciation.'}
+                    </span>
                   )}
                 </p>
 

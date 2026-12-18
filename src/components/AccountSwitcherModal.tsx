@@ -380,6 +380,20 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
               );
             })}
           </div>
+          <p className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
+            To edit a child’s profile, reset spelling progress, or delete a Kid Account, open{' '}
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenParentHub();
+              }}
+              className="font-semibold text-[#2A7D4F] dark:text-[#4ADE80] underline cursor-pointer"
+            >
+              Parent Hub
+            </button>
+            .
+          </p>
         </section>
 
         {/* SECTION 2: PARENT ACCOUNT & GOOGLE CLOUD SYNC */}

@@ -26,6 +26,7 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
+import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
 
 interface FlashcardsGameProps {
   words: WordEntry[];
@@ -44,7 +45,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   onSwitchMode,
   onNextStage,
 }) => {
-  const { recordWordAttempt, recordPracticeSession, recordStageCompletion } = useFamily();
+  const { recordWordAttempt, recordPracticeSession, recordStageCompletion, recentBadgeUnlock } = useFamily();
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [typed, setTyped] = useState('');
@@ -74,6 +75,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
 
   const current = words[index];
+  const { entry: liveCurrent, loading: liveLoading } = useLiveWordEntry(current ?? null);
 
   useEffect(() => {
     if (advanceTimerRef.current) {
@@ -87,7 +89,11 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       setStatus('idle');
       setFeedbackMsg('');
       speakText(current.word);
-      window.setTimeout(() => inputRef.current?.focus(), 60);
+      window.setTimeout(() => {
+        if (!document.querySelector('[aria-modal="true"]')) {
+          inputRef.current?.focus();
+        }
+      }, 60);
     }
     return () => {
       stopSpeaking();
@@ -96,6 +102,17 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       }
     };
   }, [current, completed]);
+
+  useEffect(() => {
+    if (!recentBadgeUnlock && !completed && !flipped && status !== 'correct') {
+      const raf = window.requestAnimationFrame(() => {
+        if (!document.querySelector('[aria-modal="true"]')) {
+          inputRef.current?.focus();
+        }
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [recentBadgeUnlock, completed, flipped, status]);
 
   const handleFlip = () => {
     if (status === 'correct') return;
@@ -356,11 +373,12 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
     );
   }
 
+  const clueEntry = liveCurrent ?? current;
   const tierInfo = TIER_META[current.tier];
   const targetLen = spellingKey(current.word).length;
-  const sentenceInfo = getExampleSentence(current);
-  const historyInfo = formatWordHistory(current, { quizMode: true });
-  const safeDefinition = maskSpellingLeak(current.definition, current.word, current.alternateSpellings);
+  const sentenceInfo = getExampleSentence(clueEntry);
+  const historyInfo = formatWordHistory(clueEntry, { quizMode: true });
+  const safeDefinition = maskSpellingLeak(clueEntry.definition, clueEntry.word, clueEntry.alternateSpellings);
 
   return (
     <div className="max-w-3xl mx-auto">
@@ -590,7 +608,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                   Official Bee Clues
                 </span>
                 <span className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8]">
-                  {[current.partOfSpeech, `${spellingKey(current.word).length} letters`].filter(Boolean).join(' · ')}
+                  {[clueEntry.partOfSpeech, `${spellingKey(current.word).length} letters`].filter(Boolean).join(' · ')}
                 </span>
               </div>
               <button
@@ -609,17 +627,23 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                   <span className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">Definition</span>
                   <button
                     type="button"
-                    disabled={!current.definition}
+                    disabled={!clueEntry.definition}
                     onClick={() => {
                       asmrAudio.playHoneyPlop();
-                      speakText(current.definition);
+                      speakText(clueEntry.definition);
                     }}
                     className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] hover:underline cursor-pointer disabled:hidden"
                   >
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">{safeDefinition || <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Not available yet: the official list prints spellings only.</span>}</p>
+                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">
+                  {safeDefinition || (
+                    <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">
+                      {liveLoading ? 'Looking up definition…' : 'Not found in online dictionaries right now.'}
+                    </span>
+                  )}
+                </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">

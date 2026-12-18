@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Download, Smartphone, WifiOff, X } from 'lucide-react';
-import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { Download, ExternalLink, Smartphone, WifiOff, X } from 'lucide-react';
+import { PRODUCTION_APP_URL, useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import { Tooltip } from './Tooltip';
 
 interface PWAInstallButtonProps {
@@ -8,7 +8,7 @@ interface PWAInstallButtonProps {
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'compact' }) => {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isProductionHost, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
   // Hide completely when already running in standalone installed mode
@@ -17,7 +17,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
   }
 
   const handleTrigger = async () => {
-    if (isInstallable) {
+    if (isProductionHost && isInstallable) {
       await install();
       return;
     }
@@ -34,10 +34,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             </div>
             <div>
               <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
-                Install MeadowBee on Android &amp; Tablets
+                Install MeadowBee App
               </h3>
               <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5 leading-relaxed">
-                Add MeadowBee to your home screen for full-screen standalone play and offline practice on car rides or flights.
+                Add MeadowBee from <strong className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">meadowbee.amplify.app</strong> to your home screen for full-screen standalone play and offline practice.
               </p>
             </div>
           </div>
@@ -47,18 +47,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>{isInstallable ? 'Install App' : isIOS ? 'Install on iOS' : 'How to Install'}</span>
+            <span>{isProductionHost && isInstallable ? 'Install App' : isIOS ? 'Install on iOS' : 'How to Install'}</span>
           </button>
         </div>
       ) : (
-        <Tooltip content="Install MeadowBee on your Android phone, tablet, or computer for offline play">
+        <Tooltip content="Install MeadowBee from meadowbee.amplify.app on your phone, tablet, or computer for offline play">
           <button
             type="button"
             onClick={() => void handleTrigger()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E8F5EC] dark:bg-[#152E21] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#C6E5D0] dark:border-[#28543C] text-xs font-semibold hover:bg-[#D8EEDF] dark:hover:bg-[#214834] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
-            <span>{isInstallable ? 'Install App' : 'Get App'}</span>
+            <span>{isProductionHost && isInstallable ? 'Install App' : 'Get App'}</span>
           </button>
         </Tooltip>
       )}
@@ -85,16 +85,38 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
               <Smartphone className="w-5 h-5" />
             </div>
             <h3 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2">
-              {isIOS ? 'Install on iPhone or iPad' : 'Install MeadowBee on Android'}
+              {!isProductionHost
+                ? 'Install from meadowbee.amplify.app'
+                : isIOS
+                  ? 'Install on iPhone or iPad'
+                  : 'Install MeadowBee'}
             </h3>
 
-            {isIOS ? (
+            {!isProductionHost ? (
+              <div className="space-y-3 mb-5">
+                <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                  Always install MeadowBee from the live web address so it opens reliably without needing a local server:
+                </p>
+                <a
+                  href={PRODUCTION_APP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 min-h-[44px] rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#F5B82E]/50 text-[#1C2B1E] dark:text-[#F2F7F0] text-sm font-semibold hover:bg-[#FDE9BE] dark:hover:bg-[#3A2E19] transition-colors"
+                >
+                  <span>meadowbee.amplify.app</span>
+                  <ExternalLink className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E]" />
+                </a>
+                <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                  If you already have an older MeadowBee app icon that opens a blank page, uninstall it first, then open <strong>meadowbee.amplify.app</strong> and choose <strong>Install app</strong>.
+                </p>
+              </div>
+            ) : isIOS ? (
               <ol className="text-sm text-[#516354] dark:text-[#A9BBA8] space-y-2 list-decimal pl-5 mb-5 leading-relaxed">
                 <li>
-                  Tap the <strong>Share</strong> icon in Safari’s bottom toolbar.
+                  Make sure you&apos;re on <strong>meadowbee.amplify.app</strong> in Safari.
                 </li>
                 <li>
-                  Scroll down and tap <strong>Add to Home Screen</strong>.
+                  Tap the <strong>Share</strong> icon in Safari&apos;s toolbar and choose <strong>Add to Home Screen</strong>.
                 </li>
                 <li>
                   Tap <strong>Add</strong> to launch MeadowBee full-screen with offline words.
@@ -103,10 +125,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             ) : (
               <ol className="text-sm text-[#516354] dark:text-[#A9BBA8] space-y-2 list-decimal pl-5 mb-5 leading-relaxed">
                 <li>
-                  Open MeadowBee in <strong>Chrome</strong> or <strong>Edge</strong> on your Android phone or tablet.
+                  Open <strong>meadowbee.amplify.app</strong> in <strong>Chrome</strong> or <strong>Edge</strong>.
                 </li>
                 <li>
-                  Tap the browser menu (<strong>⋮</strong>) in the top right corner.
+                  Tap the install icon in the address bar or open the browser menu (<strong>⋮</strong>).
                 </li>
                 <li>
                   Tap <strong>Install app</strong> or <strong>Add to Home screen</strong> for standalone offline play.

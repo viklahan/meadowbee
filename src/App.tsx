@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -97,6 +97,37 @@ const MeadowBeeShell: React.FC = () => {
   const [parentUnlocked, setParentUnlocked] = useState(false);
   const [showAccountsModal, setShowAccountsModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
+  const badgeKeepSpellingBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  // Foreground focus & keyboard capture when a New Meadow Badge modal is open
+  useEffect(() => {
+    if (!recentBadgeUnlock) return;
+    const raf = window.requestAnimationFrame(() => {
+      badgeKeepSpellingBtnRef.current?.focus();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        if (!e.repeat) {
+          dismissBadgeUnlock();
+        }
+        return;
+      }
+      // Keep stray letter/Backspace keys from leaking into the background game
+      if (/^[a-zA-Z]$/.test(e.key) || e.key === 'Backspace') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [recentBadgeUnlock, dismissBadgeUnlock]);
 
   const defaultDailyWords = useMemo(
     () => buildDailyWordList(activeChild, progressMap),
@@ -776,6 +807,9 @@ const MeadowBeeShell: React.FC = () => {
       {/* Celebratory Badge Unlock Modal */}
       {recentBadgeUnlock && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="badge-unlock-title"
           className="fixed inset-0 z-50 bg-[#1C2B1E]/45 dark:bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={dismissBadgeUnlock}
         >
@@ -798,14 +832,18 @@ const MeadowBeeShell: React.FC = () => {
             <div className="text-xs font-semibold text-[#C27A0A] dark:text-[#F5B82E] mb-1">
               New Meadow Badge Unlocked!
             </div>
-            <h3 className="font-display text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2">
+            <h3
+              id="badge-unlock-title"
+              className="font-display text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2"
+            >
               {recentBadgeUnlock.title}
             </h3>
             <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mb-6">{recentBadgeUnlock.description}</p>
             <button
+              ref={badgeKeepSpellingBtnRef}
               type="button"
               onClick={dismissBadgeUnlock}
-              className="w-full py-3 rounded-xl bg-[#E09114] text-white font-display font-bold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer"
+              className="w-full py-3 rounded-xl bg-[#E09114] text-white font-display font-bold text-sm hover:bg-[#C27A0A] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#E09114]/45 transition-colors cursor-pointer"
             >
               Keep Spelling!
             </button>

@@ -18,6 +18,7 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
+import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
 
 interface TileItem {
   id: string;
@@ -61,7 +62,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   onSwitchMode,
   onNextStage,
 }) => {
-  const { recordWordAttempt, recordPracticeSession, recordStageCompletion } = useFamily();
+  const { recordWordAttempt, recordPracticeSession, recordStageCompletion, recentBadgeUnlock } = useFamily();
   const [index, setIndex] = useState(0);
   const [tiles, setTiles] = useState<TileItem[]>(() =>
     words[0] ? buildScrambledTiles(words[0].word) : []
@@ -83,7 +84,9 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   // Synchronous re-entry lock for check/advance (state guards lag one render).
   const busyRef = useRef(false);
   const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
+  const nextWordBtnRef = useRef<HTMLButtonElement | null>(null);
   const current = words[index];
+  const { entry: liveCurrent } = useLiveWordEntry(current ?? null);
 
   useEffect(() => {
     if (!current || completed) return;
@@ -239,13 +242,33 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
     }
   }, [current, placed.length, feedback.kind, handleCheck]);
 
+  // Focus Next Word button only when no foreground badge/modal dialog is covering the game
+  useEffect(() => {
+    if (completed || recentBadgeUnlock) return;
+    if (feedback.kind === 'success') {
+      const raf = window.requestAnimationFrame(() => {
+        if (!document.querySelector('[aria-modal="true"]')) {
+          nextWordBtnRef.current?.focus();
+        }
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [completed, feedback.kind, recentBadgeUnlock]);
+
   // Physical keyboard support for desktop spellers
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (completed || !current) return;
+      if (completed || !current || recentBadgeUnlock) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
 
+      if (e.key === 'Enter' && feedback.kind === 'success') {
+        if (e.target instanceof HTMLElement && e.target.closest('button, a, select, [role="button"]')) return;
+        e.preventDefault();
+        void handleNextWord();
+        return;
+      }
       if (e.key === 'Backspace' && placed.length > 0 && feedback.kind !== 'success') {
         e.preventDefault();
         handleRemovePlaced(placed.length - 1);
@@ -262,7 +285,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [completed, current, feedback.kind, handlePickTile, handleRemovePlaced, placed.length, tiles]);
+  });
 
   const handleNextWord = async () => {
     if (busyRef.current) return;
@@ -494,8 +517,9 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                 )}
               </div>
               {feedback.kind === 'success' && (() => {
-                const h = formatWordHistory(current, { quizMode: false });
-                const s = getExampleSentence(current);
+                const enriched = liveCurrent ?? current;
+                const h = formatWordHistory(enriched, { quizMode: false });
+                const s = getExampleSentence(enriched);
                 return (
                   <div className="mt-4 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] dark:text-[#C6E5D0] space-y-1">
                     {h.hasHistory && (
@@ -568,9 +592,10 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
         ) : (
           <div className="flex justify-center">
             <button
+              ref={nextWordBtnRef}
               type="button"
               onClick={() => void handleNextWord()}
-              className="px-7 py-3.5 rounded-xl bg-[#2A7D4F] text-white font-semibold text-base hover:bg-[#226640] transition-colors cursor-pointer"
+              className="px-7 py-3.5 rounded-xl bg-[#2A7D4F] text-white font-semibold text-base hover:bg-[#226640] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2A7D4F]/40 transition-colors cursor-pointer"
             >
               {index + 1 >= words.length ? 'See Round Summary' : 'Next Word'}
             </button>

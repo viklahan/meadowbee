@@ -18,6 +18,7 @@ import { ASSETS, COMEBACK_MASTERY_BONUS } from '../data/badgesAndRanks';
 import { buildKidRevisionList, buildRevisionQueue } from '../utils/memoryTricks';
 import { speakText } from '../utils/speechEngine';
 import { asmrAudio } from '../utils/asmrAudio';
+import { getCachedLiveLookup } from '../utils/liveDictionary';
 import { StorybookImage } from './MeadowArtwork';
 import { GiftIconSvg } from './GiftArtwork';
 import { MemoryTrickCard } from './MemoryTrickCard';
@@ -440,16 +441,23 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
                         </div>
                       )}
 
-                      <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
-                        {item.entry.definition ? (
-                          <>
-                            {item.entry.partOfSpeech && <span className="italic">{item.entry.partOfSpeech} — </span>}
-                            {item.entry.definition}
-                          </>
-                        ) : (
-                          <span className="italic">Definition not loaded yet.</span>
-                        )}
-                      </p>
+                      {(() => {
+                        const live = !item.entry.definition ? getCachedLiveLookup(item.entry.word) : null;
+                        const def = item.entry.definition || live?.definition || '';
+                        const pos = item.entry.partOfSpeech || live?.partOfSpeech || '';
+                        return (
+                          <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                            {def ? (
+                              <>
+                                {pos && <span className="italic">{pos} — </span>}
+                                {def}
+                              </>
+                            ) : (
+                              <span className="italic">Open in Word Bank to fetch live definition.</span>
+                            )}
+                          </p>
+                        );
+                      })()}
 
                       {item.isRed && <MemoryTrickCard entry={item.entry} trick={item.trick} compact />}
                     </div>

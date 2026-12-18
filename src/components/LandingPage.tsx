@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Cloud, Flower2, Moon, Sun, Sunrise, Volume2, X } from 'lucide-react';
+import { Cloud, Flower2, Keyboard, Moon, Sun, Sunrise, Volume2, X } from 'lucide-react';
 import { type ThemePreference, useTheme } from '../context/ThemeContext';
 import { speakText, stopSpeaking } from '../utils/speechEngine';
 import { MeadowBeeLogo } from './MeadowBeeLogo';
@@ -510,9 +510,11 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
   const headerRef = useRef<HTMLElement | null>(null);
   const wordPerchRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const spellInputRef = useRef<HTMLInputElement | null>(null);
 
   const [typedWord, setTypedWord] = useState('');
   const typedWordRef = useRef('');
+  const [spellInputOpen, setSpellInputOpen] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [activeSpelledWord, setActiveSpelledWord] = useState<string>('');
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -912,15 +914,23 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
       },
     };
 
+    const vv = window.visualViewport;
+
     if (reducedMotion) {
       currentWord = SWARM_WORDS[0];
       setActiveSpelledWord(SWARM_WORDS[0]);
       drawStaticHoneycomb();
       window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('scroll', handleLayoutShift, { passive: true });
+      vv?.addEventListener('resize', handleLayoutShift);
+      vv?.addEventListener('scroll', handleLayoutShift);
       return () => {
         fontsCancelled = true;
         resizeObserver?.disconnect();
         window.removeEventListener('resize', resizeCanvas);
+        window.removeEventListener('scroll', handleLayoutShift);
+        vv?.removeEventListener('resize', handleLayoutShift);
+        vv?.removeEventListener('scroll', handleLayoutShift);
       };
     }
 
@@ -955,6 +965,9 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
     window.addEventListener('touchend', handleTouchEnd, { passive: true });
     window.addEventListener('touchcancel', handleTouchEnd, { passive: true });
     window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('scroll', handleLayoutShift, { passive: true });
+    vv?.addEventListener('resize', handleLayoutShift);
+    vv?.addEventListener('scroll', handleLayoutShift);
 
     const topIdx = new Int32Array(NEIGHBOUR_COUNT);
     const topDistSq = new Float64Array(NEIGHBOUR_COUNT);
@@ -1378,6 +1391,9 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
       window.removeEventListener('touchend', handleTouchEnd);
       window.removeEventListener('touchcancel', handleTouchEnd);
       window.removeEventListener('resize', resizeCanvas);
+      window.removeEventListener('scroll', handleLayoutShift);
+      vv?.removeEventListener('resize', handleLayoutShift);
+      vv?.removeEventListener('scroll', handleLayoutShift);
     };
   }, [reducedMotion]);
 
@@ -1442,12 +1458,25 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  const applyTypedWord = useCallback((raw: string) => {
+    const clean = raw.toLowerCase().replace(/[^a-z]/g, '').slice(0, MAX_TYPED_LENGTH);
+    stopSpeaking();
+    isSpeakingRef.current = false;
+    setIsSpeaking(false);
+    typedWordRef.current = clean;
+    setTypedWord(clean);
+    simActionsRef.current.setCustomWord(clean);
+    setSrAnnouncement(clean ? `Spelling ${clean}` : 'Bees released back to the swarm');
+  }, []);
+
   const handleLandClick = useCallback(() => {
     stopSpeaking();
     isSpeakingRef.current = false;
     setIsSpeaking(false);
     typedWordRef.current = '';
     setTypedWord('');
+    setSpellInputOpen(false);
+    spellInputRef.current?.blur();
     simActionsRef.current.triggerDemoLand();
   }, []);
 
@@ -1457,9 +1486,49 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
     setIsSpeaking(false);
     typedWordRef.current = '';
     setTypedWord('');
+    setSpellInputOpen(false);
+    spellInputRef.current?.blur();
     simActionsRef.current.setCustomWord('');
     setSrAnnouncement('Bees released back to the swarm');
   }, []);
+
+  const handleOpenSpellInput = useCallback(() => {
+    setSpellInputOpen(true);
+    // Focus synchronously inside the tap handler so iOS Safari & Android Chrome open the soft keyboard
+    const input = spellInputRef.current;
+    if (input) {
+      input.focus();
+      const len = input.value.length;
+      try {
+        input.setSelectionRange(len, len);
+      } catch {
+        // Ignore selection errors on unsupported input states
+      }
+    }
+  }, []);
+
+  const handleSpellInputChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      applyTypedWord(e.target.value);
+    },
+    [applyTypedWord]
+  );
+
+  const handleSpellInputKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        setSpellInputOpen(false);
+        spellInputRef.current?.blur();
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleReleaseTyped();
+      }
+    },
+    [handleReleaseTyped]
+  );
 
   const handleSpeakLandedWord = useCallback(() => {
     if (!activeSpelledWord) return;
@@ -1509,7 +1578,7 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
   return (
     <div
       style={atmosphereStyle}
-      className="relative min-h-dvh w-full overflow-hidden bg-[#FBFDF7] dark:bg-[#111A14] text-[#1C2B1E] dark:text-[#F2F7F0] flex flex-col justify-between transition-colors duration-300 selection:bg-[#F5B82E]/30"
+      className="relative min-h-dvh w-full overflow-x-hidden bg-[#FBFDF7] dark:bg-[#111A14] text-[#1C2B1E] dark:text-[#F2F7F0] flex flex-col justify-between transition-colors duration-300 selection:bg-[#F5B82E]/30"
     >
       {/* Layer 1: Hand-sketched corner honeycomb clusters & meadow botanicals */}
       <HoneycombBotanicalVignettes isNight={isNight} />
@@ -1544,7 +1613,7 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
         {/* Reserved airspace directly above the sign-in card where letter-bees land — tap to hear aloud */}
         <div
           ref={wordPerchRef}
-          className="relative w-full max-w-2xl h-28 sm:h-32 mb-4 sm:mb-5 flex items-end justify-center"
+          className="relative w-full max-w-2xl h-28 sm:h-32 mb-3 sm:mb-4 flex items-end justify-center"
         >
           {activeSpelledWord && (
             <button
@@ -1565,6 +1634,62 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
               </span>
             </button>
           )}
+        </div>
+
+        {/* Mounted-in-place phone & desktop word input right under the perch so soft keyboards stay below the bees */}
+        <div
+          className={
+            spellInputOpen
+              ? 'w-full max-w-sm mb-3.5 flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/95 dark:bg-[#18251C]/95 border-2 border-[#E09114] dark:border-[#F5B82E] shadow-[0_6px_20px_rgba(224,145,20,0.14)] transition-all'
+              : 'w-px h-px overflow-hidden opacity-0 mb-1'
+          }
+        >
+          <Keyboard
+            className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E] shrink-0"
+            aria-hidden="true"
+          />
+          <input
+            ref={spellInputRef}
+            type="text"
+            inputMode="text"
+            enterKeyHint="done"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={MAX_TYPED_LENGTH}
+            value={typedWord}
+            onChange={handleSpellInputChange}
+            onKeyDown={handleSpellInputKeyDown}
+            onFocus={() => setSpellInputOpen(true)}
+            onBlur={() => setSpellInputOpen(false)}
+            tabIndex={spellInputOpen ? 0 : -1}
+            aria-label="Type any word for the bees to spell"
+            placeholder="Type any word for the bees…"
+            className="flex-1 min-w-0 bg-transparent text-base font-medium text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#7B8B7D] dark:placeholder:text-[#8CA38D] focus:outline-none"
+          />
+          {typedWord && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={handleReleaseTyped}
+              aria-label="Clear word and release bees"
+              className="w-8 h-8 rounded-lg text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#203025] flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setSpellInputOpen(false);
+              spellInputRef.current?.blur();
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-[#FEF5DF] dark:bg-[#2E2514] text-[#9A5B06] dark:text-[#F5B82E] text-xs font-semibold hover:bg-[#FCEBBF] dark:hover:bg-[#3A2E18] shrink-0 cursor-pointer"
+          >
+            Done
+          </button>
         </div>
 
         {/* Centered Sign-in Card */}
@@ -1621,6 +1746,24 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
               aria-hidden="true"
             />
             <span>Land</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenSpellInput}
+            aria-expanded={spellInputOpen}
+            aria-label="Type a word for the bees to spell"
+            className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl border text-xs font-semibold active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2A7D4F] dark:focus-visible:outline-[#F5B82E] ${
+              spellInputOpen
+                ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] dark:border-[#F5B82E] text-[#9A5B06] dark:text-[#F5B82E]'
+                : 'bg-white/85 dark:bg-[#18251C]/90 border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] hover:border-[#F5B82E] dark:hover:bg-[#203025] dark:hover:border-[#F5B82E]/70'
+            }`}
+          >
+            <Keyboard
+              className="w-3.5 h-3.5 text-[#C27A0A] dark:text-[#F5B82E] shrink-0"
+              aria-hidden="true"
+            />
+            <span>Spell</span>
           </button>
 
           {typedWord && (

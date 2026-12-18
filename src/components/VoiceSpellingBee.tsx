@@ -24,6 +24,7 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
+import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
 
 const LETTER_ROWS = [
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
@@ -48,7 +49,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   onSwitchMode,
   onNextStage,
 }) => {
-  const { recordWordAttempt, recordPracticeSession, recordStageCompletion } = useFamily();
+  const { recordWordAttempt, recordPracticeSession, recordStageCompletion, recentBadgeUnlock } = useFamily();
   const [index, setIndex] = useState(0);
   const [spelled, setSpelled] = useState('');
   const [rawTranscript, setRawTranscript] = useState('');
@@ -74,8 +75,10 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const busyRef = useRef(false);
   const inputSourceRef = useRef<'manual' | 'voice'>('manual');
   const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
+  const nextWordBtnRef = useRef<HTMLButtonElement | null>(null);
   const micSupported = isSpeechRecognitionSupported();
   const current = words[index];
+  const { entry: liveCurrent } = useLiveWordEntry(current ?? null);
 
   const stopListening = useCallback(() => {
     if (recognizerRef.current) {
@@ -289,10 +292,24 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     }
   }, [completed, current, feedback.kind, handleSubmitSpelling, isListening, spelled.length]);
 
+  // Focus Next Word button only when no foreground badge/modal dialog is covering the game
+  useEffect(() => {
+    if (completed || recentBadgeUnlock) return;
+    if (feedback.kind === 'success' || feedback.kind === 'revealed') {
+      const raf = window.requestAnimationFrame(() => {
+        if (!document.querySelector('[aria-modal="true"]')) {
+          nextWordBtnRef.current?.focus();
+        }
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [completed, feedback.kind, recentBadgeUnlock]);
+
   // Physical keyboard support
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (completed || !current) return;
+      if (completed || !current || recentBadgeUnlock) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Enter') {
@@ -613,8 +630,9 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                 )}
               </div>
               {feedback.kind === 'success' && (() => {
-                const h = formatWordHistory(current, { quizMode: false });
-                const s = getExampleSentence(current);
+                const enriched = liveCurrent ?? current;
+                const h = formatWordHistory(enriched, { quizMode: false });
+                const s = getExampleSentence(enriched);
                 return (
                   <div className="mt-3 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] dark:text-[#C6E5D0] space-y-1">
                     {h.hasHistory && (
@@ -745,9 +763,10 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
         ) : (
           <div className="flex justify-center">
             <button
+              ref={nextWordBtnRef}
               type="button"
               onClick={() => void handleNextWord()}
-              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-[#2A7D4F] text-white font-semibold text-base hover:bg-[#226640] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-[#2A7D4F] text-white font-semibold text-base hover:bg-[#226640] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#2A7D4F]/40 transition-colors cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               <span>{index + 1 >= words.length ? 'See Round Summary' : 'Next Word'}</span>

@@ -96,6 +96,7 @@ test('current meanings beat obsolete ones; vulgar senses are never used', () => 
 
 test('usage notes are not example sentences', () => {
   assert.equal(pickExample(['Note: The word zibbet was held to mean a cloak.'], 'zibbet'), '');
+  assert.equal(pickExample(['For quotations using this term, see Citations:zibbet.'], 'zibbet'), '');
 });
 
 test('labels and form-of targets are parsed', () => {

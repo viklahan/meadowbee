@@ -111,7 +111,7 @@ export function pickExample(candidates: string[], word: string): string {
     .map((c) => c.replace(/\s+/g, ' ').trim())
     .filter((c) => c.length >= 12 && c.length <= 180)
     // Usage notes and mentions of the word ("Note: The word X was held to mean…") aren't examples.
-    .filter((c) => !/^(?:note|usage|see)\b/i.test(c) && !new RegExp(`\\bthe word ${escapeRegExp(word)}\\b`, 'i').test(c))
+    .filter((c) => !/^(?:note|usage|see|for quotations)\b/i.test(c) && !/\bCitations:/.test(c) && !new RegExp(`\\bthe word ${escapeRegExp(word)}\\b`, 'i').test(c))
     .filter((c) => exact.test(c))
     .filter((c) => !UNSAFE_KID_TERMS.test(c));
   // Prefer full sentences (capital start, end punctuation), then shorter ones.

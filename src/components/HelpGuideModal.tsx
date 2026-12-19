@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { asmrAudio } from '../utils/asmrAudio';
+import { useTheme } from '../context/ThemeContext';
 import { AppStatusCard } from './AppStatusCard';
 
 interface HelpGuideModalProps {
@@ -31,6 +32,7 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
   onOpenTour,
 }) => {
   const [tab, setTab] = useState<'kids' | 'parents' | 'app'>(initialSection);
+  const { readingComfort, toggleReadingComfort } = useTheme();
 
   return (
     <div
@@ -143,11 +145,38 @@ export const HelpGuideModal: React.FC<HelpGuideModalProps> = ({
             <div className="p-4 rounded-2xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] space-y-1.5">
               <div className="flex items-center gap-2 text-sm font-display font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 <BookOpen className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
-                <span>Import Your Own Personal Spelling Lists</span>
+                <span>Mock Bee Stage, Pattern Builder &amp; Family Bee Night</span>
               </div>
               <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
-                Tap <strong>Import List (CSV / TXT)</strong> on your Daily Meadow or Word Bank to upload a spreadsheet or paste up to <strong>100 words</strong>. Lists over 10 words automatically split into bite-sized <strong>10-word Mini Rounds</strong>—100% offline!
+                Visit <strong>Mini-Games</strong> to practice tricky letter spots in <strong>Pattern Builder</strong>, rehearse on the <strong>Mock Spelling Bee Stage</strong> with the official Scripps <strong>2:00 Regular + 0:30 Finish Time</strong> clock and printable Champion Certificate, or host a 2–4 player <strong>Pass-and-Play Family Bee Night</strong>!
               </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] flex items-center justify-between gap-3">
+              <div>
+                <div className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                  Reading Comfort Mode (Extra Letter Spacing)
+                </div>
+                <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
+                  Dyslexia-friendly wider letter &amp; word spacing for easier scanning.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={readingComfort}
+                onClick={() => {
+                  asmrAudio.playWoodTap(3);
+                  toggleReadingComfort();
+                }}
+                className={`px-4 py-2 min-h-[40px] rounded-xl border text-xs font-bold cursor-pointer shrink-0 transition-colors ${
+                  readingComfort
+                    ? 'bg-[#2A7D4F] border-[#2A7D4F] text-white'
+                    : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                }`}
+              >
+                {readingComfort ? 'ON' : 'OFF'}
+              </button>
             </div>
           </div>
         )}

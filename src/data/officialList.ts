@@ -94,6 +94,7 @@ export function applyMwClues(entries: WordEntry[], file: MwCluesFile): WordEntry
       definition: r.definition,
       wordHistory: r.etymology,
       sentence: r.sentence,
+      ...(r.audioUrl ? { audioUrl: r.audioUrl } : {}),
       clueSource: {
         status: 'filled',
         dictionary: MW_REF_LABEL[r.ref],

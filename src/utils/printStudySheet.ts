@@ -73,7 +73,7 @@ export function buildPrintableHtmlDocument(params: {
             }</td>
             <td class="clues">
               ${r.definition ? `<div class="def">${escapeHtml(r.definition)}</div>` : ''}
-              <div class="sent">“${escapeHtml(r.sentence)}”</div>
+              ${r.sentence ? `<div class="sent">“${escapeHtml(r.sentence)}”</div>` : ''}
               ${includeHistory && r.history ? `<div class="hist"><em>History:</em> ${escapeHtml(r.history)}</div>` : ''}
             </td>
           </tr>`
@@ -90,7 +90,7 @@ export function buildPrintableHtmlDocument(params: {
             </td>
             <td class="clues">
               ${r.definition ? `<div class="def">${escapeHtml(r.definition)}</div>` : ''}
-              <div class="sent">“${escapeHtml(r.maskedSentence)}”</div>
+              ${r.maskedSentence ? `<div class="sent">“${escapeHtml(r.maskedSentence)}”</div>` : ''}
             </td>
           </tr>`
           )

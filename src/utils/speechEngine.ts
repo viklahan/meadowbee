@@ -293,6 +293,42 @@ export function getAvailableEnglishVoices(): SpeechSynthesisVoice[] {
     .filter((v) => v.lang.toLowerCase().startsWith('en'));
 }
 
+/** Ranks English TTS voices favoring crisp Neural / Natural / Enhanced voices over legacy robotic ones. */
+export function rankEnglishVoice(voice: SpeechSynthesisVoice, accent: SpeechAccent): number {
+  const name = voice.name.toLowerCase();
+  const lang = voice.lang.toLowerCase();
+  let score = 0;
+
+  if (accent === 'uk') {
+    if (lang.startsWith('en-gb')) score += 40;
+    else if (lang.startsWith('en-au')) score += 20;
+    else if (lang.startsWith('en')) score += 10;
+  } else if (accent === 'us') {
+    if (lang.startsWith('en-us')) score += 40;
+    else if (lang.startsWith('en-ca')) score += 22;
+    else if (lang.startsWith('en')) score += 10;
+  } else if (lang.startsWith('en')) {
+    score += 25;
+  }
+
+  // Modern Neural / Natural / Enhanced voices sound dramatically clearer
+  if (/\b(?:natural|neural|online|enhanced|premium|siri)\b/.test(name)) score += 35;
+  if (
+    accent === 'uk'
+      ? /(?:libby|sonia|ryan|serena|daniel|martha|kate|google uk english)/.test(name)
+      : /(?:aria|ava|jenny|andrew|samantha|allison|google us english|karen|moira|tessa)/.test(name)
+  ) {
+    score += 22;
+  }
+
+  // Penalize low-clarity legacy / novelty voices
+  if (/(?:espeak|compact|albert|bad news|bells|boing|bubbles|cellos|good news|jester|organ|trinoids|whisper|zarvox)/.test(name)) {
+    score -= 60;
+  }
+
+  return score;
+}
+
 function pickEnglishVoice(prefs: SpeechPreferences): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
   const voices = window.speechSynthesis.getVoices();
@@ -303,42 +339,44 @@ function pickEnglishVoice(prefs: SpeechPreferences): SpeechSynthesisVoice | null
     if (exact) return exact;
   }
 
-  const targetLangPrefix = prefs.accent === 'uk' ? 'en-gb' : prefs.accent === 'us' ? 'en-us' : 'en';
-  const preferredNames =
-    prefs.accent === 'uk'
-      ? ['Google UK English Female', 'Google UK English Male', 'Daniel', 'Serena', 'Martha', 'Kate', 'Libby']
-      : ['Google US English', 'Samantha', 'Aria', 'Jenny', 'Zira', 'Karen', 'Moira'];
+  const english = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
+  if (!english.length) return null;
 
-  for (const name of preferredNames) {
-    const match = voices.find(
-      (v) => v.name.includes(name) && v.lang.toLowerCase().startsWith(targetLangPrefix)
-    );
-    if (match) return match;
-  }
-
-  return (
-    voices.find((v) => v.lang.toLowerCase().startsWith(targetLangPrefix)) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
-    null
-  );
+  const sorted = [...english].sort((a, b) => rankEnglishVoice(b, prefs.accent) - rankEnglishVoice(a, prefs.accent));
+  return sorted[0] ?? null;
 }
 
 function rateForSpeed(speed: SpeechSpeed, slowOverride?: boolean): number {
-  if (slowOverride) return 0.66;
+  if (slowOverride) return 0.7;
   if (speed === 'slow') return 0.78;
-  if (speed === 'brisk') return 1.06;
-  return 0.92;
+  if (speed === 'brisk') return 1.02;
+  return 0.88;
 }
 
-function audioPlaybackRateForSpeed(speed: SpeechSpeed): number {
+function audioPlaybackRateForSpeed(speed: SpeechSpeed, slowOverride?: boolean): number {
+  if (slowOverride) return 0.78;
   if (speed === 'slow') return 0.84;
-  if (speed === 'brisk') return 1.1;
+  if (speed === 'brisk') return 1.08;
   return 1.0;
 }
 
+export type AudioPlaybackSource = 'mw' | 'human' | 'tts';
+
 let activeAudio: HTMLAudioElement | null = null;
 let speakSeq = 0;
+let pendingTtsTimer: number | null = null;
+let lastAudioSource: AudioPlaybackSource = 'human';
+
+export function getLastAudioSource(): AudioPlaybackSource {
+  return lastAudioSource;
+}
+
+function clearPendingTtsTimer(): void {
+  if (pendingTtsTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(pendingTtsTimer);
+    pendingTtsTimer = null;
+  }
+}
 
 function stopActiveAudio(): void {
   if (activeAudio) {
@@ -359,7 +397,8 @@ export function speakText(
   options: { slow?: boolean; onStart?: () => void; onEnd?: () => void } = {}
 ): void {
   stopActiveAudio();
-  speakSeq += 1;
+  clearPendingTtsTimer();
+  const seq = ++speakSeq;
 
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     options.onEnd?.();
@@ -368,33 +407,63 @@ export function speakText(
 
   try {
     const prefs = getSpeechPreferences();
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    const voice = pickEnglishVoice(prefs);
-    if (voice) utterance.voice = voice;
-    utterance.lang = voice?.lang || (prefs.accent === 'uk' ? 'en-GB' : 'en-US');
-    utterance.rate = rateForSpeed(prefs.speed, options.slow);
-    utterance.pitch = 1.02;
-    utterance.volume = 1;
+    const synth = window.speechSynthesis;
+    const wasBusy = synth.speaking || synth.pending;
+    if (wasBusy) {
+      synth.cancel();
+    }
 
-    utterance.onstart = () => options.onStart?.();
-    utterance.onend = () => options.onEnd?.();
-    utterance.onerror = () => options.onEnd?.();
+    const launch = () => {
+      if (seq !== speakSeq) return;
+      try {
+        const utterance = new SpeechSynthesisUtterance(text);
+        const voice = pickEnglishVoice(prefs);
+        if (voice) utterance.voice = voice;
+        utterance.lang = voice?.lang || (prefs.accent === 'uk' ? 'en-GB' : 'en-US');
+        utterance.rate = rateForSpeed(prefs.speed, options.slow);
+        utterance.pitch = 1.0;
+        utterance.volume = 1;
 
-    window.speechSynthesis.speak(utterance);
+        utterance.onstart = () => options.onStart?.();
+        utterance.onend = () => options.onEnd?.();
+        utterance.onerror = () => options.onEnd?.();
+
+        synth.speak(utterance);
+      } catch {
+        options.onEnd?.();
+      }
+    };
+
+    // A short post-cancel settle gap (~70ms) eliminates opening-consonant clipping on Chrome/Safari/iOS.
+    if (wasBusy) {
+      pendingTtsTimer = window.setTimeout(() => {
+        pendingTtsTimer = null;
+        launch();
+      }, 70);
+    } else {
+      launch();
+    }
   } catch {
     options.onEnd?.();
   }
 }
 
 /**
- * Pronounces a single spelling word. When Real Human Audio is enabled and `slow` is false,
- * tries a studio human dictionary MP3 recording first (with a fast timeout) and seamlessly
- * falls back to the chosen browser voice if unavailable or offline.
+ * Pronounces a single spelling word with a studio human audio waterfall:
+ * 1. Direct verified studio MP3 URL (`options.audioUrl`, e.g. Merriam-Webster CDN)
+ * 2. Cached or fetched human audio (dictionaryapi.dev → Wikimedia Commons fallback, 1,500ms ceiling)
+ * 3. Crisp pitch-preserved 0.78× studio human playback even in Slow & Clear mode
+ * 4. High-clarity Neural/Enhanced browser voice fallback if offline or unavailable
  */
 export function speakWord(
   word: string,
-  options: { slow?: boolean; onStart?: () => void; onEnd?: () => void; onSource?: (kind: 'human' | 'tts') => void } = {}
+  options: {
+    slow?: boolean;
+    audioUrl?: string;
+    onStart?: () => void;
+    onEnd?: () => void;
+    onSource?: (kind: AudioPlaybackSource) => void;
+  } = {}
 ): void {
   const clean = word.trim();
   if (!clean) {
@@ -403,7 +472,8 @@ export function speakWord(
   }
 
   const prefs = getSpeechPreferences();
-  if (options.slow || !prefs.preferHumanAudio || typeof window === 'undefined' || typeof Audio === 'undefined' || /\s/.test(clean)) {
+  if (!prefs.preferHumanAudio || typeof window === 'undefined' || typeof Audio === 'undefined' || /\s/.test(clean)) {
+    lastAudioSource = 'tts';
     options.onSource?.('tts');
     speakText(clean, options);
     return;
@@ -412,26 +482,45 @@ export function speakWord(
   stopSpeaking();
   const seq = ++speakSeq;
 
-  const playUrlOrFallback = (url: string | null) => {
+  const fallbackToTts = () => {
+    if (seq !== speakSeq) return;
+    lastAudioSource = 'tts';
+    options.onSource?.('tts');
+    speakText(clean, options);
+  };
+
+  const playUrlOrFallback = (url: string | null, sourceKind: 'mw' | 'human', onFail?: () => void) => {
     if (seq !== speakSeq) return;
     if (!url) {
-      options.onSource?.('tts');
-      speakText(clean, options);
+      if (onFail) onFail();
+      else fallbackToTts();
       return;
     }
 
     try {
       const audio = new Audio(url);
-      audio.playbackRate = audioPlaybackRateForSpeed(prefs.speed);
+      audio.preload = 'auto';
+      const rate = audioPlaybackRateForSpeed(prefs.speed, options.slow);
+      // Preserve natural voice pitch when slowing down human recordings for Slow & Clear mode
+      const pitchAudio = audio as HTMLAudioElement & {
+        preservesPitch?: boolean;
+        mozPreservesPitch?: boolean;
+        webkitPreservesPitch?: boolean;
+      };
+      if ('preservesPitch' in pitchAudio) pitchAudio.preservesPitch = true;
+      if ('mozPreservesPitch' in pitchAudio) pitchAudio.mozPreservesPitch = true;
+      if ('webkitPreservesPitch' in pitchAudio) pitchAudio.webkitPreservesPitch = true;
+      audio.playbackRate = rate;
+
       activeAudio = audio;
       let settled = false;
 
-      const fallback = () => {
+      const handleFail = () => {
         if (settled || seq !== speakSeq) return;
         settled = true;
         stopActiveAudio();
-        options.onSource?.('tts');
-        speakText(clean, options);
+        if (onFail) onFail();
+        else fallbackToTts();
       };
 
       audio.onended = () => {
@@ -440,34 +529,49 @@ export function speakWord(
         activeAudio = null;
         options.onEnd?.();
       };
-      audio.onerror = fallback;
+      audio.onerror = handleFail;
 
-      options.onSource?.('human');
+      lastAudioSource = sourceKind;
+      options.onSource?.(sourceKind);
       options.onStart?.();
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(fallback);
+        playPromise.catch(handleFail);
       }
     } catch {
-      options.onSource?.('tts');
-      speakText(clean, options);
+      if (onFail) onFail();
+      else fallbackToTts();
     }
   };
 
-  // Fast path: cached human MP3 URL plays immediately
-  const cached = getCachedAudioUrl(clean, prefs.accent);
-  if (cached) {
-    playUrlOrFallback(cached);
+  const tryExternalHumanAudio = () => {
+    if (seq !== speakSeq) return;
+    const cached = getCachedAudioUrl(clean, prefs.accent);
+    if (cached) {
+      playUrlOrFallback(cached, 'human');
+      return;
+    }
+    // Generous 1,500ms ceiling so first-listen studio MP3 resolves cleanly on normal connections
+    const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500));
+    void Promise.race([lookupWordAudioUrl(clean, prefs.accent), timeout]).then((url) =>
+      playUrlOrFallback(url, 'human')
+    );
+  };
+
+  // Tier 1: Direct official studio audio URL (e.g. Merriam-Webster CDN)
+  const directUrl = options.audioUrl?.trim();
+  if (directUrl && /^https?:\/\//i.test(directUrl)) {
+    playUrlOrFallback(directUrl, 'mw', tryExternalHumanAudio);
     return;
   }
 
-  // Live lookup raced against a short 450ms ceiling so pronunciation always feels crisp
-  const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 450));
-  void Promise.race([lookupWordAudioUrl(clean, prefs.accent), timeout]).then(playUrlOrFallback);
+  // Tier 2: DictionaryAPI / Wikimedia Commons studio audio -> Tier 3: Neural TTS
+  tryExternalHumanAudio();
 }
 
 export function stopSpeaking(): void {
   speakSeq += 1;
+  clearPendingTtsTimer();
   stopActiveAudio();
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();

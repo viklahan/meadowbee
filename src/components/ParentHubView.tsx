@@ -13,16 +13,26 @@ import {
   LogOut,
   Pencil,
   Plus,
+  Printer,
   RotateCcw,
+  Shapes,
   Star,
   Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
-import type { BeeTier, ChildProfile, CustomWordList, ParentRewardIcon } from '../types';
+import type { BeeTier, ChildProfile, CustomWordList, ParentRewardIcon, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
+import { useWordBank } from '../hooks/useWordBank';
 import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
-import { getTierCounts, HIDDEN_GENERATED_WORD_COUNT, OFFICIAL_LIST_INFO, TOTAL_WORD_COUNT } from '../data/wordBank';
+import {
+  getTierCounts,
+  getWordBankCoverageStats,
+  HIDDEN_GENERATED_WORD_COUNT,
+  OFFICIAL_LIST_INFO,
+  TOTAL_WORD_COUNT,
+  WORD_BANK,
+} from '../data/wordBank';
 import { asmrAudio } from '../utils/asmrAudio';
 import {
   exportCustomListToCsv,
@@ -31,8 +41,11 @@ import {
   parseSchoolWordInput,
   triggerTextDownload,
 } from '../utils/memoryTricks';
+import { getDueReviewWords } from '../utils/spacedRepetition';
+import { analyzeChildPatternInsights } from '../utils/spellingPatterns';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { WordFileDropzone } from './PersonalListImportModal';
+import { PrintSheetModal } from './PrintSheetModal';
 import { PWAInstallButton } from './PWAControls';
 import { HelpTip, Tooltip } from './Tooltip';
 
@@ -130,9 +143,35 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     [rewardClaims]
   );
 
+  const { version: wordBankVersion } = useWordBank();
+  const [patternPrintSheet, setPatternPrintSheet] = useState<{
+    title: string;
+    subtitle: string;
+    words: WordEntry[];
+  } | null>(null);
+  const [patternActionNote, setPatternActionNote] = useState<string | null>(null);
+
   const selectedProgressMap = allProgressByChild[activeChild.id] || {};
   const selectedSessions = allSessionsByChild[activeChild.id] || [];
-  const tierCounts = useMemo(() => getTierCounts(), []);
+  const tierCounts = useMemo(() => {
+    void wordBankVersion;
+    return getTierCounts();
+  }, [wordBankVersion]);
+
+  const coverageStats = useMemo(() => {
+    void wordBankVersion;
+    return getWordBankCoverageStats();
+  }, [wordBankVersion]);
+
+  const dueReviewCount = useMemo(
+    () => getDueReviewWords(selectedProgressMap).length,
+    [selectedProgressMap]
+  );
+
+  const patternInsights = useMemo(() => {
+    void wordBankVersion;
+    return analyzeChildPatternInsights(selectedProgressMap, WORD_BANK);
+  }, [selectedProgressMap, wordBankVersion]);
 
   // Compute Parent Dashboard Analytics
   const analytics = useMemo(() => {
@@ -140,7 +179,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     const masteredTotal = progressValues.filter((p) => p.status === 'mastered').length;
     const totalAttempts = progressValues.reduce((sum, p) => sum + p.attempts, 0);
     const totalCorrect = progressValues.reduce((sum, p) => sum + p.correctCount, 0);
-    const accuracyPct = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
+    const accuracyPct = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : null;
 
     const tierMastered: Record<BeeTier, number> = {
       one_bee: progressValues.filter((p) => p.tier === 'one_bee' && p.status === 'mastered').length,
@@ -843,7 +882,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
           <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-medium">Overall Accuracy</div>
           <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
-            {analytics.accuracyPct}%
+            {analytics.accuracyPct !== null ? `${analytics.accuracyPct}%` : '—'}
           </div>
           <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
             {analytics.totalAttempts} total attempts
@@ -851,12 +890,12 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
 
         <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
-          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-medium">Daily Streak</div>
+          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-medium">Spaced Review Due</div>
           <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
-            {activeChild.streakDays}d
+            {dueReviewCount}
           </div>
           <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
-            {activeChild.unlockedBadgeIds.length} badges unlocked
+            {activeChild.streakDays}d streak · {activeChild.unlockedBadgeIds.length} badges
           </div>
         </div>
 
@@ -867,6 +906,183 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           </div>
           <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
             {selectedSessions.length} logged rounds
+          </div>
+        </div>
+      </section>
+
+      {/* Spelling Pattern Weakness Breakdown & Competition Coverage */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Spelling Pattern Insights */}
+        <div className="lg:col-span-8 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <Shapes className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                  Spelling Pattern Insights ({activeChild.name})
+                </h3>
+              </div>
+              <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5">
+                Real accuracy across 7 spelling pattern families (shows — until practiced). Pin focus words or print a targeted drill sheet.
+              </p>
+            </div>
+          </div>
+
+          {patternActionNote && (
+            <div className="px-3.5 py-2 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">
+              {patternActionNote}
+            </div>
+          )}
+
+          <div className="divide-y divide-[#EDF3E7] dark:divide-[#24362A] border border-[#DCE5D5] dark:border-[#2D4234] rounded-xl overflow-hidden">
+            {patternInsights.map((item) => {
+              const statusStyle =
+                item.status === 'needs_focus'
+                  ? 'text-[#A63A24] dark:text-[#FCA5A5]'
+                  : item.status === 'building'
+                  ? 'text-[#9A5F08] dark:text-[#FDE68A]'
+                  : item.status === 'strong'
+                  ? 'text-[#2A7D4F] dark:text-[#4ADE80]'
+                  : 'text-[#516354] dark:text-[#A9BBA8]';
+
+              return (
+                <div
+                  key={item.family.id}
+                  className="p-3.5 bg-[#FBFDF7] dark:bg-[#131E16] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0]">
+                        {item.family.label}
+                      </span>
+                      <span className={`text-xs font-bold ${statusStyle}`}>
+                        · {item.statusLabel}
+                      </span>
+                      <span className="font-mono text-xs font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                        {item.accuracyPct !== null ? `${item.accuracyPct}%` : '—'}
+                      </span>
+                      {item.totalAttempts > 0 && (
+                        <span className="text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+                          ({item.totalCorrect}/{item.totalAttempts} tries)
+                        </span>
+                      )}
+                    </div>
+                    {item.trickyWords.length > 0 ? (
+                      <div className="text-xs text-[#516354] dark:text-[#A9BBA8]">
+                        Tricky: <span className="font-medium text-[#1C2B1E] dark:text-[#F2F7F0]">{item.trickyWords.map((w) => w.word).join(', ')}</span>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-[#516354] dark:text-[#A9BBA8]">
+                        {item.family.description}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {item.recommendedWords.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            asmrAudio.playWoodTap(3);
+                            const toAdd = item.recommendedWords
+                              .filter((w) => !activeChild.focusWordIds.includes(w.id))
+                              .slice(0, 3);
+                            for (const w of toAdd) {
+                              await toggleFocusWord(activeChild.id, w.id);
+                            }
+                            setPatternActionNote(
+                              toAdd.length > 0
+                                ? `Pinned ${toAdd.length} ${item.family.shortLabel} focus word${toAdd.length === 1 ? '' : 's'} to ${activeChild.name}’s Daily List.`
+                                : `${item.family.shortLabel} focus words are already pinned for ${activeChild.name}.`
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:border-[#E09114] cursor-pointer"
+                        >
+                          <Star className="w-3.5 h-3.5 text-[#E09114]" />
+                          <span>Add Focus</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            asmrAudio.playPaperFlip();
+                            setPatternPrintSheet({
+                              title: `${activeChild.name}’s ${item.family.label} Drill Sheet`,
+                              subtitle: `${item.recommendedWords.length} targeted practice words`,
+                              words: item.recommendedWords,
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:border-[#2A7D4F] cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                          <span>Print Drill</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Competition Word Bank & Clue Coverage */}
+        <div className="lg:col-span-4 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 flex flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E]" />
+              <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                Competition Coverage
+              </h3>
+            </div>
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+              Live verified counts from the currently loaded word bank. Missing clues are never invented.
+            </p>
+
+            <div className="space-y-2 pt-1 text-xs">
+              <div className="flex items-center justify-between py-1.5 border-b border-[#EDF3E7] dark:border-[#24362A]">
+                <span className="text-[#516354] dark:text-[#A9BBA8]">Total Loaded Words</span>
+                <span className="font-mono font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                  {coverageStats.total.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-[#EDF3E7] dark:border-[#24362A]">
+                <span className="text-[#516354] dark:text-[#A9BBA8]">Official One / Two / Three Bee</span>
+                <span className="font-mono font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                  {coverageStats.byTier.one_bee.toLocaleString()} · {coverageStats.byTier.two_bee.toLocaleString()} · {coverageStats.byTier.three_bee.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-[#EDF3E7] dark:border-[#24362A]">
+                <span className="text-[#516354] dark:text-[#A9BBA8]">Verified Definitions</span>
+                <span className="font-mono font-semibold text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums">
+                  {coverageStats.withDefinition.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-[#EDF3E7] dark:border-[#24362A]">
+                <span className="text-[#516354] dark:text-[#A9BBA8]">Real Example Sentences</span>
+                <span className="font-mono font-semibold text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums">
+                  {coverageStats.withSentence.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-[#EDF3E7] dark:border-[#24362A]">
+                <span className="text-[#516354] dark:text-[#A9BBA8]">Verified Word Histories</span>
+                <span className="font-mono font-semibold text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums">
+                  {coverageStats.withHistory.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1.5">
+                <span className="text-[#516354] dark:text-[#A9BBA8]">Embedded Studio Audio URLs</span>
+                <span className="font-mono font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                  {coverageStats.withAudioUrl.toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[11px] text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+            {coverageStats.officialCount > 0
+              ? `Official ${OFFICIAL_LIST_INFO?.year || ''} Words of the Champions (${coverageStats.officialCount.toLocaleString()} words) is active! Need a specific classroom or 450-word School Spelling Bee Study List? Import it as a Custom School List below.`
+              : 'Sign in with Google above to unlock the full 4,075-word Official Words of the Champions list, or import your teacher’s school list below.'}
           </div>
         </div>
       </section>
@@ -1701,6 +1917,16 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
       {/* Install MeadowBee Android PWA Card */}
       <PWAInstallButton variant="card" />
+
+      {patternPrintSheet && (
+        <PrintSheetModal
+          title={patternPrintSheet.title}
+          subtitle={patternPrintSheet.subtitle}
+          words={patternPrintSheet.words}
+          childName={activeChild.name}
+          onClose={() => setPatternPrintSheet(null)}
+        />
+      )}
     </div>
   );
 };

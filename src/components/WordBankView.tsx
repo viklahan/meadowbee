@@ -2,7 +2,15 @@ import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, Star, Upload, Volume2, X } from 'lucide-react';
 import type { BeeTier, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
-import { getTierCounts, OFFICIAL_LIST_INFO, TOTAL_WORD_COUNT, WORD_BANK, WORD_LIST_SUMMARY } from '../data/wordBank';
+import { useWordBank } from '../hooks/useWordBank';
+import {
+  getTierCounts,
+  getWordBankCoverageStats,
+  OFFICIAL_LIST_INFO,
+  TOTAL_WORD_COUNT,
+  WORD_BANK,
+  WORD_LIST_SUMMARY,
+} from '../data/wordBank';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
 import { speakWord } from '../utils/speechEngine';
@@ -18,6 +26,7 @@ interface WordBankViewProps {
 
 export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) => {
   const { activeChild, progressMap, toggleFocusWord } = useFamily();
+  const { version: wordBankVersion } = useWordBank();
   const [tierFilter, setTierFilter] = useState<'all' | BeeTier>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'mastered' | 'practicing' | 'focus'>('all');
   const [queryText, setQueryText] = useState('');
@@ -25,9 +34,18 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
   const [selectedWord, setSelectedWord] = useState<WordEntry | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
 
-  const tierCounts = useMemo(() => getTierCounts(), []);
+  const tierCounts = useMemo(() => {
+    void wordBankVersion;
+    return getTierCounts();
+  }, [wordBankVersion]);
+
+  const coverageStats = useMemo(() => {
+    void wordBankVersion;
+    return getWordBankCoverageStats();
+  }, [wordBankVersion]);
 
   const filtered = useMemo(() => {
+    void wordBankVersion;
     const q = queryText.trim().toLowerCase();
     const focusSet = new Set(activeChild.focusWordIds);
 
@@ -47,7 +65,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
       }
       return true;
     });
-  }, [activeChild.focusWordIds, progressMap, queryText, statusFilter, tierFilter]);
+  }, [activeChild.focusWordIds, progressMap, queryText, statusFilter, tierFilter, wordBankVersion]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -67,6 +85,9 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
           <h1 className="font-display text-3xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
             Spelling Word Explorer
           </h1>
+          <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 font-mono tabular-nums">
+            {coverageStats.total.toLocaleString()} loaded words · {coverageStats.withDefinition.toLocaleString()} definitions · {coverageStats.withSentence.toLocaleString()} real sentences · {coverageStats.withHistory.toLocaleString()} histories
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums">
@@ -204,8 +225,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
                         aria-label={`Pronounce ${entry.word}`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          asmrAudio.playHoneyPlop();
-                          speakWord(entry.word);
+                          void speakWord(entry.word, { audioUrl: entry.audioUrl });
                         }}
                         className="w-8 h-8 rounded-lg bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] flex items-center justify-center cursor-pointer"
                       >

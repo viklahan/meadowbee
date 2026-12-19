@@ -1,33 +1,38 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Sparkles, Trophy, Turtle, Volume2 } from 'lucide-react';
+import { CheckCircle2, Cloud, Sparkles, Trophy, Turtle, Volume2 } from 'lucide-react';
 import { useFamily } from '../context/FamilyContext';
 import { useWordBank } from '../hooks/useWordBank';
 import { getTodayDateKey, TIER_META } from '../data/badgesAndRanks';
 import {
   loadWordOfDayState,
   pickWordOfTheDay,
-  saveWordOfDayAttempt,
   WORD_OF_THE_DAY_BONUS,
   type WordOfDayState,
 } from '../utils/wordOfTheDay';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
-import { speakText, speakWord } from '../utils/speechEngine';
+import { getSpeechPreferences, speakText, speakWord } from '../utils/speechEngine';
+import { preloadWordAudio } from '../utils/liveDictionary';
 import { asmrAudio } from '../utils/asmrAudio';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
-import { PracticeSentenceTag } from './PracticeSentenceTag';
 
 export const FamilyWordOfDayCard: React.FC = () => {
-  const { user, activeChild, childrenList, recordWordAttempt } = useFamily();
+  const {
+    user,
+    activeChild,
+    childrenList,
+    recordWordAttempt,
+    wordOfDayState,
+    recordWordOfDayAttempt,
+  } = useFamily();
   const { version: wordBankVersion } = useWordBank();
   const todayKey = getTodayDateKey();
   const familyKey = user?.uid || 'local';
 
-  const baseWord = useMemo(() => pickWordOfTheDay(todayKey), [todayKey, wordBankVersion]);
-  const entry = baseWord;
+  const entry = useMemo(() => pickWordOfTheDay(todayKey), [todayKey, wordBankVersion]);
 
-  const [wotdState, setWotdState] = useState<WordOfDayState>(() =>
+  const [localFallback, setLocalFallback] = useState<WordOfDayState>(() =>
     entry
       ? loadWordOfDayState(familyKey, todayKey, entry.id)
       : { dateKey: todayKey, wordId: '', results: {} }
@@ -43,11 +48,29 @@ export const FamilyWordOfDayCard: React.FC = () => {
 
   useEffect(() => {
     if (!entry) return;
-    setWotdState(loadWordOfDayState(familyKey, todayKey, entry.id));
+    setLocalFallback(loadWordOfDayState(familyKey, todayKey, entry.id));
     setTyped('');
     setShowSentence(false);
     setFeedback({ kind: 'idle', message: '' });
-  }, [entry?.id, familyKey, todayKey, activeChild.id]);
+    preloadWordAudio([entry], getSpeechPreferences().accent);
+  }, [entry, familyKey, todayKey, activeChild.id]);
+
+  // Merge cloud-synced state with local fallback so siblings across devices stay live-synced
+  const wotdState = useMemo<WordOfDayState>(() => {
+    if (!entry) return { dateKey: todayKey, wordId: '', results: {} };
+    const cloudMatches =
+      wordOfDayState && wordOfDayState.dateKey === todayKey && wordOfDayState.wordId === entry.id
+        ? wordOfDayState
+        : null;
+    return {
+      dateKey: todayKey,
+      wordId: entry.id,
+      results: {
+        ...localFallback.results,
+        ...(cloudMatches?.results ?? {}),
+      },
+    };
+  }, [entry, localFallback.results, todayKey, wordOfDayState]);
 
   if (!entry) return null;
 
@@ -80,16 +103,20 @@ export const FamilyWordOfDayCard: React.FC = () => {
           submittedAnswer: cleaned,
           extraBonusPoints: WORD_OF_THE_DAY_BONUS,
         });
-        const updated = saveWordOfDayAttempt(familyKey, todayKey, entry.id, {
-          childId: activeChild.id,
-          childName: activeChild.name,
-          avatarId: activeChild.avatarId,
-          solved: true,
-          attempts: nextAttempts,
-          lastAnswer: cleaned,
-          completedAtMs: Date.now(),
+        const updated = await recordWordOfDayAttempt({
+          dateKey: todayKey,
+          wordId: entry.id,
+          attempt: {
+            childId: activeChild.id,
+            childName: activeChild.name,
+            avatarId: activeChild.avatarId,
+            solved: true,
+            attempts: nextAttempts,
+            lastAnswer: cleaned,
+            completedAtMs: Date.now(),
+          },
         });
-        setWotdState(updated);
+        setLocalFallback(updated);
         setFeedback({
           kind: 'success',
           message: `Woohoo! You nailed today’s Family Word (“${entry.word}”) for +${WORD_OF_THE_DAY_BONUS} bonus pts!`,
@@ -104,19 +131,23 @@ export const FamilyWordOfDayCard: React.FC = () => {
           comboCount: 0,
           submittedAnswer: cleaned,
         });
-        const updated = saveWordOfDayAttempt(familyKey, todayKey, entry.id, {
-          childId: activeChild.id,
-          childName: activeChild.name,
-          avatarId: activeChild.avatarId,
-          solved: false,
-          attempts: nextAttempts,
-          lastAnswer: cleaned,
-          completedAtMs: Date.now(),
+        const updated = await recordWordOfDayAttempt({
+          dateKey: todayKey,
+          wordId: entry.id,
+          attempt: {
+            childId: activeChild.id,
+            childName: activeChild.name,
+            avatarId: activeChild.avatarId,
+            solved: false,
+            attempts: nextAttempts,
+            lastAnswer: cleaned,
+            completedAtMs: Date.now(),
+          },
         });
-        setWotdState(updated);
+        setLocalFallback(updated);
         setFeedback({
           kind: 'retry',
-          message: 'Not quite yet — listen slowly or check the sentence clue and try again!',
+          message: 'Not quite yet — listen slowly or review the clue and try again!',
           lastWrong: cleaned,
         });
       }
@@ -132,6 +163,16 @@ export const FamilyWordOfDayCard: React.FC = () => {
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9A5B06] dark:text-[#F5B82E]">
             <Trophy className="w-4 h-4" />
             <span>Family Word of the Day · +{WORD_OF_THE_DAY_BONUS} Bonus Pts</span>
+            {user && (
+              <span
+                className="inline-flex items-center gap-1 font-medium text-[11px] text-[#516354] dark:text-[#A9BBA8]"
+                title="Synced across all signed-in family devices"
+              >
+                <span aria-hidden="true">·</span>
+                <Cloud className="w-3 h-3 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                <span>Synced</span>
+              </span>
+            )}
           </div>
           <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
             {alreadySolved
@@ -190,10 +231,7 @@ export const FamilyWordOfDayCard: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => {
-              asmrAudio.playHoneyPlop();
-              speakWord(entry.word);
-            }}
+            onClick={() => speakWord(entry.word, { audioUrl: entry.audioUrl })}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#9A5B06] dark:text-[#F5B82E] text-xs font-bold hover:bg-[#FCEBBF] cursor-pointer shrink-0"
           >
             <Volume2 className="w-4 h-4" />
@@ -205,10 +243,7 @@ export const FamilyWordOfDayCard: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                asmrAudio.playHoneyPlop();
-                speakWord(entry.word);
-              }}
+              onClick={() => speakWord(entry.word, { audioUrl: entry.audioUrl })}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#E09114] text-white text-xs font-bold hover:bg-[#C27A0A] cursor-pointer"
             >
               <Volume2 className="w-4 h-4" />
@@ -216,10 +251,7 @@ export const FamilyWordOfDayCard: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => {
-                asmrAudio.playHoneyPlop();
-                speakWord(entry.word, { slow: true });
-              }}
+              onClick={() => speakWord(entry.word, { slow: true, audioUrl: entry.audioUrl })}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#203025] cursor-pointer"
             >
               <Turtle className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
@@ -227,27 +259,28 @@ export const FamilyWordOfDayCard: React.FC = () => {
             </button>
             <button
               type="button"
+              disabled={!sentenceInfo.hasSentence}
+              title={sentenceInfo.hasSentence ? 'Hear and read a real dictionary sentence' : 'No dictionary sentence available yet.'}
               onClick={() => {
-                asmrAudio.playPaperFlip();
                 setShowSentence((s) => !s);
                 speakText(sentenceInfo.raw);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:bg-[#E9F4FB] dark:hover:bg-[#152836] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:bg-[#E9F4FB] dark:hover:bg-[#152836] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <span>Use in Sentence</span>
             </button>
           </div>
 
-          {(safeDefinition || showSentence) && (
+          {(safeDefinition || (showSentence && sentenceInfo.hasSentence)) && (
             <div className="p-3 rounded-xl bg-white/85 dark:bg-[#18251C]/90 border border-[#DCE5D5] dark:border-[#2D4234] text-xs text-[#516354] dark:text-[#A9BBA8] space-y-1">
               {safeDefinition && (
                 <div>
                   <strong className="text-[#1C2B1E] dark:text-[#F2F7F0]">Clue:</strong> {safeDefinition}
                 </div>
               )}
-              {showSentence && (
+              {showSentence && sentenceInfo.hasSentence && (
                 <div className="italic text-[#1F6899] dark:text-[#7DD3FC]">
-                  “{sentenceInfo.masked}”<PracticeSentenceTag show={sentenceInfo.isFallback} />
+                  “{sentenceInfo.masked}”
                 </div>
               )}
             </div>

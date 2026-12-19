@@ -217,9 +217,11 @@ export const PrintSheetModal: React.FC<PrintSheetModalProps> = ({
                     {r.definition && (
                       <div className="text-xs text-[#1C2B1E] leading-snug">{r.definition}</div>
                     )}
-                    <div className="text-xs text-[#3D5241] italic leading-snug">
-                      “{mode === 'study' ? r.sentence : r.maskedSentence}”
-                    </div>
+                    {(mode === 'study' ? r.sentence : r.maskedSentence) && (
+                      <div className="text-xs text-[#3D5241] italic leading-snug">
+                        “{mode === 'study' ? r.sentence : r.maskedSentence}”
+                      </div>
+                    )}
                     {mode === 'study' && includeHistory && r.history && (
                       <div className="text-[11px] text-[#7C520A] leading-snug">
                         <strong>History:</strong> {r.history}

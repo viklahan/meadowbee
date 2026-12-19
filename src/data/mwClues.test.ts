@@ -1,15 +1,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractFromMw, stripMwMarkup } from './mwClues';
+import { buildMwAudioUrl, extractFromMw, stripMwMarkup } from './mwClues';
 
 // Synthetic fixtures in MW's JSON shape. Made-up words and text on purpose:
 // no Merriam-Webster content is committed to this public repo.
 const AT = '2026-12-17T00:00:00.000Z';
 const zorble = {
   meta: { id: 'zorble:1', stems: ['zorble', 'zorbles', 'zorbled'], offensive: false },
-  hwi: { hw: 'zor*ble', prs: [{ mw: 'ˈzȯr-bəl' }] },
+  hwi: { hw: 'zor*ble', prs: [{ mw: 'ˈzȯr-bəl', sound: { audio: 'zorble01' } }] },
   fl: 'verb',
-  def: [{ sseq: [[['sense', { sn: '1', dt: [['text', '{bc}to test a parser '], ['vis', [{ t: 'we {it}zorble{/it} daily' }]]] }]]] }],
+  def: [
+    {
+      sseq: [
+        [
+          [
+            'sense',
+            {
+              sn: '1',
+              dt: [
+                ['text', '{bc}to test a parser '],
+                ['vis', [{ t: 'We like to {it}zorble{/it} every single morning.' }]],
+              ],
+            },
+          ],
+        ],
+      ],
+    },
+  ],
   et: [['text', 'invented from {it}zor{/it} {ldquo}test{rdquo}']],
   shortdef: ['to test a parser'],
 };
@@ -29,8 +46,50 @@ test('headword match fills every field MW returns', () => {
   assert.equal(r.pronunciation, 'ˈzȯr-bəl');
   assert.equal(r.syllables, 'zor·ble');
   assert.equal(r.etymology, 'invented from zor “test”');
-  assert.equal(r.sentence, 'we zorble daily');
+  assert.equal(r.sentence, 'We like to zorble every single morning.');
+  assert.equal(r.audioUrl, 'https://media.merriam-webster.com/audio/prons/en/us/mp3/z/zorble01.mp3');
   assert.equal(r.ref, 'sd4');
+});
+
+test('buildMwAudioUrl follows official Merriam-Webster subdirectory rules', () => {
+  assert.equal(
+    buildMwAudioUrl('bix001'),
+    'https://media.merriam-webster.com/audio/prons/en/us/mp3/bix/bix001.mp3'
+  );
+  assert.equal(
+    buildMwAudioUrl('gg123'),
+    'https://media.merriam-webster.com/audio/prons/en/us/mp3/gg/gg123.mp3'
+  );
+  assert.equal(
+    buildMwAudioUrl('9lives01'),
+    'https://media.merriam-webster.com/audio/prons/en/us/mp3/number/9lives01.mp3'
+  );
+  assert.equal(buildMwAudioUrl(''), '');
+});
+
+test('short non-sentence fragments are rejected in favor of complete sentences', () => {
+  const multi = {
+    ...zorble,
+    def: [
+      {
+        sseq: [
+          [
+            [
+              'sense',
+              {
+                dt: [
+                  ['vis', [{ t: 'a {it}zorble{/it}' }, { t: 'The students will {it}zorble{/it} before recess.' }]],
+                ],
+              },
+            ],
+          ],
+        ],
+      },
+    ],
+  };
+  const r = extractFromMw('zorble', [multi], 'sd4', AT);
+  assert.ok('status' in r);
+  assert.equal(r.sentence, 'The students will zorble before recess.');
 });
 
 test('stem match keeps meaning but not pronunciation, syllables or sentence', () => {

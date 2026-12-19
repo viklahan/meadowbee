@@ -17,6 +17,7 @@ import type { KidRevisionItem, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { ASSETS, COMEBACK_MASTERY_BONUS } from '../data/badgesAndRanks';
 import { buildKidRevisionList, buildRevisionQueue } from '../utils/memoryTricks';
+import { formatNextReviewLabel, isWordDueForReview } from '../utils/spacedRepetition';
 import { speakWord } from '../utils/speechEngine';
 import { asmrAudio } from '../utils/asmrAudio';
 import { StorybookImage } from './MeadowArtwork';
@@ -61,11 +62,14 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
   const counts = useMemo(() => {
     let red = 0;
     let green = 0;
+    let dueToday = 0;
+    const nowMs = Date.now();
     for (const item of revisionItems) {
       if (item.isRed) red += 1;
       else green += 1;
+      if (isWordDueForReview(item.progress, nowMs)) dueToday += 1;
     }
-    return { red, green, total: revisionItems.length };
+    return { red, green, dueToday, total: revisionItems.length };
   }, [revisionItems]);
 
   const revisionQueue = useMemo(
@@ -184,12 +188,14 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
         <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
             <RotateCw className="w-3.5 h-3.5 text-[#E09114]" />
-            <span>Total Answered</span>
+            <span>Due Today</span>
           </div>
           <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
-            {counts.total}
+            {counts.dueToday}
           </div>
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-0.5">Saved on {activeChild.name}’s profile</div>
+          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-0.5">
+            Of {counts.total} total answered
+          </div>
         </div>
       </section>
 
@@ -365,7 +371,7 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
                               <button
                                 type="button"
                                 aria-label={`Pronounce ${item.entry.word}`}
-                                onClick={() => speakWord(item.entry.word)}
+                                onClick={() => speakWord(item.entry.word, { audioUrl: item.entry.audioUrl })}
                                 className="w-8 h-8 rounded-lg bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[#2A7D4F] dark:text-[#4ADE80] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] flex items-center justify-center cursor-pointer"
                               >
                                 <Volume2 className="w-4 h-4" />
@@ -373,7 +379,7 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
                             </Tooltip>
                           </div>
                           <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums mt-0.5">
-                            {item.sourceLabel} · {modeLabel} · {item.accuracyPct}% accuracy
+                            {item.sourceLabel} · {modeLabel} · {item.accuracyPct}% accuracy · {formatNextReviewLabel(item.progress)}
                           </div>
                         </div>
 

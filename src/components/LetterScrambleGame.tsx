@@ -9,7 +9,8 @@ import type {
 import { useFamily } from '../context/FamilyContext';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
-import { speakWord, stopSpeaking } from '../utils/speechEngine';
+import { getSpeechPreferences, speakWord, stopSpeaking } from '../utils/speechEngine';
+import { preloadWordAudio } from '../utils/liveDictionary';
 import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
@@ -19,7 +20,6 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
-import { PracticeSentenceTag } from './PracticeSentenceTag';
 
 interface TileItem {
   id: string;
@@ -96,9 +96,10 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
     setAttemptsOnWord(0);
     setLastWrongAttempt('');
     setFeedback({ kind: 'idle', message: '' });
-    speakWord(current.word);
+    preloadWordAudio(words.slice(index, index + 5), getSpeechPreferences().accent);
+    speakWord(current.word, { audioUrl: current.audioUrl });
     return () => stopSpeaking();
-  }, [current, completed]);
+  }, [current, completed, index, words]);
 
   const handlePickTile = useCallback(
     (tile: TileItem) => {
@@ -523,6 +524,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                 const enriched = current;
                 const h = formatWordHistory(enriched, { quizMode: false });
                 const s = getExampleSentence(enriched);
+                if (!h.hasHistory && !s.hasSentence) return null;
                 return (
                   <div className="mt-4 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] dark:text-[#C6E5D0] space-y-1">
                     {h.hasHistory && (
@@ -530,9 +532,11 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                         <strong>{h.heading}:</strong> {h.text}
                       </div>
                     )}
-                    <div>
-                      <strong>Sentence:</strong> “{s.raw}”<PracticeSentenceTag show={s.isFallback} />
-                    </div>
+                    {s.hasSentence && (
+                      <div>
+                        <strong>Sentence:</strong> “{s.raw}”
+                      </div>
+                    )}
                   </div>
                 );
               })()}

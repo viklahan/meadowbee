@@ -4,6 +4,7 @@ import { FEATURED_WORDS, type CuratedWordSeed } from './featuredWords';
 import { buildRawTierLists } from './lexiconRaw';
 import { enrichWordEntry } from './wordEnricher';
 import { spellingKey } from '../utils/spelling';
+import { isWordDueForReview } from '../utils/spacedRepetition';
 
 const featuredMap = new Map<string, CuratedWordSeed>();
 const featuredOne: string[] = [];
@@ -199,15 +200,58 @@ export function getTierCounts(): Record<BeeTier, number> {
   };
 }
 
+export interface WordBankCoverageStats {
+  total: number;
+  officialCount: number;
+  curatedCount: number;
+  byTier: Record<BeeTier, number>;
+  withDefinition: number;
+  withSentence: number;
+  withHistory: number;
+  withAudioUrl: number;
+}
+
+/** Exact live factual counts of words and verified clues currently loaded in WORD_BANK. */
+export function getWordBankCoverageStats(): WordBankCoverageStats {
+  let officialCount = 0;
+  let curatedCount = 0;
+  let withDefinition = 0;
+  let withSentence = 0;
+  let withHistory = 0;
+  let withAudioUrl = 0;
+
+  for (const w of WORD_BANK) {
+    if (w.contentSource === 'official') officialCount += 1;
+    else if (w.contentSource === 'curated') curatedCount += 1;
+    if (w.definition.trim()) withDefinition += 1;
+    if (w.sentence.trim()) withSentence += 1;
+    if (w.wordHistory.trim() || w.origin.trim()) withHistory += 1;
+    if (w.audioUrl?.trim()) withAudioUrl += 1;
+  }
+
+  return {
+    total: WORD_BANK.length,
+    officialCount,
+    curatedCount,
+    byTier: getTierCounts(),
+    withDefinition,
+    withSentence,
+    withHistory,
+    withAudioUrl,
+  };
+}
+
 /**
  * Deterministically builds a child's personalized Daily Word List:
  * 1. Parent-assigned focus words (highest priority)
- * 2. Spaced-repetition words currently in 'practicing' status
- * 3. Unseen words from the child's active Bee tier (starting from School Study List)
+ * 1b. Words already completed today (so the daily checklist stays stable)
+ * 2. Spaced-repetition words due for review today (overdue / missed first, active tier first)
+ * 3. Fresh unseen words from the child's active Bee tier
  */
 export function buildDailyWordList(
   child: ChildProfile,
-  progressMap: Record<string, WordProgress>
+  progressMap: Record<string, WordProgress>,
+  nowMs: number = Date.now()
 ): WordEntry[] {
   const goal = child.dailyGoal;
   const chosen: WordEntry[] = [];
@@ -233,18 +277,24 @@ export function buildDailyWordList(
     }
   }
 
-  // 2. Words needing review ('practicing' in active tier first, then any tier)
-  const practicingWords = Object.values(progressMap)
-    .filter((p) => p.status === 'practicing')
+  // 2. Spaced-repetition due words (missed / due-now first, active tier prioritized)
+  const dueWords = Object.values(progressMap)
+    .filter((p) => isWordDueForReview(p, nowMs))
     .sort((a, b) => {
+      const aRed = a.needsRevision || a.lastOutcome === 'wrong' ? 0 : 1;
+      const bRed = b.needsRevision || b.lastOutcome === 'wrong' ? 0 : 1;
+      if (aRed !== bRed) return aRed - bRed;
       const aTierMatch = a.tier === child.activeTier ? 0 : 1;
       const bTierMatch = b.tier === child.activeTier ? 0 : 1;
       if (aTierMatch !== bTierMatch) return aTierMatch - bTierMatch;
+      const aDue = a.nextReviewAtMs ?? a.updatedAtMs;
+      const bDue = b.nextReviewAtMs ?? b.updatedAtMs;
+      if (aDue !== bDue) return aDue - bDue;
       return a.correctCount / Math.max(1, a.attempts) - b.correctCount / Math.max(1, b.attempts);
     });
 
-  for (const p of practicingWords) {
-    if (chosen.length >= Math.min(goal, Math.ceil(goal * 0.5) + child.focusWordIds.length)) break;
+  for (const p of dueWords) {
+    if (chosen.length >= Math.min(goal, Math.ceil(goal * 0.6) + child.focusWordIds.length)) break;
     pushIfNew(byId.get(p.wordId));
   }
 

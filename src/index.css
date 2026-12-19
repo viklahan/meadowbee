@@ -60,6 +60,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Dyslexia-Friendly Reading Comfort Mode — wider letter/word spacing and generous line height */
+.reading-comfort body {
+  letter-spacing: 0.045em;
+  word-spacing: 0.16em;
+  line-height: 1.7;
+}
+
+.reading-comfort p,
+.reading-comfort li,
+.reading-comfort input,
+.reading-comfort textarea {
+  letter-spacing: 0.055em;
+  word-spacing: 0.18em;
+  line-height: 1.75;
+}
+
+.reading-comfort .font-display {
+  letter-spacing: 0.04em;
+}
+
 .text-balance {
   text-wrap: balance;
 }

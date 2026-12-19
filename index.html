@@ -41,6 +41,9 @@
             var m = document.querySelector('meta[name="theme-color"]');
             if (m) m.setAttribute('content', '#111A14');
           }
+          if (localStorage.getItem('meadowbee_reading_comfort_v1') === 'on') {
+            document.documentElement.classList.add('reading-comfort');
+          }
         } catch (e) {}
       })();
     </script>

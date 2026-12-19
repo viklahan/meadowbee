@@ -109,7 +109,10 @@ export function pickExample(candidates: string[], word: string): string {
   const exact = new RegExp(`(^|[^A-Za-z])${escapeRegExp(word)}([^A-Za-z]|$)`, 'i');
   const usable = candidates
     .map((c) => c.replace(/\s+/g, ' ').trim())
-    .filter((c) => c.length >= 12 && c.length <= 180)
+    .filter((c) => c.length >= 16 && c.length <= 180)
+    .filter((c) => c.split(/\s+/).filter(Boolean).length >= 4)
+    // Reject short bare noun phrases without end punctuation when fewer than 5 words
+    .filter((c) => /[.!?]["”']?$/.test(c) || c.split(/\s+/).filter(Boolean).length >= 5)
     // Usage notes and mentions of the word ("Note: The word X was held to mean…") aren't examples.
     .filter((c) => !/^(?:note|usage|see|for quotations)\b/i.test(c) && !/\bCitations:/.test(c) && !new RegExp(`\\bthe word ${escapeRegExp(word)}\\b`, 'i').test(c))
     .filter((c) => exact.test(c))

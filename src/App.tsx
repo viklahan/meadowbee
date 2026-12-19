@@ -42,6 +42,9 @@ import { MiniGamesHubView } from './components/MiniGamesHubView';
 import { FlashcardsGame } from './components/FlashcardsGame';
 import { LetterScrambleGame } from './components/LetterScrambleGame';
 import { VoiceSpellingBee } from './components/VoiceSpellingBee';
+import { PatternBuilderGame } from './components/PatternBuilderGame';
+import { MockBeeStage } from './components/MockBeeStage';
+import { FamilyBeeNight } from './components/FamilyBeeNight';
 import { BadgesView, type VaultSection } from './components/BadgesView';
 import { WordBankView } from './components/WordBankView';
 import { ParentGateModal } from './components/ParentGateModal';
@@ -109,6 +112,7 @@ const MeadowBeeShell: React.FC = () => {
   const [showHoneycombReview, setShowHoneycombReview] = useState(false);
   const [returnAfterGame, setReturnAfterGame] = useState<'daily' | 'map' | 'review'>('daily');
   const [activeGameMode, setActiveGameMode] = useState<PracticeMode | null>(null);
+  const [activeSpecialMode, setActiveSpecialMode] = useState<'pattern_builder' | 'mock_bee' | 'family_bee' | null>(null);
   const [activeGameWords, setActiveGameWords] = useState<WordEntry[]>([]);
   const [activeStage, setActiveStage] = useState<StageDefinition | null>(null);
   const [revisionRun, setRevisionRun] = useState<RevisionRunState | null>(null);
@@ -173,6 +177,7 @@ const MeadowBeeShell: React.FC = () => {
   const handleNavigate = (tab: NavTab) => {
     asmrAudio.playWoodTap(2);
     setActiveGameMode(null);
+    setActiveSpecialMode(null);
     setActiveStage(null);
     // Leaving the Parent Hub re-locks it, so a child can't wander back in unlocked.
     if (tab !== 'parent') setParentUnlocked(false);
@@ -192,6 +197,7 @@ const MeadowBeeShell: React.FC = () => {
   const handleOpenHoneycombReview = () => {
     asmrAudio.playHoneyPlop();
     setActiveGameMode(null);
+    setActiveSpecialMode(null);
     setActiveStage(null);
     setRevisionRun(null);
     setShowHoneycombReview(true);
@@ -282,6 +288,7 @@ const MeadowBeeShell: React.FC = () => {
   ) => {
     setActiveStage(null);
     setRevisionRun(null);
+    setActiveSpecialMode(null);
     setShowHoneycombReview(false);
     setReturnAfterGame(returnTo);
     setActiveGameWords(customWords && customWords.length > 0 ? customWords : defaultDailyWords);
@@ -290,9 +297,41 @@ const MeadowBeeShell: React.FC = () => {
     setActiveTab('games');
   };
 
+  const handleLaunchPatternBuilder = (words?: WordEntry[]) => {
+    setActiveStage(null);
+    setRevisionRun(null);
+    setActiveGameMode(null);
+    setShowHoneycombReview(false);
+    setActiveGameWords(words && words.length > 0 ? words : []);
+    setActiveSpecialMode('pattern_builder');
+    setGameRunKey((k) => k + 1);
+    setActiveTab('games');
+  };
+
+  const handleLaunchMockBee = () => {
+    setActiveStage(null);
+    setRevisionRun(null);
+    setActiveGameMode(null);
+    setShowHoneycombReview(false);
+    setActiveSpecialMode('mock_bee');
+    setGameRunKey((k) => k + 1);
+    setActiveTab('games');
+  };
+
+  const handleLaunchFamilyBee = () => {
+    setActiveStage(null);
+    setRevisionRun(null);
+    setActiveGameMode(null);
+    setShowHoneycombReview(false);
+    setActiveSpecialMode('family_bee');
+    setGameRunKey((k) => k + 1);
+    setActiveTab('games');
+  };
+
   const handleStartStage = (stage: StageDefinition, mode: PracticeMode, words: WordEntry[]) => {
     setActiveStage(stage);
     setRevisionRun(null);
+    setActiveSpecialMode(null);
     setShowHoneycombReview(false);
     setReturnAfterGame('map');
     setActiveGameWords(words);
@@ -306,6 +345,7 @@ const MeadowBeeShell: React.FC = () => {
     const nextStage = MEADOW_STAGES.find((s) => s.number === activeStage.number + 1);
     if (!nextStage) {
       setActiveGameMode(null);
+      setActiveSpecialMode(null);
       setActiveStage(null);
       setActiveTab('map');
       return;
@@ -320,9 +360,10 @@ const MeadowBeeShell: React.FC = () => {
   };
 
   const handleExitGame = () => {
-    const returnTab: NavTab = activeStage ? 'map' : 'daily';
+    const returnTab: NavTab = activeStage ? 'map' : activeSpecialMode ? 'games' : 'daily';
     const wasRevision = Boolean(revisionRun);
     setActiveGameMode(null);
+    setActiveSpecialMode(null);
     setActiveStage(null);
     setRevisionRun(null);
     if ((returnAfterGame === 'review' || wasRevision) && !activeStage) {
@@ -334,6 +375,7 @@ const MeadowBeeShell: React.FC = () => {
 
   const handleSwitchActiveGame = (mode: PracticeMode) => {
     setRevisionRun(null);
+    setActiveSpecialMode(null);
     setActiveGameMode(mode);
     setGameRunKey((k) => k + 1);
     if (!activeGameWords.length) {
@@ -505,8 +547,32 @@ const MeadowBeeShell: React.FC = () => {
           />
         )}
 
+        {activeSpecialMode === 'pattern_builder' && (
+          <PatternBuilderGame
+            key={`pb_${gameRunKey}`}
+            words={activeGameWords.length > 0 ? activeGameWords : undefined}
+            onBack={handleExitGame}
+            onSwitchMode={handleSwitchActiveGame}
+          />
+        )}
+
+        {activeSpecialMode === 'mock_bee' && (
+          <MockBeeStage
+            key={`mb_${gameRunKey}`}
+            onBack={handleExitGame}
+            onPracticeMissedWords={(missed) => handleStartGame('voice_bee', missed, 'daily')}
+          />
+        )}
+
+        {activeSpecialMode === 'family_bee' && (
+          <FamilyBeeNight
+            key={`fb_${gameRunKey}`}
+            onBack={handleExitGame}
+          />
+        )}
+
         {/* Guided 3-Bee-Round Revision: Between-Round Transition Card */}
-        {!activeGameMode && revisionRun && revisionRun.phase === 'between_rounds' && (
+        {!activeGameMode && !activeSpecialMode && revisionRun && revisionRun.phase === 'between_rounds' && (
           <div className="max-w-xl mx-auto bg-white dark:bg-[#18251C] border-2 border-[#E09114] dark:border-[#F5B82E] rounded-3xl p-7 sm:p-8 text-center space-y-6">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-[#C27A0A] dark:text-[#F5B82E] flex items-center justify-center">
               <RotateCw className="w-8 h-8" />
@@ -644,7 +710,7 @@ const MeadowBeeShell: React.FC = () => {
           </div>
         )}
 
-        {!activeGameMode && !revisionRun && showHoneycombReview && (
+        {!activeGameMode && !activeSpecialMode && !revisionRun && showHoneycombReview && (
           <HoneycombReviewView
             onLaunchPractice={(mode, words) => handleStartGame(mode, words, 'review')}
             onStartFullRevision={handleStartFullRevision}
@@ -655,7 +721,7 @@ const MeadowBeeShell: React.FC = () => {
           />
         )}
 
-        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'daily' && (
+        {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'daily' && (
           <DailyMeadowView
             onStartMode={handleStartGame}
             onOpenAccounts={() => setShowAccountsModal(true)}
@@ -664,26 +730,29 @@ const MeadowBeeShell: React.FC = () => {
           />
         )}
 
-        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'map' && (
+        {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'map' && (
           <MeadowMapView onStartStage={handleStartStage} />
         )}
 
-        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'games' && (
+        {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'games' && (
           <MiniGamesHubView
             onLaunchGame={handleStartGame}
+            onLaunchPatternBuilder={handleLaunchPatternBuilder}
+            onLaunchMockBee={handleLaunchMockBee}
+            onLaunchFamilyBee={handleLaunchFamilyBee}
             onOpenHoneycombReview={handleOpenHoneycombReview}
           />
         )}
 
-        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'badges' && (
+        {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'badges' && (
           <BadgesView key={`vault_${vaultOpenKey}`} initialSection={vaultInitialSection} />
         )}
 
-        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'wordbank' && (
+        {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'wordbank' && (
           <WordBankView onPracticeWord={handleStartGame} />
         )}
 
-        {!activeGameMode && !revisionRun && !showHoneycombReview && activeTab === 'parent' && (
+        {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'parent' && (
           <ParentHubView
             onReturnToKidMode={() => {
               setParentUnlocked(false);
@@ -842,6 +911,7 @@ const MeadowBeeShell: React.FC = () => {
             selectChild(childId);
             setParentUnlocked(false);
             setActiveGameMode(null);
+            setActiveSpecialMode(null);
             setActiveStage(null);
             setRevisionRun(null);
             setShowHoneycombReview(false);

@@ -1,25 +1,35 @@
 import React, { useEffect, useState } from 'react';
-import { Headphones, Volume2, X } from 'lucide-react';
+import { Eye, Headphones, Turtle, Volume2, X } from 'lucide-react';
 import {
   getAvailableEnglishVoices,
   getSpeechPreferences,
   setSpeechPreferences,
   speakWord,
   subscribeSpeechPreferences,
+  type AudioPlaybackSource,
   type SpeechAccent,
   type SpeechPreferences,
   type SpeechSpeed,
 } from '../utils/speechEngine';
+import { useTheme } from '../context/ThemeContext';
 import { asmrAudio } from '../utils/asmrAudio';
 
 interface VoiceSettingsModalProps {
   onClose: () => void;
 }
 
+const SOURCE_LABELS: Record<AudioPlaybackSource, string> = {
+  mw: 'Official Dictionary Studio Voice',
+  human: 'Studio Human Audio',
+  tts: 'Device Enhanced Voice',
+};
+
 export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ onClose }) => {
+  const { readingComfort, toggleReadingComfort } = useTheme();
   const [prefs, setPrefs] = useState<SpeechPreferences>(() => getSpeechPreferences());
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => getAvailableEnglishVoices());
-  const [testing, setTesting] = useState(false);
+  const [testingKind, setTestingKind] = useState<'none' | 'normal' | 'slow'>('none');
+  const [lastSource, setLastSource] = useState<AudioPlaybackSource | null>(null);
 
   useEffect(() => {
     const unsub = subscribeSpeechPreferences(() => setPrefs(getSpeechPreferences()));
@@ -41,11 +51,12 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ onClose 
     setPrefs(setSpeechPreferences(patch));
   };
 
-  const handleTest = () => {
-    asmrAudio.playHoneyPlop();
-    setTesting(true);
+  const handleTest = (slow: boolean) => {
+    setTestingKind(slow ? 'slow' : 'normal');
     speakWord('clover', {
-      onEnd: () => setTesting(false),
+      slow,
+      onSource: (kind) => setLastSource(kind),
+      onEnd: () => setTestingKind('none'),
     });
   };
 
@@ -58,7 +69,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ onClose 
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl space-y-5"
+        className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl max-w-md w-full max-h-[92vh] overflow-y-auto p-6 sm:p-7 shadow-2xl space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -71,10 +82,10 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ onClose 
                 id="voice-settings-title"
                 className="font-display text-xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]"
               >
-                Pronouncer Voice &amp; Speed
+                Voice, Audio &amp; Reading Comfort
               </h2>
               <p className="text-xs text-[#516354] dark:text-[#A9BBA8]">
-                Applies to Voice Bee, Flash Cards, Scramble &amp; Word Bank
+                Applies to Voice Bee, Mock Bee, Flash Cards, Scramble &amp; Word Bank
               </p>
             </div>
           </div>
@@ -92,16 +103,38 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ onClose 
         <label className="flex items-start justify-between gap-3 p-3.5 rounded-2xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] cursor-pointer">
           <div>
             <div className="text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
-              Real Human Pronunciation
+              Studio Human Pronunciation
             </div>
             <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5 leading-snug">
-              Plays studio dictionary recordings when available, and seamlessly uses your device voice for Slow mode or offline words.
+              Preloads real human studio recordings for crisp first-listen clarity — even in Slow &amp; Clear mode (pitch-preserved 0.78×).
             </p>
           </div>
           <input
             type="checkbox"
             checked={prefs.preferHumanAudio}
             onChange={(e) => update({ preferHumanAudio: e.target.checked })}
+            className="mt-1 w-5 h-5 accent-[#2A7D4F] cursor-pointer shrink-0"
+          />
+        </label>
+
+        {/* Dyslexia-Friendly Reading Comfort Toggle */}
+        <label className="flex items-start justify-between gap-3 p-3.5 rounded-2xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] cursor-pointer">
+          <div>
+            <div className="text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0] flex items-center gap-1.5">
+              <Eye className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
+              <span>Reading Comfort Mode</span>
+            </div>
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5 leading-snug">
+              Dyslexia-friendly wider letter spacing, generous word spacing, and airy line height across Day &amp; Night modes.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={readingComfort}
+            onChange={() => {
+              asmrAudio.playWoodTap(4);
+              toggleReadingComfort();
+            }}
             className="mt-1 w-5 h-5 accent-[#2A7D4F] cursor-pointer shrink-0"
           />
         </label>
@@ -177,7 +210,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ onClose 
               htmlFor="meadowbee-voice-select"
               className="block text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]"
             >
-              Device Voice (for sentences &amp; Slow mode)
+              Fallback Device Voice (for sentences &amp; offline words)
             </label>
             <select
               id="meadowbee-voice-select"
@@ -185,7 +218,7 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ onClose 
               onChange={(e) => update({ voiceName: e.target.value })}
               className="w-full px-3 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm text-[#1C2B1E] dark:text-[#F2F7F0]"
             >
-              <option value="">Automatic ({prefs.accent === 'uk' ? 'UK' : 'US'} Warm Voice)</option>
+              <option value="">Automatic ({prefs.accent === 'uk' ? 'UK' : 'US'} Best Neural Voice)</option>
               {voices.map((v) => (
                 <option key={`${v.name}_${v.lang}`} value={v.name}>
                   {v.name} ({v.lang})
@@ -195,22 +228,41 @@ export const VoiceSettingsModal: React.FC<VoiceSettingsModalProps> = ({ onClose 
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#DCE5D5] dark:border-[#2D4234]">
-          <button
-            type="button"
-            onClick={handleTest}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-[#9A5B06] dark:text-[#F5B82E] text-xs font-bold hover:bg-[#FCEBBF] dark:hover:bg-[#3A2E18] cursor-pointer"
-          >
-            <Volume2 className="w-4 h-4" />
-            <span>{testing ? 'Speaking “clover”…' : 'Test Voice (“clover”)'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-[#2A7D4F] text-white text-xs font-bold hover:bg-[#226640] cursor-pointer"
-          >
-            Done
-          </button>
+        {/* Live Audio Clarity Test Bar */}
+        <div className="space-y-2.5 pt-2 border-t border-[#DCE5D5] dark:border-[#2D4234]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleTest(false)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-[#9A5B06] dark:text-[#F5B82E] text-xs font-bold hover:bg-[#FCEBBF] dark:hover:bg-[#3A2E18] cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4" />
+                <span>{testingKind === 'normal' ? 'Speaking…' : 'Test Normal'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTest(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] text-xs font-semibold hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer"
+              >
+                <Turtle className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                <span>{testingKind === 'slow' ? 'Slow…' : 'Test Slow'}</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2.5 rounded-xl bg-[#2A7D4F] text-white text-xs font-bold hover:bg-[#226640] cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+          {lastSource && (
+            <p className="text-[11px] font-medium text-[#516354] dark:text-[#A9BBA8]">
+              Last test played via:{' '}
+              <strong className="text-[#2A7D4F] dark:text-[#4ADE80]">{SOURCE_LABELS[lastSource]}</strong>
+            </p>
+          )}
         </div>
       </div>
     </div>

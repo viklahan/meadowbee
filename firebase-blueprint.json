@@ -229,6 +229,9 @@
           "type": "string",
           "enum": ["flashcards", "scramble", "voice_bee"]
         },
+        "nextReviewAtMs": {
+          "type": "integer"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -469,6 +472,49 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "WordOfDay": {
+      "title": "WordOfDay",
+      "description": "Shared daily Family Word of the Day attempt state synced across family devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "wordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "results": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dateKey",
+        "wordId",
+        "results",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -499,6 +545,10 @@
     "/users/{parentId}/customWordLists/{listId}": {
       "schema": { "$ref": "#/entities/CustomWordList" },
       "description": "Custom weekly school spelling lists created by parents"
+    },
+    "/users/{parentId}/wordOfDay/{dateKey}": {
+      "schema": { "$ref": "#/entities/WordOfDay" },
+      "description": "Cross-device synced Family Word of the Day results for a given date"
     }
   }
 }

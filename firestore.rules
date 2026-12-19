@@ -110,7 +110,7 @@ service cloud.firestore {
           'ownerId', 'childId', 'wordId', 'word', 'tier',
           'attempts', 'correctCount', 'streak', 'status',
           'lastAnswer', 'lastWrongAnswer', 'lastOutcome', 'needsRevision', 'lastMode',
-          'createdAt', 'updatedAt'
+          'nextReviewAtMs', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == parentId && data.ownerId == request.auth.uid
         && data.childId is string && data.childId == childId
@@ -126,6 +126,7 @@ service cloud.firestore {
         && (!('lastOutcome' in data) || (data.lastOutcome is string && data.lastOutcome in ['correct', 'wrong']))
         && (!('needsRevision' in data) || data.needsRevision is bool)
         && (!('lastMode' in data) || (data.lastMode is string && data.lastMode in ['flashcards', 'scramble', 'voice_bee']))
+        && (!('nextReviewAtMs' in data) || (data.nextReviewAtMs is int && data.nextReviewAtMs >= 0 && data.nextReviewAtMs <= 9999999999999))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -210,6 +211,22 @@ service cloud.firestore {
         && data.words is list && data.words.size() >= 1 && data.words.size() <= 100
         && data.words[0] is map
         && data.words[0].word is string && data.words[0].word.size() >= 1 && data.words[0].word.size() <= 48
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: WordOfDay
+    function isValidWordOfDay(data, parentId, dateKey) {
+      return data.keys().hasAll([
+          'ownerId', 'dateKey', 'wordId', 'results', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'dateKey', 'wordId', 'results', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == parentId && data.ownerId == request.auth.uid
+        && data.dateKey is string && data.dateKey == dateKey && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.wordId is string && data.wordId.size() >= 1 && data.wordId.size() <= 80
+        && data.results is map && data.results.size() <= 20
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -325,6 +342,33 @@ service cloud.firestore {
         allow delete: if isOwner(parentId) && isValidId(parentId) && isValidId(listId);
       }
 
+      // Cross-Device Synced Family Word of the Day Subcollection
+      match /wordOfDay/{dateKey} {
+        allow get: if isOwner(parentId) && isValidId(parentId) && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+        allow list: if false;
+
+        allow create: if isOwner(parentId)
+          && isValidId(parentId)
+          && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && isValidWordOfDay(incoming(), parentId, dateKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(parentId));
+
+        allow update: if isOwner(parentId)
+          && isValidId(parentId)
+          && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && isValidWordOfDay(incoming(), parentId, dateKey)
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateKey == existing().dateKey
+          && incoming().wordId == existing().wordId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['results', 'updatedAt']);
+
+        allow delete: if isOwner(parentId) && isValidId(parentId) && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      }
+
       // Child Profiles Subcollection
       match /children/{childId} {
         allow get: if isOwner(parentId) && isValidId(parentId) && isValidId(childId);
@@ -393,11 +437,11 @@ service cloud.firestore {
             && incoming().updatedAt == request.time
             && exists(/databases/$(database)/documents/users/$(parentId)/children/$(childId))
             && (
-              // Action: Record word spelling attempt outcome & revision answer history
+              // Action: Record word spelling attempt outcome, spaced review schedule & revision answer history
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'attempts', 'correctCount', 'streak', 'status',
                 'lastAnswer', 'lastWrongAnswer', 'lastOutcome', 'needsRevision', 'lastMode',
-                'updatedAt'
+                'nextReviewAtMs', 'updatedAt'
               ])
             );
 

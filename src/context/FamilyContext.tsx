@@ -17,6 +17,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -56,6 +57,13 @@ import {
 } from '../data/stagesAndGifts';
 import { asmrAudio } from '../utils/asmrAudio';
 import { isValidParentPin, type FamilyLoadStatus } from './familySetup';
+import { computeNextReviewAtMs } from '../utils/spacedRepetition';
+import {
+  loadWordOfDayState,
+  saveWordOfDayAttempt,
+  type WordOfDayChildAttempt,
+  type WordOfDayState,
+} from '../utils/wordOfTheDay';
 
 const LOCAL_STORAGE_KEY = 'meadowbee_family_v1';
 
@@ -344,6 +352,14 @@ interface FamilyContextValue {
     }
   ) => Promise<void>;
   deleteCustomWordList: (listId: string) => Promise<void>;
+  /** Today's cloud-synced Family Word of the Day state (merged with local offline cache) */
+  wordOfDayState: WordOfDayState | null;
+  /** Saves a sibling's Family Word of the Day attempt locally & to Firestore */
+  recordWordOfDayAttempt: (params: {
+    dateKey: string;
+    wordId: string;
+    attempt: WordOfDayChildAttempt;
+  }) => Promise<WordOfDayState>;
 }
 
 /** Firebase auth error codes → words a parent can act on. */
@@ -598,6 +614,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               ...(typeof d.needsRevision === 'boolean' ? { needsRevision: d.needsRevision } : {}),
               ...(d.lastMode === 'flashcards' || d.lastMode === 'scramble' || d.lastMode === 'voice_bee'
                 ? { lastMode: d.lastMode }
+                : {}),
+              ...(typeof d.nextReviewAtMs === 'number' && Number.isFinite(d.nextReviewAtMs)
+                ? { nextReviewAtMs: Math.max(0, Math.round(d.nextReviewAtMs)) }
                 : {}),
             };
           });
@@ -1277,6 +1296,9 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               nextStatus === 'mastered'))
       );
 
+      const nowMs = Date.now();
+      const nextReviewAtMs = computeNextReviewAtMs(nowMs, params.correct, nextWordStreak, params.firstTry);
+
       const updatedWp: WordProgress = {
         wordId: params.entry.id,
         word: params.entry.word,
@@ -1285,12 +1307,13 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         correctCount: nextCorrect,
         streak: nextWordStreak,
         status: nextStatus,
-        updatedAtMs: Date.now(),
+        updatedAtMs: nowMs,
         lastAnswer: nextLastAnswer,
         lastWrongAnswer: nextLastWrongAnswer,
         lastOutcome: nextLastOutcome,
         needsRevision: nextNeedsRevision,
         lastMode: params.mode,
+        nextReviewAtMs,
       };
 
       const award: PointAwardBreakdown = params.correct
@@ -1390,6 +1413,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               lastOutcome: updatedWp.lastOutcome || 'correct',
               needsRevision: Boolean(updatedWp.needsRevision),
               lastMode: updatedWp.lastMode || params.mode,
+              nextReviewAtMs: updatedWp.nextReviewAtMs ?? nowMs,
               updatedAt: serverTimestamp(),
             });
           } else {
@@ -1408,6 +1432,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               lastOutcome: updatedWp.lastOutcome || 'correct',
               needsRevision: Boolean(updatedWp.needsRevision),
               lastMode: updatedWp.lastMode || params.mode,
+              nextReviewAtMs: updatedWp.nextReviewAtMs ?? nowMs,
               createdAt: serverTimestamp(),
               updatedAt: serverTimestamp(),
             });
@@ -2007,6 +2032,119 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [user]
   );
 
+  const [wordOfDayState, setWordOfDayState] = useState<WordOfDayState | null>(null);
+
+  useEffect(() => {
+    const todayKey = getTodayDateKey();
+    if (!user || !emailVerified || !hasParentProfile) {
+      setWordOfDayState(null);
+      return;
+    }
+    const wotdRef = doc(db, 'users', user.uid, 'wordOfDay', todayKey);
+    const unsub = onSnapshot(
+      wotdRef,
+      (snap) => {
+        if (!snap.exists()) {
+          setWordOfDayState(null);
+          return;
+        }
+        const d = snap.data();
+        const rawResults = d.results && typeof d.results === 'object' ? (d.results as Record<string, unknown>) : {};
+        const parsedResults: Record<string, WordOfDayChildAttempt> = {};
+        for (const [cid, val] of Object.entries(rawResults)) {
+          if (!val || typeof val !== 'object') continue;
+          const v = val as Record<string, unknown>;
+          parsedResults[cid] = {
+            childId: String(v.childId || cid).slice(0, 64),
+            childName: String(v.childName || 'Speller').slice(0, 40),
+            avatarId: String(v.avatarId || 'zinnia').slice(0, 32),
+            solved: Boolean(v.solved),
+            attempts: Math.max(0, Number(v.attempts || 0)),
+            lastAnswer: String(v.lastAnswer || '').slice(0, 64),
+            completedAtMs: Number(v.completedAtMs || Date.now()),
+          };
+        }
+        const cloudState: WordOfDayState = {
+          dateKey: String(d.dateKey || todayKey),
+          wordId: String(d.wordId || ''),
+          results: parsedResults,
+        };
+        setWordOfDayState(cloudState);
+      },
+      () => {
+        // Silently stay on local cache when offline or before rules deploy
+      }
+    );
+    return () => unsub();
+  }, [user, emailVerified, hasParentProfile]);
+
+  const recordWordOfDayAttempt = useCallback(
+    async (params: {
+      dateKey: string;
+      wordId: string;
+      attempt: WordOfDayChildAttempt;
+    }): Promise<WordOfDayState> => {
+      const familyKey = user?.uid || 'local';
+      const localUpdated = saveWordOfDayAttempt(familyKey, params.dateKey, params.wordId, params.attempt);
+      const mergedResults: Record<string, WordOfDayChildAttempt> = {
+        ...(wordOfDayState && wordOfDayState.dateKey === params.dateKey && wordOfDayState.wordId === params.wordId
+          ? wordOfDayState.results
+          : {}),
+        ...localUpdated.results,
+        [params.attempt.childId]: {
+          childId: params.attempt.childId.slice(0, 64),
+          childName: params.attempt.childName.slice(0, 40),
+          avatarId: params.attempt.avatarId.slice(0, 32),
+          solved: Boolean(params.attempt.solved),
+          attempts: Math.max(1, Math.min(100, Math.round(params.attempt.attempts))),
+          lastAnswer: params.attempt.lastAnswer.slice(0, 64),
+          completedAtMs: Math.max(0, Math.round(params.attempt.completedAtMs)),
+        },
+      };
+      const nextState: WordOfDayState = {
+        dateKey: params.dateKey,
+        wordId: params.wordId,
+        results: mergedResults,
+      };
+      setWordOfDayState(nextState);
+
+      if (user && emailVerified && hasParentProfile) {
+        const path = `users/${user.uid}/wordOfDay/${params.dateKey}`;
+        const wotdRef = doc(db, 'users', user.uid, 'wordOfDay', params.dateKey);
+        syncToCloud(OperationType.WRITE, path, async () => {
+          const snap = await getDoc(wotdRef);
+          if (snap.exists()) {
+            const existingResults =
+              snap.data()?.results && typeof snap.data()?.results === 'object'
+                ? (snap.data()?.results as Record<string, WordOfDayChildAttempt>)
+                : {};
+            await updateDoc(wotdRef, {
+              results: {
+                ...existingResults,
+                [params.attempt.childId]: mergedResults[params.attempt.childId],
+              },
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            await setDoc(wotdRef, {
+              ownerId: user.uid,
+              dateKey: params.dateKey,
+              wordId: params.wordId.slice(0, 80),
+              results: mergedResults,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        });
+      }
+
+      // Refresh local cache with merged state
+      loadWordOfDayState(familyKey, params.dateKey, params.wordId);
+      return nextState;
+    },
+    [user, emailVerified, hasParentProfile, wordOfDayState, syncToCloud]
+  );
+
   const dismissBadgeUnlock = useCallback(() => {
     setRecentBadgeUnlock(null);
   }, []);
@@ -2063,6 +2201,8 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     addCustomWordList,
     updateCustomWordList,
     deleteCustomWordList,
+    wordOfDayState,
+    recordWordOfDayAttempt,
   };
 
   return <FamilyContext.Provider value={value}>{children}</FamilyContext.Provider>;

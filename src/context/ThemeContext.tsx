@@ -5,6 +5,7 @@ export type ResolvedTheme = 'day' | 'night';
 export type DayPeriod = 'morning' | 'sunny' | 'dusk';
 
 const STORAGE_KEY = 'meadowbee_theme_v1';
+const READING_COMFORT_KEY = 'meadowbee_reading_comfort_v1';
 const DAY_META_COLOR = '#FBFDF7';
 const NIGHT_META_COLOR = '#111A14';
 
@@ -37,6 +38,15 @@ function readStoredPreference(): ThemePreference {
   return 'auto';
 }
 
+function readStoredReadingComfort(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(READING_COMFORT_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
 function applyThemeToDocument(theme: ResolvedTheme): void {
   if (typeof document === 'undefined') return;
   const isNight = theme === 'night';
@@ -47,22 +57,31 @@ function applyThemeToDocument(theme: ResolvedTheme): void {
   }
 }
 
+function applyReadingComfortToDocument(enabled: boolean): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('reading-comfort', enabled);
+}
+
 interface ThemeContextValue {
   preference: ThemePreference;
   theme: ResolvedTheme;
   isNight: boolean;
   dayPeriod: DayPeriod;
   periodLabel: string;
+  readingComfort: boolean;
   setPreference: (next: ThemePreference) => void;
   toggleDayNight: () => void;
   cyclePreference: () => void;
   resetToAuto: () => void;
+  setReadingComfort: (enabled: boolean) => void;
+  toggleReadingComfort: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference);
+  const [readingComfort, setReadingComfortState] = useState<boolean>(readStoredReadingComfort);
   const [currentHour, setCurrentHour] = useState<number>(() => new Date().getHours());
 
   const theme = useMemo(
@@ -76,6 +95,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
+
+  useEffect(() => {
+    applyReadingComfortToDocument(readingComfort);
+  }, [readingComfort]);
 
   // Keep local-time automatic switching live across sunrise (6:00) and nightfall (19:00)
   useEffect(() => {
@@ -143,6 +166,27 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setPreference('auto');
   }, [setPreference]);
 
+  const setReadingComfort = useCallback((enabled: boolean) => {
+    setReadingComfortState(enabled);
+    try {
+      window.localStorage.setItem(READING_COMFORT_KEY, enabled ? 'on' : 'off');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const toggleReadingComfort = useCallback(() => {
+    setReadingComfortState((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(READING_COMFORT_KEY, next ? 'on' : 'off');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
   const value = useMemo<ThemeContextValue>(
     () => ({
       preference,
@@ -150,12 +194,28 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       isNight,
       dayPeriod,
       periodLabel,
+      readingComfort,
       setPreference,
       toggleDayNight,
       cyclePreference,
       resetToAuto,
+      setReadingComfort,
+      toggleReadingComfort,
     }),
-    [preference, theme, isNight, dayPeriod, periodLabel, setPreference, toggleDayNight, cyclePreference, resetToAuto]
+    [
+      preference,
+      theme,
+      isNight,
+      dayPeriod,
+      periodLabel,
+      readingComfort,
+      setPreference,
+      toggleDayNight,
+      cyclePreference,
+      resetToAuto,
+      setReadingComfort,
+      toggleReadingComfort,
+    ]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -174,10 +234,13 @@ export function useTheme(): ThemeContextValue {
       isNight: fallbackTheme === 'night',
       dayPeriod: fallbackPeriod,
       periodLabel: getPeriodLabel(fallbackTheme, fallbackPeriod),
+      readingComfort: false,
       setPreference: () => {},
       toggleDayNight: () => {},
       cyclePreference: () => {},
       resetToAuto: () => {},
+      setReadingComfort: () => {},
+      toggleReadingComfort: () => {},
     };
   }
   return ctx;

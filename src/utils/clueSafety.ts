@@ -339,16 +339,6 @@ export function formatWordHistory(
   };
 }
 
-function cleanDefinitionClause(definition: string, word: string, alternates?: string[]): string {
-  const trimmed = definition.trim().replace(/[.!?]+$/, '');
-  if (!trimmed) return '';
-  // Avoid leaking the spelling inside the definition clause itself
-  const safe = maskSpellingLeak(trimmed, word, alternates);
-  if (safe.includes('______')) return '';
-  if (sharesRoot(safe, word)) return '';
-  return safe.charAt(0).toLowerCase() + safe.slice(1);
-}
-
 /**
  * True when the definition contains a word starting with the same 5+ letters as the target
  * ("quonkingly" → "in a quonking manner"): reading it out would hint at the spelling.
@@ -360,11 +350,12 @@ export function sharesRoot(definition: string, word: string): boolean {
 }
 
 /**
- * Returns a natural, speakable example sentence for every word — using the curated or
- * dictionary sentence when available, and building a clean contextual pronouncer sentence
- * from the word's part of speech and meaning when the dictionary didn't supply one.
+ * Returns the word's real curated or dictionary example sentence when available.
+ * Strict zero-fabrication rule: never invents template/fallback sentences when the
+ * dictionaries did not supply a real sentence (`hasSentence: false`).
  */
 export function getExampleSentence(entry: WordEntry): {
+  hasSentence: boolean;
   raw: string;
   masked: string;
   isFallback: boolean;
@@ -372,46 +363,17 @@ export function getExampleSentence(entry: WordEntry): {
   const existing = entry.sentence.trim();
   if (existing) {
     return {
+      hasSentence: true,
       raw: existing,
       masked: maskSpellingLeak(existing, entry.word, entry.alternateSpellings),
       isFallback: false,
     };
   }
 
-  const w = entry.word.trim();
-  const pos = entry.partOfSpeech.trim().toLowerCase();
-  const def = cleanDefinitionClause(entry.definition, w, entry.alternateSpellings);
-
-  // Names of places, people and things ("Zibbetville") read wrong in the noun template.
-  const isName = /^[A-Z]/.test(w);
-
-  let raw: string;
-  if (def) {
-    if (isName) {
-      raw = `We read that ${w} is ${def}.`;
-    } else if (pos.includes('adverb')) {
-      raw = `Can you use ${w} in a sentence? It means ${def}.`;
-    } else if (pos.includes('adjective')) {
-      raw = `The narrator described it as ${w}, meaning ${def}.`;
-    } else if (pos.includes('verb')) {
-      const looksInflected = /(?:ed|ing|s)$/i.test(w);
-      if (looksInflected) {
-        raw = `In the chapter, the word ${w} is used to mean ${def}.`;
-      } else {
-        raw = `In the story, they decided to ${w}, which means ${def}.`;
-      }
-    } else if (pos.includes('noun')) {
-      raw = `In our reading, we learned about the ${w}, which means ${def}.`;
-    } else {
-      raw = `In class today, we used the word ${w}, meaning ${def}.`;
-    }
-  } else {
-    raw = `Listen closely for the word in this sentence: Please spell ${w} carefully.`;
-  }
-
   return {
-    raw,
-    masked: maskSpellingLeak(raw, w, entry.alternateSpellings),
-    isFallback: true,
+    hasSentence: false,
+    raw: '',
+    masked: '',
+    isFallback: false,
   };
 }

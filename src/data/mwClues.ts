@@ -37,6 +37,8 @@ export interface MwFilled {
   /** MW etymology as plain text; shown as the word history. */
   etymology: string;
   sentence: string;
+  /** Official Merriam-Webster studio pronunciation MP3 URL (headword matches only). */
+  audioUrl?: string;
 }
 
 export interface MwBlocked {
@@ -62,13 +64,37 @@ export interface MwCluesFile {
 
 interface MwEntry {
   meta?: { id?: string; stems?: string[]; offensive?: boolean };
-  hwi?: { hw?: string; prs?: { mw?: string }[] };
+  hwi?: { hw?: string; prs?: { mw?: string; sound?: { audio?: string } }[] };
   ins?: { if?: string }[];
   uros?: { ure?: string }[];
   fl?: string;
   def?: { sseq?: unknown[] }[];
   et?: unknown[];
   shortdef?: string[];
+}
+
+/**
+ * Builds Merriam-Webster's official studio MP3 URL from `hwi.prs[].sound.audio`.
+ * Subdirectory rules per MW API documentation:
+ *  - starts with "bix" -> "bix"
+ *  - starts with "gg"  -> "gg"
+ *  - starts with digit or punctuation -> "number"
+ *  - otherwise -> first character
+ */
+export function buildMwAudioUrl(soundAudio: string): string {
+  const clean = soundAudio.trim();
+  if (!clean || !/^[a-zA-Z0-9_-]+$/.test(clean)) return '';
+  let subdir: string;
+  if (clean.startsWith('bix')) {
+    subdir = 'bix';
+  } else if (clean.startsWith('gg')) {
+    subdir = 'gg';
+  } else if (/^[^a-zA-Z]/.test(clean)) {
+    subdir = 'number';
+  } else {
+    subdir = clean[0].toLowerCase();
+  }
+  return `https://media.merriam-webster.com/audio/prons/en/us/mp3/${subdir}/${clean}.mp3`;
 }
 
 /** Turns MW running-text markup into plain text. */
@@ -88,8 +114,8 @@ export function stripMwMarkup(text: string): string {
 
 const norm = (s: string) => s.replace(/\*/g, '').trim().toLowerCase();
 
-function firstVis(entry: MwEntry): string {
-  // def[].sseq is nested arrays; walk it and return the first "vis" example text.
+function collectAllVis(entry: MwEntry): string[] {
+  const results: string[] = [];
   const stack: unknown[] = [...(entry.def ?? []).map((d) => d.sseq ?? [])];
   while (stack.length) {
     const node = stack.shift();
@@ -98,12 +124,42 @@ function firstVis(entry: MwEntry): string {
       continue;
     }
     if (node[0] === 'vis' && Array.isArray(node[1])) {
-      const t = (node[1] as { t?: string }[])[0]?.t;
-      if (t) return stripMwMarkup(t);
+      for (const item of node[1] as { t?: string }[]) {
+        if (item?.t) {
+          const cleaned = stripMwMarkup(item.t);
+          if (cleaned) results.push(cleaned);
+        }
+      }
+      continue;
     }
     stack.unshift(...node);
   }
-  return '';
+  return results;
+}
+
+function looksLikeCompleteSentence(text: string): boolean {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length < 4 || text.length < 16 || text.length > 220) return false;
+  // Reject bare dictionary noun-phrase fragments unless they read like a full clause
+  if (/^[A-Z“"']/.test(text) && /[.!?]["”']?$/.test(text)) return true;
+  // Accept verb-driven clauses of 5+ words (MW School/Elementary often omits final period on short clauses)
+  return words.length >= 5 && /[a-z]/.test(text);
+}
+
+function pickBestVis(entry: MwEntry, word: string): string {
+  const all = collectAllVis(entry).filter((s) => containsWordOrInflection(s, word) && looksLikeCompleteSentence(s));
+  if (all.length === 0) return '';
+  // Prefer: (1) full sentence with capital start + terminal punctuation, (2) exact word match, (3) natural length
+  all.sort((a, b) => {
+    const fullA = /^[A-Z“"']/.test(a) && /[.!?]["”']?$/.test(a) ? 0 : 1;
+    const fullB = /^[A-Z“"']/.test(b) && /[.!?]["”']?$/.test(b) ? 0 : 1;
+    if (fullA !== fullB) return fullA - fullB;
+    const exactA = containsWord(a, word) ? 0 : 1;
+    const exactB = containsWord(b, word) ? 0 : 1;
+    if (exactA !== exactB) return exactA - exactB;
+    return a.length - b.length;
+  });
+  return all[0];
 }
 
 function etymology(entry: MwEntry): string {
@@ -116,6 +172,13 @@ function etymology(entry: MwEntry): string {
 function containsWord(sentence: string, word: string): boolean {
   const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(^|[^\\p{L}])${esc}([^\\p{L}]|$)`, 'iu').test(sentence);
+}
+
+function containsWordOrInflection(sentence: string, word: string): boolean {
+  if (containsWord(sentence, word)) return true;
+  const w = word.trim();
+  const esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^\\p{L}])${esc}(?:['’]s|s|es|ed|ing|d)([^\\p{L}]|$)`, 'iu').test(sentence);
 }
 
 /**
@@ -169,10 +232,13 @@ export function extractFromMw(
   }
 
   const isHead = matchType === 'headword';
-  const prs = primary.hwi?.prs?.[0]?.mw?.trim() ?? '';
+  const prsEntry = primary.hwi?.prs?.find((p) => p.mw?.trim()) ?? primary.hwi?.prs?.[0];
+  const prs = prsEntry?.mw?.trim() ?? '';
   // MW abbreviates repeated pronunciations ("-ˈlish-nəst"); a fragment is not a pronunciation.
   const pronunciation = isHead && prs && !prs.startsWith('-') && !prs.endsWith('-') ? prs : '';
-  const vis = isHead ? firstVis(primary) : '';
+  const soundId = isHead ? primary.hwi?.prs?.find((p) => p.sound?.audio)?.sound?.audio ?? '' : '';
+  const audioUrl = soundId ? buildMwAudioUrl(soundId) : '';
+  const sentence = isHead ? pickBestVis(primary, word) : '';
 
   return {
     status: 'filled',
@@ -186,6 +252,7 @@ export function extractFromMw(
     syllables: isHead && (primary.hwi?.hw ?? '').includes('*') ? (primary.hwi!.hw as string).replace(/\*/g, '·') : '',
     definition,
     etymology: etymology(primary),
-    sentence: vis && containsWord(vis, word) ? vis : '',
+    sentence,
+    ...(audioUrl ? { audioUrl } : {}),
   };
 }

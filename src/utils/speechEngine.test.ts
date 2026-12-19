@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSpokenSpelling } from './speechEngine.ts';
+import { parseSpokenSpelling, rankEnglishVoice } from './speechEngine.ts';
 
 // Spelled-out input that MUST keep passing no matter how strict the whole-word rule gets.
 const spelled: Array<[transcript: string, target: string]> = [
@@ -28,4 +28,15 @@ test('wrong spelling stays wrong', () => {
 test('empty / punctuation-only transcript parses to empty', () => {
   assert.equal(parseSpokenSpelling('', 'clover'), '');
   assert.equal(parseSpokenSpelling('...', 'clover'), '');
+});
+
+test('rankEnglishVoice prefers Neural / Natural / Enhanced voices over novelty or robotic voices', () => {
+  const mkVoice = (name: string, lang = 'en-US') => ({ name, lang }) as SpeechSynthesisVoice;
+  const neural = rankEnglishVoice(mkVoice('Microsoft Aria Online (Natural) - English (United States)'), 'us');
+  const siriEnhanced = rankEnglishVoice(mkVoice('Samantha (Enhanced)'), 'us');
+  const legacyDesktop = rankEnglishVoice(mkVoice('Microsoft David Desktop'), 'us');
+  const novelty = rankEnglishVoice(mkVoice('Zarvox'), 'us');
+  assert.ok(neural > legacyDesktop);
+  assert.ok(siriEnhanced > legacyDesktop);
+  assert.ok(legacyDesktop > novelty);
 });

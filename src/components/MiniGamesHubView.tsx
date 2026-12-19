@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Layers, Mic, Puzzle, Sparkles, Volume2 } from 'lucide-react';
+import { BookOpen, Layers, Mic, Puzzle, Shapes, Sparkles, Trophy, Users, Volume2 } from 'lucide-react';
 import type { BeeTier, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { buildDailyWordList, WORD_BANK_BY_TIER } from '../data/wordBank';
@@ -18,11 +18,17 @@ import { Tooltip } from './Tooltip';
 import { useWordBank } from '../hooks/useWordBank';
 interface MiniGamesHubViewProps {
   onLaunchGame: (mode: PracticeMode, words: WordEntry[]) => void;
+  onLaunchPatternBuilder: (words?: WordEntry[]) => void;
+  onLaunchMockBee: () => void;
+  onLaunchFamilyBee: () => void;
   onOpenHoneycombReview: () => void;
 }
 
 export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
   onLaunchGame,
+  onLaunchPatternBuilder,
+  onLaunchMockBee,
+  onLaunchFamilyBee,
   onOpenHoneycombReview,
 }) => {
   const { activeChild, progressMap, customWordLists, settings, toggleSound } = useFamily();
@@ -244,8 +250,8 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
         </button>
       </div>
 
-      {/* 3 Mini-Game Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      {/* 4 Core Mini-Game Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {games.map((g) => (
           <div
             key={g.mode}
@@ -283,7 +289,106 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
             </div>
           </div>
         ))}
+
+        {/* 4th Core Mini-Game: Pattern Builder (Tricky Spots) */}
+        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 flex flex-col justify-between gap-6 hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors">
+          <div className="space-y-4">
+            <div className="w-13 h-13 rounded-2xl flex items-center justify-center bg-[#F3EDFB] text-[#6D3FB8]">
+              <Shapes className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-2">
+                Pattern Builder
+              </h2>
+              <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                Train your spelling eye on tricky spots — double letters, silent letters, vowel teams, soft C/G, and classical endings.
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] text-xs font-mono text-[#516354] dark:text-[#A9BBA8]">
+              7 orthographic pattern filters · +{activeTierMeta.basePoints} pts/word · first-try streaks
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                asmrAudio.playHoneyPlop();
+                onLaunchPatternBuilder(selectedWords);
+              }}
+              className="w-full py-3.5 px-5 rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] font-display font-bold text-sm hover:bg-[#2A7D4F] dark:hover:bg-[#FBBF24] transition-colors cursor-pointer"
+            >
+              Play Pattern Builder
+            </button>
+          </div>
+        </div>
       </div>
+
+      {/* Competition & Family Stage Section */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="font-display text-xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
+            Competition &amp; Family Stage
+          </h2>
+          <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5">
+            Official Scripps 2:00 Regular + 0:30 Finish Time stage practice and living-room family nights.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="bg-[#FEF5DF]/65 dark:bg-[#2E2514]/70 border border-[#EFE0B8] dark:border-[#5A461C] rounded-3xl p-6 flex flex-col justify-between gap-5">
+            <div className="space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-white dark:bg-[#18251C] border border-[#EFE0B8] dark:border-[#5A461C] flex items-center justify-center text-[#C27A0A] dark:text-[#F5B82E]">
+                <Trophy className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                  Mock Spelling Bee Stage
+                </h3>
+                <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mt-1 leading-relaxed">
+                  Survival or 10-Word Stage Mock with official Scripps 2:00 + 0:30 clock, hidden letter counts, and a downloadable Champion Certificate PNG.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                asmrAudio.playHoneyPlop();
+                onLaunchMockBee();
+              }}
+              className="w-full py-3.5 px-5 rounded-xl bg-[#E09114] text-white font-display font-bold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer"
+            >
+              Enter Mock Bee Stage
+            </button>
+          </div>
+
+          <div className="bg-[#E8F5EC]/75 dark:bg-[#152E21]/75 border border-[#C6E5D0] dark:border-[#28543C] rounded-3xl p-6 flex flex-col justify-between gap-5">
+            <div className="space-y-3">
+              <div className="w-12 h-12 rounded-2xl bg-white dark:bg-[#18251C] border border-[#C6E5D0] dark:border-[#28543C] flex items-center justify-center text-[#2A7D4F] dark:text-[#4ADE80]">
+                <Users className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                  Pass-and-Play Family Bee Night
+                </h3>
+                <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mt-1 leading-relaxed">
+                  2–4 players share one screen with privacy handoffs, fair per-player Bee Tier handicaps (kids vs. parents), and a Winner Certificate!
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                asmrAudio.playHoneyPlop();
+                onLaunchFamilyBee();
+              }}
+              className="w-full py-3.5 px-5 rounded-xl bg-[#2A7D4F] text-white font-display font-bold text-sm hover:bg-[#226640] transition-colors cursor-pointer"
+            >
+              Host Family Bee Night
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* Points System Guide */}
       <section className="bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6">

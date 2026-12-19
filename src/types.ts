@@ -16,6 +16,8 @@ export interface WordEntry {
   wordHistory: string;
   definition: string;
   sentence: string;
+  /** Optional verified studio pronunciation MP3 URL (e.g., official Merriam-Webster CDN). */
+  audioUrl?: string;
   /** UNVERIFIED: set true on every curated seed; does NOT mean the word is on the Scripps
    *  School Spelling Bee Study List. Don't surface it in UI until set from a real list. */
   isSchoolStudyList?: boolean;
@@ -83,6 +85,8 @@ export interface WordProgress {
   needsRevision?: boolean;
   /** Which of the 3 bee modes was used on the latest attempt */
   lastMode?: PracticeMode;
+  /** Spaced-repetition timestamp (ms since epoch) when this word is next due for review */
+  nextReviewAtMs?: number;
 }
 
 export interface PracticeSession {

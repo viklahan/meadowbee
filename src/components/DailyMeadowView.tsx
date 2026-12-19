@@ -45,6 +45,7 @@ import { PrintSheetModal } from './PrintSheetModal';
 import { FamilyWordOfDayCard } from './FamilyWordOfDayCard';
 import { MiniRoundPicker } from './MiniRoundPicker';
 import { HelpTip, Tooltip } from './Tooltip';
+import { isWordDueForReview } from '../utils/spacedRepetition';
 
 import { useWordBank } from '../hooks/useWordBank';
 function formatTestCountdown(testDate: string): string {
@@ -83,11 +84,17 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
   const [showImportModal, setShowImportModal] = useState(false);
   const [editingPersonalList, setEditingPersonalList] = useState<CustomWordList | null>(null);
   const [expandedListId, setExpandedListId] = useState<string | null>(null);
+  const [mobileOpenSections, setMobileOpenSections] = useState<Record<string, boolean>>({});
   const [printSheet, setPrintSheet] = useState<{
     title: string;
     subtitle: string;
     words: WordEntry[];
   } | null>(null);
+
+  const toggleMobileSection = (key: string) => {
+    asmrAudio.playWoodTap(2);
+    setMobileOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const { version: wordBankVersion } = useWordBank();
   const dailyWords = useMemo(
@@ -345,12 +352,42 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
         </Tooltip>
       </section>
 
-      {/* Family Word of the Day Shared Challenge */}
-      <FamilyWordOfDayCard />
+      {/* Family Word of the Day Shared Challenge (compact expandable on phones, always open on desktop) */}
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => toggleMobileSection('wotd')}
+          className="md:hidden w-full flex items-center justify-between gap-2 px-4 py-3 min-h-[46px] rounded-2xl bg-[#FEF5DF]/80 dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-left cursor-pointer"
+        >
+          <span className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+            Family Word of the Day
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A]">
+            <span>{mobileOpenSections.wotd ? 'Hide' : 'Open'}</span>
+            {mobileOpenSections.wotd ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+        </button>
+        <div className={mobileOpenSections.wotd ? 'block' : 'hidden md:block'}>
+          <FamilyWordOfDayCard />
+        </div>
+      </div>
 
       {/* Kid Answer Revision List + Personal & School Spelling Lists */}
       <section className="space-y-4">
-        <div className="grid gap-4 lg:grid-cols-12">
+        <button
+          type="button"
+          onClick={() => toggleMobileSection('lists')}
+          className="md:hidden w-full flex items-center justify-between gap-2 px-4 py-3 min-h-[46px] rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-left cursor-pointer"
+        >
+          <span className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+            Revision &amp; Personal Lists · {redRevisionCount} Red · {assignedSchoolLists.length} {assignedSchoolLists.length === 1 ? 'list' : 'lists'}
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#516354] dark:text-[#A9BBA8]">
+            <span>{mobileOpenSections.lists ? 'Hide' : 'Show'}</span>
+            {mobileOpenSections.lists ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+        </button>
+        <div className={`grid gap-4 lg:grid-cols-12 ${mobileOpenSections.lists ? '' : 'hidden md:grid'}`}>
           {/* Kid Answer Revision List & 3-Round Start Revision Card */}
           <div className="lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col justify-between gap-4">
             <div className="space-y-2">
@@ -664,6 +701,21 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
 
       {/* Bee Tier Selector (One Bee / Two Bee / Three Bee) */}
       <section className="space-y-4">
+        <button
+          type="button"
+          onClick={() => toggleMobileSection('tiers')}
+          className="md:hidden w-full flex items-center justify-between gap-2 px-4 py-3 min-h-[46px] rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-left cursor-pointer"
+        >
+          <span className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+            Bee Level · {activeTierMeta.label}
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">
+            <span>{mobileOpenSections.tiers ? 'Done' : 'Change'}</span>
+            {mobileOpenSections.tiers ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+        </button>
+
+        <div className={mobileOpenSections.tiers ? 'space-y-4' : 'hidden md:block md:space-y-4'}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
@@ -714,6 +766,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               </button>
             );
           })}
+        </div>
         </div>
       </section>
 
@@ -790,7 +843,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                       title="Mastered = spelled right on the first try, or right twice. Practicing = still learning it. Parent Focus = a grown-up picked this word for you."
                     >
                       {[entry.partOfSpeech, entry.origin].filter(Boolean).join(' · ') || 'Official list word'}
-                      {wp?.status === 'mastered' ? ' · Mastered' : wp?.status === 'practicing' ? ' · Practicing' : ''}
+                      {wp && isWordDueForReview(wp) ? ' · Due today' : wp?.status === 'mastered' ? ' · Mastered' : wp?.status === 'practicing' ? ' · Practicing' : ''}
                       {isFocus ? ' · Parent Focus' : ''} · +{tierMeta.basePoints} pts
                     </div>
                   </div>
@@ -802,8 +855,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                       type="button"
                       aria-label={`Hear pronunciation of ${entry.word}`}
                       onClick={() => {
-                        asmrAudio.playHoneyPlop();
-                        speakWord(entry.word);
+                        void speakWord(entry.word, { audioUrl: entry.audioUrl });
                       }}
                       className="w-10 h-10 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] flex items-center justify-center transition-colors cursor-pointer"
                     >

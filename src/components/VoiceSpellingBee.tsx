@@ -29,6 +29,8 @@ import {
   speakWord,
   stopSpeaking,
 } from '../utils/speechEngine';
+import { preloadWordAudio } from '../utils/liveDictionary';
+import { useScrippsClock } from '../utils/scrippsClock';
 import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
@@ -38,18 +40,9 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
-import { PracticeSentenceTag } from './PracticeSentenceTag';
 
-const STAGE_TIMER_SECONDS = 120;
 const STAGE_MODE_BONUS = 10;
 const MAX_STAGE_LETTERS = 32;
-
-function formatClock(totalSeconds: number): string {
-  const safe = Math.max(0, totalSeconds);
-  const m = Math.floor(safe / 60);
-  const s = safe % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
 
 const LETTER_ROWS = [
   ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
@@ -85,7 +78,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const [stageMode, setStageMode] = useState(false);
   const [showLetterPad, setShowLetterPad] = useState(false);
   const [timerEnabled, setTimerEnabled] = useState(true);
-  const [secondsLeft, setSecondsLeft] = useState(STAGE_TIMER_SECONDS);
+  const [clockNonce, setClockNonce] = useState(0);
   const [combo, setCombo] = useState(0);
   const [sessionPoints, setSessionPoints] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -135,6 +128,11 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!words.length || completed) return;
+    preloadWordAudio(words.slice(index, index + 5));
+  }, [words, index, completed]);
+
+  useEffect(() => {
     if (!current || completed) return;
     stopListening();
     setSpelled('');
@@ -142,9 +140,8 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     setMicError(null);
     setAttemptsOnWord(0);
     setLastWrongAttempt('');
-    setSecondsLeft(STAGE_TIMER_SECONDS);
     setFeedback({ kind: 'idle', message: '' });
-    speakWord(current.word);
+    void speakWord(current.word, { audioUrl: current.audioUrl });
     return () => {
       stopListening();
       stopSpeaking();
@@ -162,7 +159,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
     setRawTranscript('');
     setLastWrongAttempt('');
     setAttemptsOnWord(0);
-    setSecondsLeft(STAGE_TIMER_SECONDS);
+    setClockNonce((n) => n + 1);
     setFeedback({ kind: 'idle', message: '' });
     setStageMode((prev) => !prev);
   };
@@ -402,30 +399,25 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
       });
       setFeedback({
         kind: 'revealed',
-        message: `Time's up on the 2-minute stage clock! The official spelling is ${spellingKey(current.word).toUpperCase().split('').join(' - ')}.`,
+        message: `Time's up on the Scripps 2:00 + 0:30 stage clock! The official spelling is ${spellingKey(current.word).toUpperCase().split('').join(' - ')}.`,
       });
     } finally {
       busyRef.current = false;
     }
   }, [activeStage?.isBoss, current, feedback.kind, recordWordAttempt, spelled, stopListening]);
 
-  // Real Bee Stage 2-minute countdown timer
-  useEffect(() => {
-    if (!stageMode || !timerEnabled || completed || !current || feedback.kind !== 'idle' || recentBadgeUnlock) {
-      return;
-    }
-    const id = window.setInterval(() => {
-      if (document.querySelector('[aria-modal="true"]')) return;
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          void handleStageTimeUp();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [completed, current, feedback.kind, handleStageTimeUp, recentBadgeUnlock, stageMode, timerEnabled]);
+  // Authentic Scripps 2:00 Regular Time + 0:30 Finish Time stage clock
+  const scrippsClock = useScrippsClock({
+    enabled: stageMode && timerEnabled && !completed && Boolean(current),
+    paused: feedback.kind !== 'idle' || Boolean(recentBadgeUnlock),
+    resetKey: `${current?.id ?? 'none'}-${index}-${clockNonce}`,
+    onEnterFinishTime: () => {
+      asmrAudio.playStageBell();
+    },
+    onExpire: () => {
+      void handleStageTimeUp();
+    },
+  });
 
   // Auto-lock & check in Practice Mode only (Stage Mode hides letter count, so child locks in manually)
   useEffect(() => {
@@ -723,9 +715,9 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             </div>
           </div>
 
-          {/* Real Bee Stage Mode Toggle & Optional 2-Minute Clock */}
+          {/* Real Bee Stage Mode Toggle & Official Scripps 2:00 + 0:30 Clock */}
           <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
-            <Tooltip content="Competition rules: hides letter-count boxes, 1 try per word, optional 2-minute Scripps timer, and +10 bonus pts">
+            <Tooltip content="Competition rules: hides letter-count boxes, 1 try per word, Scripps 2:00 Regular + 0:30 Finish Time clock, and +10 bonus pts">
               <button
                 type="button"
                 role="switch"
@@ -746,26 +738,42 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             </Tooltip>
 
             {stageMode && (
-              <Tooltip content={timerEnabled ? 'Turn off the 2-minute stage clock' : 'Turn on the 2-minute stage clock'}>
+              <Tooltip
+                content={
+                  timerEnabled
+                    ? 'Scripps clock: 2:00 Regular Time (clues allowed) + 0:30 Finish Time (clues locked, spell now). Click to disable.'
+                    : 'Turn on the official Scripps 2:00 + 0:30 stage clock'
+                }
+              >
                 <button
                   type="button"
                   onClick={() => {
                     asmrAudio.playWoodTap(2);
                     setTimerEnabled((prev) => !prev);
-                    setSecondsLeft(STAGE_TIMER_SECONDS);
+                    setClockNonce((n) => n + 1);
                   }}
                   className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl border font-mono text-xs font-bold tabular-nums cursor-pointer transition-colors ${
                     !timerEnabled
                       ? 'bg-[#F2F6EC] dark:bg-[#203025] border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8]'
-                      : secondsLeft <= 15
+                      : scrippsClock.phase === 'finish' || scrippsClock.phase === 'expired'
                       ? 'bg-[#FCECE8] dark:bg-[#331B18] border-[#D95B43] text-[#A63A24] dark:text-[#FCA5A5]'
-                      : secondsLeft <= 30
+                      : scrippsClock.displaySeconds <= 30
                       ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] text-[#8A5A0A] dark:text-[#FDE68A]'
                       : 'bg-white dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0]'
                   }`}
                 >
                   <Timer className="w-3.5 h-3.5" />
-                  <span>{timerEnabled ? formatClock(secondsLeft) : 'No Timer'}</span>
+                  {timerEnabled ? (
+                    <span>
+                      {scrippsClock.phase === 'finish'
+                        ? `Finish ${scrippsClock.displayFormatted} · Spell Now`
+                        : scrippsClock.phase === 'expired'
+                        ? '0:00 · Time Up'
+                        : `Regular ${scrippsClock.displayFormatted} (+0:30)`}
+                    </span>
+                  ) : (
+                    <span>No Timer</span>
+                  )}
                 </button>
               </Tooltip>
             )}
@@ -779,6 +787,8 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
           quizMode={true}
           defaultOpenClue="none"
           hideLetterCount={stageMode}
+          cluesLocked={stageMode && timerEnabled && scrippsClock.cluesLocked}
+          cluesLockedReason="Finish Time (0:30): Pronouncer questions are locked — spell the word now!"
         />
 
         {/* Live Spelled Letters Display (tap anywhere here to open the default device keyboard) */}
@@ -865,6 +875,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                 const enriched = current;
                 const h = formatWordHistory(enriched, { quizMode: false });
                 const s = getExampleSentence(enriched);
+                if (!h.hasHistory && !s.hasSentence) return null;
                 return (
                   <div className="mt-3 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] dark:text-[#C6E5D0] space-y-1">
                     {h.hasHistory && (
@@ -872,9 +883,11 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                         <strong>{h.heading}:</strong> {h.text}
                       </div>
                     )}
-                    <div>
-                      <strong>Sentence:</strong> “{s.raw}”<PracticeSentenceTag show={s.isFallback} />
-                    </div>
+                    {s.hasSentence && (
+                      <div>
+                        <strong>Sentence:</strong> “{s.raw}”
+                      </div>
+                    )}
                   </div>
                 );
               })()}

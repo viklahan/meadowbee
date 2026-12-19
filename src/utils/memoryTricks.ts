@@ -10,7 +10,7 @@ import type {
   WordProgress,
 } from '../types';
 import { getWordBankState, getWordById, WORD_BANK } from '../data/wordBank';
-import { enrichWordEntry, splitSyllables } from '../data/wordEnricher';
+import { splitSyllables } from '../data/wordEnricher';
 
 // Lowercase lookup over the word bank, rebuilt whenever the bank changes (the official
 // list arrives after sign-in, so an index built at import time would miss it).
@@ -484,25 +484,34 @@ export function resolveCustomWordEntry(
     if (!customHint) {
       return { ...matched, isSchoolStudyList: true };
     }
+    const hintHasWord = new RegExp(`\\b${matched.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(customHint);
     return {
       ...matched,
-      sentence: customHint.toLowerCase().includes(matched.word.toLowerCase())
-        ? customHint
-        : `${customHint} (Example: ${matched.sentence})`,
+      definition: !hintHasWord && !matched.definition ? customHint : matched.definition,
+      sentence: hintHasWord ? customHint : matched.sentence,
       isSchoolStudyList: true,
     };
   }
 
-  const enriched = enrichWordEntry(cleaned || 'meadow', fallbackTier, 9000 + index);
+  // Strict zero-fabrication rule: never invent etymology, pronunciation, meaning,
+  // or example sentences for a custom word that isn't in the verified word bank.
+  const safeWord = cleaned || 'meadow';
+  const hintContainsWord = Boolean(
+    customHint && new RegExp(`\\b${safeWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(customHint)
+  );
   return {
-    ...enriched,
-    id: makeCustomWordId(cleaned || 'meadow'),
-    definition: customHint ? customHint : enriched.definition,
-    sentence: customHint
-      ? customHint.toLowerCase().includes(enriched.word.toLowerCase())
-        ? customHint
-        : `School list clue: ${customHint}`
-      : enriched.sentence,
+    id: makeCustomWordId(safeWord),
+    word: safeWord,
+    tier: fallbackTier,
+    listNumber: 9000 + index,
+    partOfSpeech: '',
+    syllables: '',
+    pronunciation: '',
+    origin: '',
+    wordHistory: '',
+    definition: customHint && !hintContainsWord ? customHint : '',
+    sentence: hintContainsWord && customHint ? customHint : '',
+    contentSource: 'official',
     isSchoolStudyList: true,
   };
 }

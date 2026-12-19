@@ -4,6 +4,14 @@ All notable changes to **MeadowBee (by Beuk Studio)** are documented here. Build
 
 ---
 
+## Build #11 — Crystal-Clear Audio, Zero-Fabrication Clues, Scripps 2:00 + 0:30 Clock & Competition Modes
+- **Upgraded** pronunciation audio (`speechEngine.ts`, `liveDictionary.ts`, `mwClues.ts`) with multi-source human studio audio preloading (official Merriam-Webster CDN audio → cached `dictionaryapi.dev` → Wikimedia Commons → Neural/Enhanced TTS fallback), pitch-preserved `0.78×` studio human audio in Slow & Clear mode, zero overlapping SFX before speech, and a clean post-cancel TTS settle gap.
+- **Enforced** strict zero-fabrication across all clues and stats: removed synthetic fallback sentences from `clueSafety.ts`, removed custom-word fabrication in `memoryTricks.ts`, upgraded MW & Wiktionary sentence selectors to reject short fragments, and display `—` for unpracticed accuracy metrics.
+- **Added** authentic **Scripps 2:00 Regular Time + 0:30 Finish Time (2:30 total)** stage clock (`scrippsClock.ts`) with brass stage bell transition (`asmrAudio.playStageBell()`) and locked pronouncer clues during Finish Time in Voice Spelling Bee Stage Mode, Mock Spelling Bee Stage, and Family Bee Night.
+- **Added** **Mock Spelling Bee Stage** (`MockBeeStage.tsx`) with Survival & 10-Word formats, 3 Hearts or 1-Strike rules, and a client-side `1600×1200` printable/downloadable **Champion Certificate PNG** (`certificateExport.ts`).
+- **Added** **Pattern Builder** (`PatternBuilderGame.tsx`) targeting 7 orthographic spelling pattern families, plus **Pass-and-Play Family Bee Night** (`FamilyBeeNight.tsx`) for 2–4 local players with privacy handoffs and per-player Bee Tier handicaps.
+- **Added** true **Spaced-Repetition Scheduling** (`nextReviewAtMs` in `spacedRepetition.ts` + Firestore), **Spelling Pattern Weakness Breakdown** & live **Competition Coverage** in Parent Hub, cross-device **Cloud-Synced Family Word of the Day** (`/users/{parentId}/wordOfDay/{dateKey}`), **Reading Comfort Mode** (dyslexia-friendly spacing), streamlined mobile Daily Meadow drawers, and reactive `useWordBank()` updates in Word Bank Explorer and Parent Hub.
+
 ## Build #10 — True Download-Once 4,075-Word Caching & Bulletproof Mobile PWA Updates
 - **Improved** official word-list loading (`officialListRemote.ts`) to be true **Download-Once Cache-First**: once all 4,075 words are stored in IndexedDB, phones open straight into all 4,075 words with **0 Firestore reads** on startup and perform a quiet background version check at most once every 7 days.
 - **Added** automatic Firebase ID-token refresh retry, per-chunk cellular retry, automatic reconnect recovery (`online` + app resume), and a one-tap **Retry 4,075-Word Download** button if a fresh install starts offline.

@@ -230,6 +230,38 @@ class AsmrAudioEngine {
       osc.stop(start + 0.2);
     });
   }
+
+  /** Warm 2-tone brass stage bell for Scripps 0:30 Finish Time transition */
+  public playStageBell() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    [659.25, 880].forEach((freq, idx) => {
+      const start = now + idx * 0.14;
+      const osc = ctx.createOscillator();
+      const harmonic = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      harmonic.type = 'triangle';
+      harmonic.frequency.setValueAtTime(freq * 2, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.11, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+
+      osc.connect(gain);
+      harmonic.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(start);
+      harmonic.start(start);
+      osc.stop(start + 0.45);
+      harmonic.stop(start + 0.45);
+    });
+  }
 }
 
 export const asmrAudio = new AsmrAudioEngine();

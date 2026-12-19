@@ -18,7 +18,8 @@ import type {
 import { useFamily } from '../context/FamilyContext';
 import { TIER_META } from '../data/badgesAndRanks';
 import { asmrAudio } from '../utils/asmrAudio';
-import { speakText, speakWord, stopSpeaking } from '../utils/speechEngine';
+import { getSpeechPreferences, speakText, speakWord, stopSpeaking } from '../utils/speechEngine';
+import { preloadWordAudio } from '../utils/liveDictionary';
 import { CelebrationPetals } from './MeadowArtwork';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
@@ -27,7 +28,6 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
-import { PracticeSentenceTag } from './PracticeSentenceTag';
 
 interface FlashcardsGameProps {
   words: WordEntry[];
@@ -90,7 +90,8 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       setLastWrongAttempt('');
       setStatus('idle');
       setFeedbackMsg('');
-      speakWord(current.word);
+      preloadWordAudio(words.slice(index, index + 5), getSpeechPreferences().accent);
+      speakWord(current.word, { audioUrl: current.audioUrl });
       window.setTimeout(() => {
         if (!document.querySelector('[aria-modal="true"]')) {
           inputRef.current?.focus();
@@ -103,7 +104,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
         window.clearTimeout(advanceTimerRef.current);
       }
     };
-  }, [current, completed]);
+  }, [current, completed, index, words]);
 
   useEffect(() => {
     if (!recentBadgeUnlock && !completed && !flipped && status !== 'correct') {
@@ -481,8 +482,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        asmrAudio.playHoneyPlop();
-                        speakWord(current.word);
+                        speakWord(current.word, { audioUrl: current.audioUrl });
                         inputRef.current?.focus();
                       }}
                       className="inline-flex items-center gap-2.5 px-6 py-3.5 min-h-[48px] rounded-2xl bg-[#E09114] text-white font-display font-bold text-base hover:bg-[#C27A0A] transition-colors cursor-pointer"
@@ -496,8 +496,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        asmrAudio.playHoneyPlop();
-                        speakWord(current.word, { slow: true });
+                        speakWord(current.word, { slow: true, audioUrl: current.audioUrl });
                         inputRef.current?.focus();
                       }}
                       className="inline-flex items-center gap-2 px-4 py-3.5 min-h-[48px] rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer"
@@ -640,7 +639,6 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     type="button"
                     disabled={!clueEntry.definition}
                     onClick={() => {
-                      asmrAudio.playHoneyPlop();
                       speakText(clueEntry.definition);
                     }}
                     className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] hover:underline cursor-pointer disabled:hidden"
@@ -663,19 +661,26 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     <MessageSquareQuote className="w-3.5 h-3.5" />
                     Word in a Sentence
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      asmrAudio.playHoneyPlop();
-                      speakText(sentenceInfo.raw);
-                    }}
-                    className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer"
-                  >
-                    Listen
-                  </button>
+                  {sentenceInfo.hasSentence && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        speakText(sentenceInfo.raw);
+                      }}
+                      className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer"
+                    >
+                      Listen
+                    </button>
+                  )}
                 </div>
                 <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">
-                  <>“{sentenceInfo.masked}”<PracticeSentenceTag show={sentenceInfo.isFallback} /></>
+                  {sentenceInfo.hasSentence ? (
+                    <>“{sentenceInfo.masked}”</>
+                  ) : (
+                    <span className="text-[#7B8B7D] dark:text-[#8CA38D]">
+                      No dictionary sentence available yet.
+                    </span>
+                  )}
                 </p>
               </div>
 
@@ -689,7 +694,6 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     type="button"
                     disabled={!historyInfo.hasHistory}
                     onClick={() => {
-                      asmrAudio.playHoneyPlop();
                       speakText(historyInfo.spokenText);
                     }}
                     className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:underline cursor-pointer disabled:hidden"
@@ -713,8 +717,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  asmrAudio.playHoneyPlop();
-                  speakWord(current.word);
+                  speakWord(current.word, { audioUrl: current.audioUrl });
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C27A0A] dark:text-[#F5B82E] hover:underline cursor-pointer"
               >

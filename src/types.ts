@@ -50,7 +50,19 @@ export interface WordEntry {
     fetchedAt: string;
     headword?: string;
   };
+  /**
+   * Fields Merriam-Webster left blank that were filled from Wiktionary (CC BY-SA 4.0) by
+   * scripts/enrich-from-wiktionary.ts. The app labels each of these fields "Wiktionary"
+   * and links `url` (the word's Wiktionary page) for attribution.
+   */
+  wiktionary?: {
+    url: string;
+    fetchedAt: string;
+    fields: WiktionaryField[];
+  };
 }
+
+export type WiktionaryField = 'definition' | 'partOfSpeech' | 'pronunciation' | 'sentence' | 'wordHistory';
 
 export interface WordProgress {
   wordId: string;

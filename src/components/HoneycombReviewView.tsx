@@ -19,7 +19,6 @@ import { ASSETS, COMEBACK_MASTERY_BONUS } from '../data/badgesAndRanks';
 import { buildKidRevisionList, buildRevisionQueue } from '../utils/memoryTricks';
 import { speakWord } from '../utils/speechEngine';
 import { asmrAudio } from '../utils/asmrAudio';
-import { getCachedLiveLookup } from '../utils/liveDictionary';
 import { StorybookImage } from './MeadowArtwork';
 import { GiftIconSvg } from './GiftArtwork';
 import { MemoryTrickCard } from './MemoryTrickCard';
@@ -423,9 +422,8 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
                       )}
 
                       {(() => {
-                        const live = !item.entry.definition ? getCachedLiveLookup(item.entry.word) : null;
-                        const def = item.entry.definition || live?.definition || '';
-                        const pos = item.entry.partOfSpeech || live?.partOfSpeech || '';
+                        const def = item.entry.definition;
+                        const pos = item.entry.partOfSpeech;
                         return (
                           <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
                             {def ? (

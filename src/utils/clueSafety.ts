@@ -345,7 +345,18 @@ function cleanDefinitionClause(definition: string, word: string, alternates?: st
   // Avoid leaking the spelling inside the definition clause itself
   const safe = maskSpellingLeak(trimmed, word, alternates);
   if (safe.includes('______')) return '';
+  if (sharesRoot(safe, word)) return '';
   return safe.charAt(0).toLowerCase() + safe.slice(1);
+}
+
+/**
+ * True when the definition contains a word starting with the same 5+ letters as the target
+ * ("quonkingly" → "in a quonking manner"): reading it out would hint at the spelling.
+ */
+export function sharesRoot(definition: string, word: string): boolean {
+  const root = word.toLowerCase().replace(/[^a-z]/g, '').slice(0, 5);
+  if (root.length < 5) return false;
+  return (definition.toLowerCase().match(/[a-z]+/g) ?? []).some((t) => t.startsWith(root));
 }
 
 /**
@@ -371,10 +382,15 @@ export function getExampleSentence(entry: WordEntry): {
   const pos = entry.partOfSpeech.trim().toLowerCase();
   const def = cleanDefinitionClause(entry.definition, w, entry.alternateSpellings);
 
+  // Names of places, people and things ("Zibbetville") read wrong in the noun template.
+  const isName = /^[A-Z]/.test(w);
+
   let raw: string;
   if (def) {
-    if (pos.includes('adverb')) {
-      raw = `In the story, the action moved ${w}, which means ${def}.`;
+    if (isName) {
+      raw = `We read that ${w} is ${def}.`;
+    } else if (pos.includes('adverb')) {
+      raw = `Can you use ${w} in a sentence? It means ${def}.`;
     } else if (pos.includes('adjective')) {
       raw = `The narrator described it as ${w}, meaning ${def}.`;
     } else if (pos.includes('verb')) {

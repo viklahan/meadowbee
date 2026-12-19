@@ -13,6 +13,7 @@
     "lint": "tsc --noEmit",
     "test": "tsx --test src/**/*.test.ts",
     "words:mw": "tsx scripts/enrich-from-mw.ts",
+    "words:wikt": "tsx scripts/enrich-from-wiktionary.ts",
     "words:upload": "tsx scripts/upload-official-list.ts",
     "check:rules": "tsx scripts/check-rules.ts"
   },

@@ -64,8 +64,8 @@ export const FamilyGate: React.FC<{ children: React.ReactNode }> = ({ children }
   }
 
   // Practice views build today's list from the bank, so they wait until the official list
-  // has settled (loaded, not invited, or offline): no progress is recorded against the
-  // hand-written stand-in while an invited account's list is still on its way.
+  // has settled (loaded, not a Google sign-in, or offline): no progress is recorded against the
+  // hand-written stand-in while a Google account's list is still on its way.
   if (phase === 'ready' && isWordBankSettled(words.status)) return <>{children}</>;
   if (phase === 'signed-out') {
     return (

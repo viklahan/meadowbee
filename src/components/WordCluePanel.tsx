@@ -6,7 +6,8 @@ import { asmrAudio } from '../utils/asmrAudio';
 import { Tooltip } from './Tooltip';
 import { spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
-import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
+import { WIKTIONARY_LABEL, WIKTIONARY_LICENSE } from '../data/wiktClues';
+import { PracticeSentenceTag } from './PracticeSentenceTag';
 
 interface WordCluePanelProps {
   entry: WordEntry;
@@ -19,13 +20,11 @@ interface WordCluePanelProps {
 }
 
 export const WordCluePanel: React.FC<WordCluePanelProps> = ({
-  entry: rawEntry,
+  entry,
   quizMode = false,
   hideLetterCount = false,
   defaultOpenClue = 'none',
 }) => {
-  const { entry: liveEntry, loading: lookingUp } = useLiveWordEntry(rawEntry);
-  const entry = liveEntry ?? rawEntry;
   const sentenceInfo = getExampleSentence(entry);
   const historyInfo = formatWordHistory(entry, { quizMode });
   const hasDefinition = entry.definition.trim() !== '';
@@ -67,13 +66,24 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     : entry.definition;
 
   const src = entry.clueSource;
-  const NOT_YET = lookingUp
-    ? 'Looking up dictionary & word history…'
-    : src?.status === 'blocked'
-    ? `Not in ${src.dictionary} or Wiktionary yet.`
+  const NOT_YET =
+    src?.status === 'blocked'
+    ? `Not in ${src.dictionary} or ${WIKTIONARY_LABEL} yet.`
     : src?.status === 'filled'
     ? `${src.dictionary} doesn't list this detail for the word.`
-    : 'Not found in online dictionaries right now.';
+    : 'Not in the dictionaries yet.';
+
+  const wikt = entry.wiktionary;
+  const WIKT_FIELD_NAMES: Record<string, string> = {
+    definition: 'Definition',
+    sentence: 'Sentence',
+    wordHistory: 'Word history',
+    pronunciation: 'Pronunciation',
+  };
+  const wiktFieldsLabel = (wikt?.fields ?? [])
+    .map((f) => WIKT_FIELD_NAMES[f])
+    .filter(Boolean)
+    .join(', ');
 
   const withPos = (label: string) => (entry.partOfSpeech ? `${label} · ${entry.partOfSpeech}` : label);
   // In quiz mode, NEVER show phonetic pronunciation text (it reveals letters/spelling).
@@ -83,10 +93,8 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   ].filter(Boolean);
   const missing = <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">{NOT_YET}</span>;
   const sourceHref =
-    src?.dictionary === 'Merriam-Webster'
+    src?.dictionary.startsWith('Merriam-Webster')
       ? `https://www.merriam-webster.com/dictionary/${encodeURIComponent(entry.word)}`
-      : src?.dictionary === 'Wikipedia'
-      ? `https://en.wikipedia.org/wiki/${encodeURIComponent(entry.word)}`
       : `https://en.wiktionary.org/wiki/${encodeURIComponent(entry.word)}`;
 
   if (!quizMode) {
@@ -145,11 +153,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
               </button>
             </div>
             <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed italic">
-              {lookingUp && sentenceInfo.isFallback ? (
-                <span className="text-[#7B8B7D] dark:text-[#8CA38D]">Looking up a dictionary example sentence…</span>
-              ) : (
-                <>“{displaySentence}”</>
-              )}
+              <>“{displaySentence}”<PracticeSentenceTag show={sentenceInfo.isFallback} /></>
             </p>
           </div>
         </div>
@@ -179,7 +183,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           <span>
             {src?.status === 'filled' ? (
               <>
-                Clues from{' '}
+                {wikt ? 'Other clues from ' : 'Clues from '}
                 <a href={sourceHref} target="_blank" rel="noreferrer" className="underline">
                   {src.dictionary}
                 </a>
@@ -187,10 +191,20 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
                   ? ` (entry for “${src.headword}”)`
                   : ''}
               </>
-            ) : lookingUp ? (
-              'Fetching live dictionary & etymology…'
-            ) : (
+            ) : wikt ? null : (
               'Explore more:'
+            )}
+            {wikt && (
+              <span className="block">
+                {wiktFieldsLabel} from{' '}
+                <a href={wikt.url} target="_blank" rel="noreferrer" className="underline">
+                  {WIKTIONARY_LABEL}
+                </a>{' '}
+                ({WIKTIONARY_LICENSE}) via{' '}
+                <a href="https://freedictionaryapi.com" target="_blank" rel="noreferrer" className="underline">
+                  FreeDictionaryAPI.com
+                </a>
+              </span>
             )}
           </span>
           <span className="flex items-center gap-3">
@@ -325,13 +339,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
                 </button>
               </div>
               <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">
-                {lookingUp && sentenceInfo.isFallback ? (
-                  <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">
-                    Looking up a dictionary example sentence…
-                  </span>
-                ) : (
-                  <>“{displaySentence}”</>
-                )}
+                <>“{displaySentence}”<PracticeSentenceTag show={sentenceInfo.isFallback} /></>
               </p>
             </div>
           )}

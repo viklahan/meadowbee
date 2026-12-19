@@ -27,7 +27,7 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
-import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
+import { PracticeSentenceTag } from './PracticeSentenceTag';
 
 interface FlashcardsGameProps {
   words: WordEntry[];
@@ -77,7 +77,6 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
 
   const current = words[index];
-  const { entry: liveCurrent, loading: liveLoading } = useLiveWordEntry(current ?? null);
 
   useEffect(() => {
     if (advanceTimerRef.current) {
@@ -377,7 +376,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
     );
   }
 
-  const clueEntry = liveCurrent ?? current;
+  const clueEntry = current;
   const tierInfo = TIER_META[current.tier];
   const targetLen = spellingKey(current.word).length;
   const sentenceInfo = getExampleSentence(clueEntry);
@@ -652,7 +651,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                 <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">
                   {safeDefinition || (
                     <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">
-                      {liveLoading ? 'Looking up definition…' : 'Not found in online dictionaries right now.'}
+                      Not in the dictionaries yet.
                     </span>
                   )}
                 </p>
@@ -676,11 +675,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                   </button>
                 </div>
                 <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">
-                  {liveLoading && sentenceInfo.isFallback ? (
-                    <span className="text-[#7B8B7D] dark:text-[#8CA38D]">Looking up a dictionary example sentence…</span>
-                  ) : (
-                    <>“{sentenceInfo.masked}”</>
-                  )}
+                  <>“{sentenceInfo.masked}”<PracticeSentenceTag show={sentenceInfo.isFallback} /></>
                 </p>
               </div>
 
@@ -707,7 +702,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     historyInfo.text
                   ) : (
                     <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">
-                      {liveLoading ? 'Looking up word history…' : 'Not found in online dictionaries right now.'}
+                      Not in the dictionaries yet.
                     </span>
                   )}
                 </p>

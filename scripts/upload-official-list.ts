@@ -19,9 +19,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { applyMwClues, buildOfficialEntries, OFFICIAL_LIST_YEAR, type OfficialListFile } from '../src/data/officialList';
+import { applyMwClues, applyWiktClues, buildOfficialEntries, OFFICIAL_LIST_YEAR, type OfficialListFile } from '../src/data/officialList';
 import { chunkEntries } from '../src/data/officialListChunks';
 import type { MwCluesFile } from '../src/data/mwClues';
+import type { WiktCluesFile } from '../src/data/wiktClues';
 
 const PROJECT = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', '.firebaserc'), 'utf8')).projects
   .default as string;
@@ -98,8 +99,14 @@ function buildEntries() {
   const mwPath = path.join(PRIVATE, `mw-${YEAR}.json`);
   const mw = fs.existsSync(mwPath) ? (JSON.parse(fs.readFileSync(mwPath, 'utf8')) as MwCluesFile) : null;
   if (mw) entries = applyMwClues(entries, mw);
+  // Wiktionary only fills fields MW left blank (each such field is labelled in the app).
+  const wiktPath = path.join(PRIVATE, `wikt-${YEAR}.json`);
+  const wikt = fs.existsSync(wiktPath) ? (JSON.parse(fs.readFileSync(wiktPath, 'utf8')) as WiktCluesFile) : null;
+  if (wikt) entries = applyWiktClues(entries, wikt);
   const filled = entries.filter((e) => e.clueSource?.status === 'filled').length;
-  return { entries, filled, hasMw: Boolean(mw) };
+  const wiktFilled = entries.filter((e) => e.wiktionary).length;
+  const wiktDefs = entries.filter((e) => e.wiktionary?.fields.includes('definition')).length;
+  return { entries, filled, hasMw: Boolean(mw), wiktFilled, wiktDefs };
 }
 
 function readAllowList(): string[] {
@@ -121,10 +128,10 @@ async function main() {
   let staleFrom = -1;
 
   if (!ALLOW_ONLY) {
-    const { entries, filled, hasMw } = buildEntries();
+    const { entries, filled, hasMw, wiktFilled, wiktDefs } = buildEntries();
     const chunks = chunkEntries(entries);
     const version = crypto.createHash('sha256').update(JSON.stringify(entries)).digest('hex').slice(0, 16);
-    console.log(`Entries: ${entries.length} (MW clues filled: ${hasMw ? filled : 'no mw file'})`);
+    console.log(`Entries: ${entries.length} (MW clues filled: ${hasMw ? filled : 'no mw file'}; Wiktionary filled gaps on ${wiktFilled}, ${wiktDefs} of them definitions)`);
     chunks.forEach((c, i) =>
       console.log(`  chunk ${i}: ${c.length} entries, ${(Buffer.byteLength(JSON.stringify(c)) / 1024).toFixed(0)} KB`)
     );

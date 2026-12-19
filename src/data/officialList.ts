@@ -1,6 +1,7 @@
-import type { BeeTier, WordEntry } from '../types';
+import type { BeeTier, WiktionaryField, WordEntry } from '../types';
 import { spellingKey } from '../utils/spelling';
 import { MW_REF_LABEL, type MwCluesFile } from './mwClues';
+import type { WiktCluesFile } from './wiktClues';
 
 /**
  * Scripps "Words of the Champions" list, as produced by scripts/parse-woc.py.
@@ -8,7 +9,7 @@ import { MW_REF_LABEL, type MwCluesFile } from './mwClues';
  * The list is copyrighted (The E.W. Scripps Company) and the repo is public, so the JSON
  * lives in data/private/ (gitignored) and is never bundled. scripts/upload-official-list.ts
  * builds entries with the functions below and uploads them to Firestore, where only
- * allow-listed accounts can read them (see officialListRemote.ts and firestore.rules).
+ * signed-in Google accounts can read them (see officialListRemote.ts and firestore.rules).
  */
 export interface OfficialListEntry {
   word: string;
@@ -100,6 +101,36 @@ export function applyMwClues(entries: WordEntry[], file: MwCluesFile): WordEntry
         ...(r.matchType === 'stem' ? { headword: r.matchedHeadword } : {}),
       },
     };
+  });
+}
+
+/**
+ * Fills clue fields that are still blank (after Merriam-Webster) from Wiktionary
+ * (scripts/enrich-from-wiktionary.ts output), recording which fields it filled so the app
+ * can label each one. Never overwrites a field that already has text.
+ */
+export function applyWiktClues(entries: WordEntry[], file: WiktCluesFile): WordEntry[] {
+  return entries.map((e) => {
+    const r = file.words[e.id];
+    if (!r || r.status !== 'filled') return e;
+    const fills: Array<[WiktionaryField, string]> = [
+      ['definition', r.definition],
+      ['partOfSpeech', r.partOfSpeech],
+      ['pronunciation', r.pronunciation],
+      ['sentence', r.sentence],
+      ['wordHistory', r.etymology],
+    ];
+    const next: WordEntry = { ...e };
+    const fields: WiktionaryField[] = [];
+    for (const [field, value] of fills) {
+      if (!next[field].trim() && value.trim()) {
+        next[field] = value;
+        fields.push(field);
+      }
+    }
+    // Part of speech alone isn't worth a label when MW already gave the definition.
+    if (fields.length === 0 || (fields.length === 1 && fields[0] === 'partOfSpeech')) return e;
+    return { ...next, wiktionary: { url: r.sourceUrl, fetchedAt: r.fetchedAt, fields } };
   });
 }
 

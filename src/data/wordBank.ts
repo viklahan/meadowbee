@@ -93,8 +93,8 @@ export function mergeWordSources(curated: WordEntry[], official: WordEntry[]): W
  * Official-list loading state. The list itself is downloaded after sign-in
  * (officialListRemote.ts); until then the bank holds only the hand-written words.
  * - idle/loading: not settled yet. Practice views wait, so no progress is written
- *   against the hand-written stand-in while an allow-listed account's list is coming.
- * - loaded: official words installed. not-listed: this account isn't invited.
+ *   against the hand-written stand-in while a Google account's list is coming.
+ * - loaded: official words installed. not-listed: this account can't read it (not a Google sign-in).
  * - offline: couldn't reach Firestore and no copy on this device.
  */
 export type OfficialListStatus = 'idle' | 'loading' | 'loaded' | 'not-listed' | 'offline';

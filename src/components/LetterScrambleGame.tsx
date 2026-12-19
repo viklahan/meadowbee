@@ -19,7 +19,7 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
-import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
+import { PracticeSentenceTag } from './PracticeSentenceTag';
 
 interface TileItem {
   id: string;
@@ -88,7 +88,6 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
   const nextWordBtnRef = useRef<HTMLButtonElement | null>(null);
   const current = words[index];
-  const { entry: liveCurrent } = useLiveWordEntry(current ?? null);
 
   useEffect(() => {
     if (!current || completed) return;
@@ -521,7 +520,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                 )}
               </div>
               {feedback.kind === 'success' && (() => {
-                const enriched = liveCurrent ?? current;
+                const enriched = current;
                 const h = formatWordHistory(enriched, { quizMode: false });
                 const s = getExampleSentence(enriched);
                 return (
@@ -532,7 +531,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
                       </div>
                     )}
                     <div>
-                      <strong>Sentence:</strong> “{s.raw}”
+                      <strong>Sentence:</strong> “{s.raw}”<PracticeSentenceTag show={s.isFallback} />
                     </div>
                   </div>
                 );

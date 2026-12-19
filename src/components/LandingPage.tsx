@@ -1732,7 +1732,7 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
               </button>
 
               <p className="mt-3.5 text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
-                Invite-only. Ask the family admin if you can&apos;t get in.
+                Sign in with Google to unlock the official 2027 word list.
               </p>
 
               {authError && (

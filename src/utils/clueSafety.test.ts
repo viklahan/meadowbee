@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WordEntry } from '../types';
-import { formatWordHistory, getExampleSentence, maskSpellingLeak } from './clueSafety';
+import { formatWordHistory, getExampleSentence, maskSpellingLeak, sharesRoot } from './clueSafety';
 
 function makeEntry(overrides: Partial<WordEntry> = {}): WordEntry {
   return {
@@ -74,4 +74,21 @@ test('getExampleSentence preserves curated/MW sentences and masks alternates', (
 
 test('maskSpellingLeak hides inflected forms too', () => {
   assert.equal(maskSpellingLeak('She gardened in the gardens.', 'garden'), 'She ______ in the ______.');
+});
+
+test('practice sentences: names, adverbs and root-sharing definitions', () => {
+  const mk = (word: string, partOfSpeech: string, definition: string) => ({
+    id: 'x', word, tier: 'two_bee' as const, listNumber: 1, partOfSpeech, syllables: '', pronunciation: '',
+    origin: '', wordHistory: '', definition, sentence: '', contentSource: 'official' as const,
+  });
+  const name = getExampleSentence(mk('Zibbetville', 'noun', 'A town in Ohio'));
+  assert.equal(name.masked, 'We read that ______ is a town in Ohio.');
+  assert.equal(name.isFallback, true);
+  const adv = getExampleSentence(mk('quonkly', 'adverb', 'in a careful and slow way'));
+  assert.equal(adv.masked, 'Can you use ______ in a sentence? It means in a careful and slow way.');
+  // Definition starts with the same 5 letters as the word → definition clause is dropped.
+  const root = getExampleSentence(mk('flimbrakingly', 'adverb', 'in a flimbraking manner'));
+  assert.equal(root.masked, 'Listen closely for the word in this sentence: Please spell ______ carefully.');
+  assert.equal(sharesRoot('in a flimbraking manner', 'flimbrakingly'), true);
+  assert.equal(sharesRoot('to give up power', 'zibbetry'), false);
 });

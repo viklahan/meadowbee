@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Sparkles, Trophy, Turtle, Volume2 } from 'lucide-react';
 import { useFamily } from '../context/FamilyContext';
 import { useWordBank } from '../hooks/useWordBank';
-import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
 import { getTodayDateKey, TIER_META } from '../data/badgesAndRanks';
 import {
   loadWordOfDayState,
@@ -17,6 +16,7 @@ import { speakText, speakWord } from '../utils/speechEngine';
 import { asmrAudio } from '../utils/asmrAudio';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
+import { PracticeSentenceTag } from './PracticeSentenceTag';
 
 export const FamilyWordOfDayCard: React.FC = () => {
   const { user, activeChild, childrenList, recordWordAttempt } = useFamily();
@@ -25,8 +25,7 @@ export const FamilyWordOfDayCard: React.FC = () => {
   const familyKey = user?.uid || 'local';
 
   const baseWord = useMemo(() => pickWordOfTheDay(todayKey), [todayKey, wordBankVersion]);
-  const { entry: liveWord } = useLiveWordEntry(baseWord);
-  const entry = liveWord ?? baseWord;
+  const entry = baseWord;
 
   const [wotdState, setWotdState] = useState<WordOfDayState>(() =>
     entry
@@ -248,7 +247,7 @@ export const FamilyWordOfDayCard: React.FC = () => {
               )}
               {showSentence && (
                 <div className="italic text-[#1F6899] dark:text-[#7DD3FC]">
-                  “{sentenceInfo.masked}”
+                  “{sentenceInfo.masked}”<PracticeSentenceTag show={sentenceInfo.isFallback} />
                 </div>
               )}
             </div>

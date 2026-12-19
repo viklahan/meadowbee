@@ -1,5 +1,4 @@
 import type { WordEntry } from '../types';
-import { getCachedLiveLookup, mergeLiveLookup } from './liveDictionary';
 import { formatWordHistory, getExampleSentence } from './clueSafety';
 import { spellingKey } from './spelling';
 
@@ -18,7 +17,7 @@ export interface PrintableWordRow {
 
 export function buildPrintableRows(words: WordEntry[]): PrintableWordRow[] {
   return words.map((raw, idx) => {
-    const merged = mergeLiveLookup(raw, getCachedLiveLookup(raw.word));
+    const merged = raw;
     const sent = getExampleSentence(merged);
     const hist = formatWordHistory(merged, { quizMode: false });
     return {

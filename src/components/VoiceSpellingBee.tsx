@@ -38,7 +38,7 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
-import { useLiveWordEntry } from '../hooks/useLiveWordEntry';
+import { PracticeSentenceTag } from './PracticeSentenceTag';
 
 const STAGE_TIMER_SECONDS = 120;
 const STAGE_MODE_BONUS = 10;
@@ -109,7 +109,6 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const spellingInputRef = useRef<HTMLInputElement | null>(null);
   const micSupported = isSpeechRecognitionSupported();
   const current = words[index];
-  const { entry: liveCurrent } = useLiveWordEntry(current ?? null);
 
   const focusSpellingInput = useCallback(() => {
     if (completed || recentBadgeUnlock) return;
@@ -863,7 +862,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                 )}
               </div>
               {feedback.kind === 'success' && (() => {
-                const enriched = liveCurrent ?? current;
+                const enriched = current;
                 const h = formatWordHistory(enriched, { quizMode: false });
                 const s = getExampleSentence(enriched);
                 return (
@@ -874,7 +873,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                       </div>
                     )}
                     <div>
-                      <strong>Sentence:</strong> “{s.raw}”
+                      <strong>Sentence:</strong> “{s.raw}”<PracticeSentenceTag show={s.isFallback} />
                     </div>
                   </div>
                 );

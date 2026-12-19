@@ -4,14 +4,19 @@
 
 | What | Count | Status |
 |---|---|---|
-| **Official 2027 Words of the Champions** (`data/private/woc-2027.json`, gitignored) | 4,000 (1,000 / 2,000 / 1,000) | Served from Firestore to invited accounts only (see below). Spellings, tiers and printed alternate spellings only; definitions, word histories, examples and pronunciations come from Merriam-Webster once `npm run words:mw` has fetched them (see below); until then they are **blank and labelled "not loaded yet"**. |
+| **Official 2027 Words of the Champions** (`data/private/woc-2027.json`, gitignored) | 4,000 (1,000 / 2,000 / 1,000) | Served from Firestore to any verified Google sign-in (see below). Spellings, tiers and printed alternate spellings only; definitions, word histories, examples and pronunciations come from Merriam-Webster once `npm run words:mw` has fetched them (see below); until then they are **blank and labelled "not loaded yet"**. |
 | Curated entries (`src/data/featuredWords.ts`) | 90 → 75 extras | 15 are also official words: they keep their id and hand-written clues but take the official tier. Clues are **not yet checked against Merriam-Webster**. |
 | Generated entries (`wordEnricher.ts` templates) | 3,910 | **Hidden** (`INCLUDE_GENERATED_WORDS = false`). Placeholder content; never used for official words. |
 
 The list is **never bundled**. After sign-in the app reads it from Firestore
-(`officialLists/2027` + `chunks/{n}`), which `firestore.rules` opens only to verified accounts
-listed in `access/officialList`, and keeps a copy on the device (IndexedDB). Not invited →
-the 90 hand-written words plus an "invite-only" note showing the email to add.
+(`officialLists/2027` + `chunks/{n}`), which `firestore.rules` opens to any signed-in account
+whose sign-in provider is Google and whose email is verified, and keeps a copy on the device
+(IndexedDB). Email/password accounts → the 90 hand-written words plus a note asking them to sign
+in with Google.
+
+**Access model (V, 2026-12-18):** open to every Google account, replacing the invite-only email
+allow-list of 2026-12-17. Anyone who can reach the site and has a Google account can read the full
+list and the Merriam-Webster clues.
 
 ### Loading the official list
 
@@ -23,12 +28,13 @@ the 90 hand-written words plus an "invite-only" note showing the email to add.
    commit; the version hash makes devices re-download. Ids are `woc_<letters>` with no year, so progress
    carries over to next year's list.
 
-### Inviting someone
+### Who can read it
 
-Add their email (one per line) to gitignored `data/private/allow-list.txt`, then
-`npm run words:upload -- --allow-list-only`. They sign out and back in. Removing an address revokes
-access on their next start and wipes that device's copy. `npm run check:rules` confirms the list
-is still unreadable without sign-in (run it after any AI Studio push).
+Any verified Google sign-in; no invitations. The old `access/officialList` document and
+`npm run words:upload -- --allow-list` still exist but the rules no longer read them. To go back
+to invite-only, restore the email check in `canReadOfficialList()` in `firestore.rules` and
+deploy. `npm run check:rules` confirms the list is still unreadable without sign-in (run it after
+any AI Studio push).
 
 Validated 2026-12-16 two ways (PyMuPDF line boxes vs pdftotext layout split): both 4,000, zero
 mismatches; 58 "OR" alternates + 1 slash pair = 59 alternates in the JSON.
@@ -67,8 +73,8 @@ is tested on is the school's call — ask the teacher.
 
 The Scripps lists are copyrighted (© The E.W. Scripps Company). This repo is **public**:
 the PDF and JSON live in gitignored `data/private/` and must never be committed. Builds don't
-include the list (no `data/private` import anywhere in `src/`); it reaches invited accounts only
-through Firestore.
+include the list (no `data/private` import anywhere in `src/`); it reaches signed-in Google accounts
+only through Firestore.
 
 ## Definitions: Merriam-Webster fill (built 2026-12-17)
 
@@ -113,8 +119,42 @@ npm run words:mw -- --offline        # rebuild the output from the cache, no req
 First trial (2026-12-17, first 25 One Bee words): 23 filled (2 via a related form), 2
 blocked (`adnate`, `adsum`, in neither dictionary). Examples are sparse: 4 of 23.
 
+## Gap fill: Wiktionary (built 2026-12-19)
+
+Merriam-Webster comes first. Wiktionary only fills the fields MW left blank (definition,
+part of speech, pronunciation, sentence, word history), and the app labels each such field
+"Wiktionary" with a link to the word's page (CC BY-SA 4.0, via FreeDictionaryAPI.com, as
+both require). This **replaces** the runtime "live lookup" that fetched clues on the child's
+device (V, 2026-12-19): the app no longer looks up any clue text at runtime, so every device
+shows the same text, it works offline, and it can be checked before upload. Only the
+"Hear pronunciation" audio is still fetched live (dictionaryapi.dev).
+
+```
+npm run words:wikt -- --tier two_bee --dry-run   # how many words still have a blank field
+npm run words:wikt -- --tier two_bee             # fetch (paced; resumes where it stopped)
+npm run words:wikt -- --offline                  # rebuild the output from the cache
+npm run words:upload                             # MW first, then Wiktionary fills blanks
+```
+
+- **Sources:** freedictionaryapi.com for senses, usage examples and IPA (1,000 requests/hour,
+  so requests are ≥3.7 s apart), and en.wiktionary.org page text for the English
+  "Etymology" paragraph (≥3 s apart; waits and retries when the server says it's busy).
+- **Cache:** `data/private/wikt-cache/<freedict|page>/<word>.json`, including "no page" answers.
+  **Output:** `data/private/wikt-<year>.json`. Both gitignored.
+- **Rules** (`src/data/wiktClues.ts`, tested):
+  - Current meanings first; archaic, dated or rare ones next; obsolete only as a last resort.
+    Senses tagged vulgar, offensive or derogatory are never used.
+  - A page that is only a "form of" another word ("plural of …") is `blocked` as
+    `form-of-only`, like MW's derived-form rule.
+  - Sentences come only from usage examples (not literary quotations), must contain the exact
+    word, pass the kid-safety word filter, and can't be usage notes ("Note: …").
+  - Word history is the English Etymology paragraph, verbatim.
+- **Wording is for adults.** Wiktionary isn't written for Grade 4, so MW Elementary stays the
+  preferred source wherever it has the word.
+
 ## Sources
 
+- [FreeDictionaryAPI.com](https://freedictionaryapi.com) (Wiktionary data, CC BY-SA 4.0)
 - [Scripps: What is Words of the Champions?](https://spellingbee.com/faq/what-words-champions)
 - [Scripps study resources](https://spellingbee.com/resources)
 - [2026 Spelling Bee Official Rules (PDF)](https://spellingbee.com/sites/default/files/inline-files/SCRIPPS--2026%20SPELLING%20BEE%20OFFICIAL%20RULES_FINAL.pdf)

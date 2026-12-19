@@ -19,10 +19,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { applyMwClues, applyWiktClues, buildOfficialEntries, OFFICIAL_LIST_YEAR, type OfficialListFile } from '../src/data/officialList';
+import { applyGentleClues, applyMwClues, applyWiktClues, buildOfficialEntries, OFFICIAL_LIST_YEAR, type OfficialListFile } from '../src/data/officialList';
 import { chunkEntries } from '../src/data/officialListChunks';
 import type { MwCluesFile } from '../src/data/mwClues';
 import type { WiktCluesFile } from '../src/data/wiktClues';
+import type { GentleOverridesFile } from '../src/data/gentleClues';
 
 const PROJECT = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', '.firebaserc'), 'utf8')).projects
   .default as string;
@@ -99,10 +100,16 @@ function buildEntries() {
   const mwPath = path.join(PRIVATE, `mw-${YEAR}.json`);
   const mw = fs.existsSync(mwPath) ? (JSON.parse(fs.readFileSync(mwPath, 'utf8')) as MwCluesFile) : null;
   if (mw) entries = applyMwClues(entries, mw);
+  // Gentle clues (no illness or death): run before Wiktionary too, so a dropped MW sentence
+  // can be replaced by a gentle Wiktionary one, and again at the end.
+  const gentlePath = path.join(PRIVATE, `gentle-${YEAR}.json`);
+  const gentle = fs.existsSync(gentlePath) ? (JSON.parse(fs.readFileSync(gentlePath, 'utf8')) as GentleOverridesFile) : null;
+  entries = applyGentleClues(entries, gentle);
   // Wiktionary only fills fields MW left blank (each such field is labelled in the app).
   const wiktPath = path.join(PRIVATE, `wikt-${YEAR}.json`);
   const wikt = fs.existsSync(wiktPath) ? (JSON.parse(fs.readFileSync(wiktPath, 'utf8')) as WiktCluesFile) : null;
   if (wikt) entries = applyWiktClues(entries, wikt);
+  entries = applyGentleClues(entries, gentle);
   const filled = entries.filter((e) => e.clueSource?.status === 'filled').length;
   const wiktFilled = entries.filter((e) => e.wiktionary).length;
   const wiktDefs = entries.filter((e) => e.wiktionary?.fields.includes('definition')).length;

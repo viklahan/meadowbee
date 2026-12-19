@@ -17,6 +17,8 @@
  * IPA; en.wiktionary.org page text for etymology.
  */
 
+import { touchesIllnessOrDeath } from './gentleClues';
+
 export const WIKTIONARY_LABEL = 'Wiktionary';
 export const WIKTIONARY_LICENSE = 'CC BY-SA 4.0';
 
@@ -131,7 +133,7 @@ export function pickExample(candidates: string[], word: string): string {
         !new RegExp(`\\bthe word ['"“]?${escapeRegExp(word)}['"”]?\\b`, 'i').test(c)
     )
     .filter((c) => exact.test(c))
-    .filter((c) => !UNSAFE_KID_TERMS.test(c) && !UNSUITABLE_SENTENCE_TERMS.test(c));
+    .filter((c) => !UNSAFE_KID_TERMS.test(c) && !UNSUITABLE_SENTENCE_TERMS.test(c) && !touchesIllnessOrDeath(c));
   // Prefer full sentences (capital start, end punctuation), natural length (28..110 chars),
   // and sentences not starting with a random person's name when a cleaner sentence exists.
   const score = (s: string): number => {
@@ -185,7 +187,7 @@ export function extractWiktClues(
   if (entries.length === 0) return { status: 'blocked', fetchedAt, reason: 'no-page' };
 
   let firstFormOf = '';
-  const candidates: Array<{ def: string; pos: string; rank: number; examples: string[] }> = [];
+  const candidates: Array<{ def: string; pos: string; rank: number; grim: boolean; examples: string[] }> = [];
 
   const walk = (sense: FreeDictSense, pos: string) => {
     const def = stripLabels(sense.definition ?? '');
@@ -194,7 +196,7 @@ export function extractWiktClues(
     } else {
       const rank = senseRank(sense);
       if (rank !== null && def.length >= 3 && !UNSAFE_KID_TERMS.test(def)) {
-        candidates.push({ def, pos, rank, examples: sense.examples ?? [] });
+        candidates.push({ def, pos, rank, grim: touchesIllnessOrDeath(def), examples: sense.examples ?? [] });
       }
     }
     for (const sub of sense.subsenses ?? []) walk(sub, pos);
@@ -203,7 +205,8 @@ export function extractWiktClues(
 
   // Current meanings first, then archaic/rare ones, obsolete only as a last resort;
   // Wiktionary order is kept within a rank.
-  const best = [...candidates].sort((a, b) => a.rank - b.rank)[0];
+  // Gentle clues: within a rank, a sense that doesn't touch illness or death comes first.
+  const best = [...candidates].sort((a, b) => a.rank - b.rank || Number(a.grim) - Number(b.grim))[0];
   const definition = best?.def ?? '';
   const partOfSpeech = best?.pos ?? '';
   // Examples from usable senses of the same part of speech, best-ranked senses first.

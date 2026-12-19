@@ -2,6 +2,7 @@ import type { BeeTier, WiktionaryField, WordEntry } from '../types';
 import { spellingKey } from '../utils/spelling';
 import { MW_REF_LABEL, type MwCluesFile } from './mwClues';
 import type { WiktCluesFile } from './wiktClues';
+import { touchesIllnessOrDeath, type GentleOverridesFile } from './gentleClues';
 
 /**
  * Scripps "Words of the Champions" list, as produced by scripts/parse-woc.py.
@@ -138,3 +139,29 @@ export function applyWiktClues(entries: WordEntry[], file: WiktCluesFile): WordE
 /** The list year the app asks Firestore for. One year is installed at a time; word ids
  * (woc_<letters>) don't include the year, so progress carries over to the next list. */
 export const OFFICIAL_LIST_YEAR = '2027';
+
+/**
+ * Gentle clues (V, 2026-12-19), applied last at upload: drops any example sentence that
+ * touches illness or death (whatever its source), and blanks the meanings and word
+ * histories on the private hand-made list. Wiktionary labels are kept in step, so a
+ * removed field is never credited.
+ */
+export function applyGentleClues(entries: WordEntry[], overrides?: GentleOverridesFile | null): WordEntry[] {
+  const blankDef = new Set(overrides?.blankDefinition ?? []);
+  const blankHist = new Set(overrides?.blankWordHistory ?? []);
+  return entries.map((e) => {
+    const drop: WiktionaryField[] = [];
+    if (e.sentence && touchesIllnessOrDeath(e.sentence)) drop.push('sentence');
+    if (e.definition && blankDef.has(e.id)) drop.push('definition');
+    if (e.wordHistory && blankHist.has(e.id)) drop.push('wordHistory');
+    if (drop.length === 0) return e;
+    const next: WordEntry = { ...e };
+    for (const f of drop) next[f] = '';
+    if (e.wiktionary) {
+      const fields = e.wiktionary.fields.filter((f) => !drop.includes(f));
+      if (fields.length === 0 || (fields.length === 1 && fields[0] === 'partOfSpeech')) delete next.wiktionary;
+      else next.wiktionary = { ...e.wiktionary, fields };
+    }
+    return next;
+  });
+}

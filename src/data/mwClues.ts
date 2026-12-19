@@ -15,6 +15,8 @@
  *  - A sentence is used only if it contains the exact target word, so quiz mode can mask it.
  */
 
+import { touchesIllnessOrDeath } from './gentleClues';
+
 export type MwRef = 'sd4' | 'sd2';
 
 export const MW_REF_LABEL: Record<MwRef, string> = {
@@ -147,7 +149,9 @@ function looksLikeCompleteSentence(text: string): boolean {
 }
 
 function pickBestVis(entry: MwEntry, word: string): string {
-  const all = collectAllVis(entry).filter((s) => containsWordOrInflection(s, word) && looksLikeCompleteSentence(s));
+  const all = collectAllVis(entry).filter(
+    (s) => containsWordOrInflection(s, word) && looksLikeCompleteSentence(s) && !touchesIllnessOrDeath(s),
+  );
   if (all.length === 0) return '';
   // Prefer: (1) full sentence with capital start + terminal punctuation, (2) exact word match, (3) natural length
   all.sort((a, b) => {
@@ -224,7 +228,10 @@ export function extractFromMw(
   const matchType: 'headword' | 'stem' | null = headword.length ? 'headword' : stem.length ? 'stem' : null;
   const primary = matchType === 'headword' ? headword[0] : matchType === 'stem' ? stem[0] : undefined;
 
-  const definition = primary?.shortdef?.[0] ? stripMwMarkup(primary.shortdef[0]) : '';
+  // Gentle clues: a later sense that doesn't touch illness or death beats a grim first one;
+  // a word whose every sense is grim keeps its first (it still has to be learned).
+  const shortdefs = (primary?.shortdef ?? []).map(stripMwMarkup).filter(Boolean);
+  const definition = shortdefs.find((d) => !touchesIllnessOrDeath(d)) ?? shortdefs[0] ?? '';
   if (!primary || !definition) {
     const offensiveOnly = all.length > 0 && safe.length === 0;
     const derived = !headword.length && listed[0] ? norm(listed[0].hwi?.hw ?? '') : '';

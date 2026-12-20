@@ -163,7 +163,7 @@ export const AccountSwitcherModal: React.FC<AccountSwitcherModalProps> = ({
               </h3>
               <HelpTip
                 align="left"
-                text="Each child has their own Spelling Points, 12-stage Meadow Map progress, Slime & K-Pop locker, and optional 4-digit Kid Passcode."
+                text="Each child has their own Spelling Points, Bee Adventure Map progress, Slime & K-Pop locker, and optional 4-digit Kid Passcode."
               />
             </div>
 

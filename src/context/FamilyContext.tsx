@@ -1532,7 +1532,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [user]
   );
 
-  // Record 12-stage Meadow Map completion, star rating, boss gift & bonus points
+  // Record Bee-tier Meadow Map stage completion, star rating, boss gift & bonus points
   const recordStageCompletion = useCallback(
     async (params: {
       stage: StageDefinition;

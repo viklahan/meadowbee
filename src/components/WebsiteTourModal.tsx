@@ -133,20 +133,20 @@ export const WEBSITE_TOUR_CHAPTERS: readonly TourChapter[] = [
   {
     id: 'map',
     stepLabel: '05 · Meadow Map',
-    title: '12-Stage Storybook Adventure Map',
-    subtitle: 'Three meadow chapters with Golden Stars and Boss Bee Rounds',
+    title: 'Bee-First 5×5 Adventure Map',
+    subtitle: 'Pick One Bee, Two Bee, or Three Bee — 5 chapters of 5 stages each',
     description:
-      'Follow the winding stepping-stone trail across Clover Valley, Honeybrook Ridge, and Sunbeam Summit. Earn at least one Golden Star per stage to unlock the next, and conquer Boss Bee rounds for bonus gifts.',
+      'Choose your Bee expedition first, then follow 5 progressive chapters of 5 stages made strictly from that Bee’s word list. Every run shuffles fresh unseen words first so no words get left behind.',
     highlights: [
-      '12 structured stages progressing cleanly from One Bee to Three Bee',
-      'Every 4th stage is a Boss Bee Round with 3 Honey Shield hearts',
-      'Free Treasure Chest collectibles unlocked on every Boss victory',
+      'Separate 25-stage progression (5 chapters × 5 stages) for One Bee, Two Bee, and Three Bee',
+      'Difficulty and stage length ramp smoothly from 5 words up to 10-word Grand Boss rounds',
+      'Unseen-first randomized word selection plus free Treasure Chest gifts on Grand Boss victories',
     ],
     views: [
       {
         label: 'Meadow Map',
         imagePath: '/tour/06-meadow-map.png',
-        alt: 'MeadowBee 12-stage Adventure Map showing Clover Valley and Honeybrook Ridge chapters',
+        alt: 'MeadowBee Bee-first 5x5 Adventure Map showing progressive chapters and Golden Stars',
       },
     ],
   },

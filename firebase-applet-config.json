@@ -6,5 +6,7 @@
   "firestoreDatabaseId": "(default)",
   "storageBucket": "meadowbee-533ca.firebasestorage.app",
   "messagingSenderId": "88136819932",
-  "measurementId": "G-7QD5310KV1"
+  "measurementId": "G-7QD5310KV1",
+  "oAuthClientId": "88136819932-lecg070tpa9valmk4tkh143cjn264jqt.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
 }

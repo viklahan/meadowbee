@@ -6,6 +6,7 @@ import {
   Flame,
   Layers,
   Mic,
+  Pencil,
   Play,
   Printer,
   RotateCw,
@@ -25,6 +26,7 @@ import { GiftIconSvg } from './GiftArtwork';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { PrintSheetModal } from './PrintSheetModal';
+import { WordCardDetailModal } from './WordCardDetailModal';
 import { HelpTip, Tooltip } from './Tooltip';
 
 interface HoneycombReviewViewProps {
@@ -53,6 +55,7 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
   const [filterMode, setFilterMode] = useState<'all' | 'red' | 'green'>('all');
   const [includeAllRight, setIncludeAllRight] = useState(false);
   const [showPrintModal, setShowPrintModal] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<WordEntry | null>(null);
 
   const revisionItems = useMemo(
     () => buildKidRevisionList(activeChild, progressMap, customWordLists),
@@ -377,6 +380,19 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
                                 <Volume2 className="w-4 h-4" />
                               </button>
                             </Tooltip>
+                            <Tooltip content="Edit definition, sentence, or word history">
+                              <button
+                                type="button"
+                                aria-label={`Edit ${item.entry.word}`}
+                                onClick={() => {
+                                  asmrAudio.playWoodTap(2);
+                                  setEditingEntry(item.entry);
+                                }}
+                                className="w-8 h-8 rounded-lg bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] flex items-center justify-center cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            </Tooltip>
                           </div>
                           <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums mt-0.5">
                             {item.sourceLabel} · {modeLabel} · {item.accuracyPct}% accuracy · {formatNextReviewLabel(item.progress)}
@@ -499,6 +515,15 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
           childName={activeChild.name}
           words={visibleItems.map((item) => item.entry)}
           onClose={() => setShowPrintModal(false)}
+        />
+      )}
+      {editingEntry && (
+        <WordCardDetailModal
+          wordId={editingEntry.id}
+          fallbackEntry={editingEntry}
+          startInEditMode
+          showMemoryTrick
+          onClose={() => setEditingEntry(null)}
         />
       )}
     </div>

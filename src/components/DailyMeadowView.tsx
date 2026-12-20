@@ -18,7 +18,6 @@ import {
   Trash2,
   Upload,
   Volume2,
-  X,
 } from 'lucide-react';
 import type { BeeTier, CustomWordList, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
@@ -38,8 +37,7 @@ import {
 } from '../utils/memoryTricks';
 import { ChildAvatarIcon, StorybookImage } from './MeadowArtwork';
 import { GiftIconSvg } from './GiftArtwork';
-import { MemoryTrickCard } from './MemoryTrickCard';
-import { WordCluePanel } from './WordCluePanel';
+import { WordCardDetailModal } from './WordCardDetailModal';
 import { PersonalListImportModal } from './PersonalListImportModal';
 import { PrintSheetModal } from './PrintSheetModal';
 import { FamilyWordOfDayCard } from './FamilyWordOfDayCard';
@@ -882,62 +880,16 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
         </div>
       </section>
 
-      {/* Word Story Modal (Pronunciation, History of the Word, Word in a Sentence) */}
+      {/* Word Story & Inline Editor Modal */}
       {inspectWord && (
-        <div
-          className="fixed inset-0 z-50 bg-[#1C2B1E]/45 dark:bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
-          onClick={() => setInspectWord(null)}
-        >
-          <div
-            className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-xl max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 mb-5">
-              <div>
-                <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
-                  {TIER_META[inspectWord.tier].label}
-                </div>
-                <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
-                  {inspectWord.word}
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Close word story"
-                onClick={() => setInspectWord(null)}
-                className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <WordCluePanel entry={inspectWord} quizMode={false} />
-              <MemoryTrickCard entry={inspectWord} compact />
-            </div>
-
-            <div className="mt-6 pt-5 border-t border-[#DCE5D5] dark:border-[#2D4234] flex flex-wrap items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  const target = inspectWord;
-                  setInspectWord(null);
-                  onStartMode('voice_bee', [target, ...dailyWords.filter((w) => w.id !== target.id).slice(0, 4)]);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-[#E09114] text-white font-semibold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer"
-              >
-                Spell This Word Aloud
-              </button>
-              <button
-                type="button"
-                onClick={() => setInspectWord(null)}
-                className="px-4 py-2.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] font-semibold text-sm hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+        <WordCardDetailModal
+          wordId={inspectWord.id}
+          fallbackEntry={inspectWord}
+          showMemoryTrick
+          practiceNeighbors={dailyWords}
+          onPracticeWord={(mode, words) => onStartMode(mode, words)}
+          onClose={() => setInspectWord(null)}
+        />
       )}
       {/* Personal CSV / TXT List Import Modal */}
       {showImportModal && (

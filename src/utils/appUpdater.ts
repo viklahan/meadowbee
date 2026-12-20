@@ -156,6 +156,7 @@ export async function fetchLiveVersionManifest(
       signal: controller.signal,
       headers: {
         'Cache-Control': 'no-cache',
+        Pragma: 'no-cache',
       },
     });
     if (!res.ok) return null;

@@ -270,6 +270,16 @@ export interface StageCompletionSummary {
 export interface CustomWordItem {
   word: string;
   customHint?: string;
+  tier?: BeeTier;
+  partOfSpeech?: string;
+  definition?: string;
+  sentence?: string;
+  origin?: string;
+  pronunciation?: string;
+  syllables?: string;
+  wordHistory?: string;
+  alternateSpellings?: string[];
+  sourceNote?: string;
 }
 
 export interface CustomWordList {

@@ -58,6 +58,7 @@ import {
   getDigitalGiftById,
 } from '../data/stagesAndGifts';
 import { asmrAudio } from '../utils/asmrAudio';
+import { MAX_CUSTOM_LIST_WORDS } from '../utils/memoryTricks';
 import { isValidParentPin, type FamilyLoadStatus } from './familySetup';
 import { computeNextReviewAtMs } from '../utils/spacedRepetition';
 import {
@@ -193,6 +194,59 @@ function loadLocalSnapshot(): LocalSnapshot {
   } catch {
     return createDefaultLocalState();
   }
+}
+
+function sanitizeCustomWordItems(rawWords: unknown[]): CustomWordItem[] {
+  const clean: CustomWordItem[] = [];
+  for (const raw of rawWords) {
+    if (!raw || typeof raw !== 'object') continue;
+    const w = raw as Partial<CustomWordItem>;
+    if (typeof w.word !== 'string') continue;
+    const word = w.word.trim().slice(0, 64);
+    if (!word) continue;
+    const item: CustomWordItem = { word };
+    if (typeof w.customHint === 'string' && w.customHint.trim()) {
+      item.customHint = w.customHint.trim().slice(0, 500);
+    }
+    if (w.tier === 'one_bee' || w.tier === 'two_bee' || w.tier === 'three_bee') {
+      item.tier = w.tier;
+    }
+    if (typeof w.partOfSpeech === 'string' && w.partOfSpeech.trim()) {
+      item.partOfSpeech = w.partOfSpeech.trim().slice(0, 48);
+    }
+    if (typeof w.definition === 'string' && w.definition.trim()) {
+      item.definition = w.definition.trim().slice(0, 500);
+    }
+    if (typeof w.sentence === 'string' && w.sentence.trim()) {
+      item.sentence = w.sentence.trim().slice(0, 400);
+    }
+    if (typeof w.origin === 'string' && w.origin.trim()) {
+      item.origin = w.origin.trim().slice(0, 120);
+    }
+    if (typeof w.pronunciation === 'string' && w.pronunciation.trim()) {
+      item.pronunciation = w.pronunciation.trim().slice(0, 80);
+    }
+    if (typeof w.syllables === 'string' && w.syllables.trim()) {
+      item.syllables = w.syllables.trim().slice(0, 80);
+    }
+    if (typeof w.wordHistory === 'string' && w.wordHistory.trim()) {
+      item.wordHistory = w.wordHistory.trim().slice(0, 600);
+    }
+    if (Array.isArray(w.alternateSpellings)) {
+      const alts = w.alternateSpellings
+        .filter((a): a is string => typeof a === 'string')
+        .map((a) => a.trim().slice(0, 64))
+        .filter(Boolean)
+        .slice(0, 8);
+      if (alts.length > 0) item.alternateSpellings = alts;
+    }
+    if (typeof w.sourceNote === 'string' && w.sourceNote.trim()) {
+      item.sourceNote = w.sourceNote.trim().slice(0, 200);
+    }
+    clean.push(item);
+    if (clean.length >= MAX_CUSTOM_LIST_WORDS) break;
+  }
+  return clean;
 }
 
 function clearLocalSnapshot(): void {
@@ -730,16 +784,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           wlSnap.forEach((wlDoc) => {
             const d = wlDoc.data();
             const rawWords = Array.isArray(d.words) ? d.words : [];
-            const sanitizedWords: CustomWordItem[] = rawWords
-              .filter((w): w is { word: string; customHint?: string } => Boolean(w && typeof w.word === 'string'))
-              .map((w) => ({
-                word: String(w.word).trim().slice(0, 48),
-                ...(typeof w.customHint === 'string' && w.customHint.trim()
-                  ? { customHint: w.customHint.trim().slice(0, 140) }
-                  : {}),
-              }))
-              .filter((w) => w.word.length > 0)
-              .slice(0, 100);
+            const sanitizedWords = sanitizeCustomWordItems(rawWords);
             if (sanitizedWords.length > 0) {
               loadedLists.push({
                 id: wlDoc.id,
@@ -1966,15 +2011,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const cleanChildId = (input.childId || 'all').trim().slice(0, 64) || 'all';
       const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(input.testDate.trim()) ? input.testDate.trim() : '';
       const cleanCreatedBy: 'parent' | 'kid' = input.createdBy === 'kid' ? 'kid' : 'parent';
-      const cleanWords = input.words
-        .map((w) => ({
-          word: w.word.trim().slice(0, 48),
-          ...(w.customHint && w.customHint.trim()
-            ? { customHint: w.customHint.trim().slice(0, 140) }
-            : {}),
-        }))
-        .filter((w) => w.word.length > 0)
-        .slice(0, 100);
+      const cleanWords = sanitizeCustomWordItems(input.words);
 
       if (!cleanTitle || cleanWords.length === 0) return null;
 
@@ -2031,15 +2068,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const cleanTitle = patch.title.trim().slice(0, 80);
       const cleanChildId = (patch.childId || 'all').trim().slice(0, 64) || 'all';
       const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(patch.testDate.trim()) ? patch.testDate.trim() : '';
-      const cleanWords = patch.words
-        .map((w) => ({
-          word: w.word.trim().slice(0, 48),
-          ...(w.customHint && w.customHint.trim()
-            ? { customHint: w.customHint.trim().slice(0, 140) }
-            : {}),
-        }))
-        .filter((w) => w.word.length > 0)
-        .slice(0, 100);
+      const cleanWords = sanitizeCustomWordItems(patch.words);
 
       if (!cleanTitle || cleanWords.length === 0) return;
 

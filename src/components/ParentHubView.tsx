@@ -38,6 +38,7 @@ import {
 import { asmrAudio } from '../utils/asmrAudio';
 import {
   exportCustomListToCsv,
+  formatCustomListForEditor,
   MAX_CUSTOM_LIST_WORDS,
   MINI_ROUND_SIZE,
   parseSchoolWordInput,
@@ -326,11 +327,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     setListTitle(list.title);
     setListChildId(list.childId);
     setListTestDate(list.testDate);
-    setListWordsRaw(
-      list.words
-        .map((w) => (w.customHint ? `${w.word} - ${w.customHint}` : w.word))
-        .join('\n')
-    );
+    setListWordsRaw(formatCustomListForEditor(list));
   };
 
   const handleSaveSchoolList = async (e: React.FormEvent) => {
@@ -1355,7 +1352,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   </h3>
                 </div>
                 <p className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
-                  Upload CSV/TXT or paste up to {MAX_CUSTOM_LIST_WORDS} words — lists over 10 auto-split into Mini Rounds.
+                  Upload CSV/TXT or paste up to {MAX_CUSTOM_LIST_WORDS.toLocaleString()} words as-is — lists over 10 auto-split into Mini Rounds.
                 </p>
               </div>
               {editingListId && (
@@ -1431,7 +1428,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   Spelling Words (CSV, TXT, comma, or new line)
                 </label>
                 <span className="font-mono text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-                  {parsedSchoolPreview.items.length}/{MAX_CUSTOM_LIST_WORDS}
+                  {parsedSchoolPreview.items.length.toLocaleString()}/{MAX_CUSTOM_LIST_WORDS.toLocaleString()}
                 </span>
               </div>
               <textarea
@@ -1445,20 +1442,19 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#516354] dark:text-[#A9BBA8]">
                   <span className="font-mono tabular-nums">
                     <strong className="text-[#2A7D4F] dark:text-[#4ADE80]">
-                      {parsedSchoolPreview.matchedDictionaryCount}
+                      {parsedSchoolPreview.items.length.toLocaleString()}
                     </strong>{' '}
-                    built-in ·{' '}
-                    <strong className="text-[#C27A0A] dark:text-[#F5B82E]">
-                      {parsedSchoolPreview.enrichedOfflineCount}
-                    </strong>{' '}
-                    custom
+                    words as-is
+                    {parsedSchoolPreview.withDefinitionCount > 0 && (
+                      <> · {parsedSchoolPreview.withDefinitionCount.toLocaleString()} definitions</>
+                    )}
                     {parsedSchoolPreview.items.length > MINI_ROUND_SIZE && (
                       <> · {Math.ceil(parsedSchoolPreview.items.length / MINI_ROUND_SIZE)} mini rounds</>
                     )}
                   </span>
                   {parsedSchoolPreview.truncatedCount > 0 && (
                     <span className="text-[#C27A0A] dark:text-[#F5B82E] font-medium">
-                      Kept first {MAX_CUSTOM_LIST_WORDS}
+                      Kept first {MAX_CUSTOM_LIST_WORDS.toLocaleString()}
                     </span>
                   )}
                 </div>

@@ -11,6 +11,7 @@ import type {
 } from '../types';
 import { getWordBankState, getWordById, WORD_BANK } from '../data/wordBank';
 import { splitSyllables } from '../data/wordEnricher';
+import { spellingKey } from './spelling';
 
 // Lowercase lookup over the word bank, rebuilt whenever the bank changes (the official
 // list arrives after sign-in, so an index built at import time would miss it).
@@ -457,60 +458,49 @@ export function generateSpellingMemoryTrick(entry: WordEntry): OfflineMemoryTric
 }
 
 /**
- * Generates a deterministic Firestore-safe wordId for a parent-entered custom school word.
+ * Generates a deterministic Firestore-safe wordId for an imported custom word.
+ * Uses NFKD diacritic folding so accented words ("piñata", "éclair") and multi-word
+ * entries ("a cappella") map cleanly to valid Firestore document IDs.
  */
-export function makeCustomWordId(rawWord: string): string {
-  const clean = rawWord.toLowerCase().replace(/[^a-z]/g, '');
-  const existing = wordByLowercase.get(clean);
+export function makeCustomWordId(rawWord: string, fallbackIndex = 0): string {
+  const key = spellingKey(rawWord);
+  if (!key) return `cw_${fallbackIndex}`;
+  const existing = wordByLowercase.get(key);
   if (existing) return existing.id;
-  return `cw_${clean.slice(0, 48)}`;
+  return `cw_${key.slice(0, 48)}`;
 }
 
 /**
- * Resolves any parent custom word into a complete WordEntry offline.
- * Prefers the built-in 4,000-word Merriam-Webster lexicon when an exact match exists,
- * and falls back to MeadowBee's deterministic linguistic enricher otherwise.
+ * Resolves an imported custom word into a playable WordEntry strictly AS-IS.
+ * Never fabricates, alters, or assumes missing fields — every word, definition,
+ * part of speech, alternate spelling, and note comes verbatim from the imported list.
  */
 export function resolveCustomWordEntry(
   item: CustomWordItem,
   fallbackTier: BeeTier = 'one_bee',
   index = 0
 ): WordEntry {
-  const cleaned = item.word.trim().toLowerCase().replace(/[^a-z]/g, '');
-  const matched = wordByLowercase.get(cleaned);
-  const customHint = item.customHint?.trim();
+  const exactWord = item.word.trim();
+  const definition = item.definition?.trim() || item.customHint?.trim() || '';
+  const sentence = item.sentence?.trim() || '';
+  const alternateSpellings = item.alternateSpellings
+    ?.map((alt) => alt.trim())
+    .filter(Boolean);
 
-  if (matched) {
-    if (!customHint) {
-      return { ...matched, isSchoolStudyList: true };
-    }
-    const hintHasWord = new RegExp(`\\b${matched.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(customHint);
-    return {
-      ...matched,
-      definition: !hintHasWord && !matched.definition ? customHint : matched.definition,
-      sentence: hintHasWord ? customHint : matched.sentence,
-      isSchoolStudyList: true,
-    };
-  }
-
-  // Strict zero-fabrication rule: never invent etymology, pronunciation, meaning,
-  // or example sentences for a custom word that isn't in the verified word bank.
-  const safeWord = cleaned || 'meadow';
-  const hintContainsWord = Boolean(
-    customHint && new RegExp(`\\b${safeWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i').test(customHint)
-  );
   return {
-    id: makeCustomWordId(safeWord),
-    word: safeWord,
-    tier: fallbackTier,
-    listNumber: 9000 + index,
-    partOfSpeech: '',
-    syllables: '',
-    pronunciation: '',
-    origin: '',
-    wordHistory: '',
-    definition: customHint && !hintContainsWord ? customHint : '',
-    sentence: hintContainsWord && customHint ? customHint : '',
+    id: makeCustomWordId(exactWord, index),
+    word: exactWord,
+    tier: item.tier || fallbackTier,
+    listNumber: index + 1,
+    partOfSpeech: item.partOfSpeech?.trim() || '',
+    syllables: item.syllables?.trim() || '',
+    pronunciation: item.pronunciation?.trim() || '',
+    origin: item.origin?.trim() || '',
+    wordHistory: item.wordHistory?.trim() || '',
+    definition,
+    sentence,
+    ...(alternateSpellings && alternateSpellings.length > 0 ? { alternateSpellings } : {}),
+    ...(item.sourceNote?.trim() ? { sourceNote: item.sourceNote.trim() } : {}),
     contentSource: 'official',
     isSchoolStudyList: true,
   };
@@ -526,118 +516,258 @@ export function getCustomListEntries(
   return list.words.map((item, idx) => resolveCustomWordEntry(item, fallbackTier, idx));
 }
 
-export const MAX_CUSTOM_LIST_WORDS = 100;
+export const MAX_CUSTOM_LIST_WORDS = 1000;
 export const MINI_ROUND_SIZE = 10;
 
 export interface ParsedWordImportResult {
   items: CustomWordItem[];
-  matchedDictionaryCount: number;
-  enrichedOfflineCount: number;
+  withDefinitionCount: number;
+  withPartOfSpeechCount: number;
+  withAlternatesCount: number;
+  withNotesCount: number;
   skippedCount: number;
   truncatedCount: number;
+  detectedColumns: string[];
 }
 
 /**
- * Minimal RFC-4180-aware single CSV row splitter supporting quoted commas and escaped quotes.
+ * Full RFC-4180 CSV/TSV parser supporting quoted fields, embedded commas,
+ * escaped double quotes (""), and embedded newlines inside quoted cells.
  */
-function parseCsvRow(line: string, delimiter: string): string[] {
-  const cells: string[] = [];
-  let current = '';
+function parseDelimitedTable(text: string, delimiter: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
   let inQuotes = false;
 
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i += 1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
       } else {
-        inQuotes = !inQuotes;
+        cell += ch;
       }
-    } else if (ch === delimiter && !inQuotes) {
-      cells.push(current.trim());
-      current = '';
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(cell.trim());
+      cell = '';
+    } else if (ch === '\r') {
+      if (text[i + 1] === '\n') i += 1;
+      row.push(cell.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      cell = '';
+    } else if (ch === '\n') {
+      row.push(cell.trim());
+      if (row.some((c) => c.length > 0)) rows.push(row);
+      row = [];
+      cell = '';
     } else {
-      current += ch;
+      cell += ch;
     }
   }
-  cells.push(current.trim());
-  return cells;
+
+  row.push(cell.trim());
+  if (row.some((c) => c.length > 0)) rows.push(row);
+  return rows;
 }
 
-const HEADER_KEYWORDS = new Set([
-  'word',
-  'words',
-  'spelling',
-  'spellingword',
-  'spellingwords',
-  'term',
-  'vocabulary',
-  'vocab',
-  'item',
-  'entry',
-  'hint',
-  'clue',
-  'definition',
-  'sentence',
-  'meaning',
-  'notes',
-  'number',
-  'no',
-  '#',
-]);
+/**
+ * Minimal RFC-4180-aware single row splitter supporting quoted commas and escaped quotes.
+ */
+function parseCsvRow(line: string, delimiter: string): string[] {
+  return parseDelimitedTable(line, delimiter)[0] || [];
+}
 
-function isLikelyHeaderRow(cells: string[]): boolean {
-  if (cells.length === 0) return false;
-  const normalized = cells
-    .map((c) => c.toLowerCase().replace(/[^a-z#]/g, ''))
-    .filter(Boolean);
-  if (normalized.length === 0) return false;
-  // A single word like "word" on row 1 followed by more rows or multi-column header like "word,hint"
-  if (normalized.length >= 2) {
-    return HEADER_KEYWORDS.has(normalized[0]) && HEADER_KEYWORDS.has(normalized[1]);
+type CsvColumnRole =
+  | 'word'
+  | 'tier'
+  | 'partOfSpeech'
+  | 'definition'
+  | 'customHint'
+  | 'sentence'
+  | 'origin'
+  | 'pronunciation'
+  | 'syllables'
+  | 'wordHistory'
+  | 'alternateSpellings'
+  | 'sourceNote'
+  | 'ignore';
+
+const COLUMN_ROLE_BY_HEADER: Record<string, CsvColumnRole> = {
+  word: 'word',
+  words: 'word',
+  spelling: 'word',
+  spellingword: 'word',
+  spellingwords: 'word',
+  term: 'word',
+  vocabulary: 'word',
+  vocab: 'word',
+  entry: 'word',
+  item: 'word',
+  tier: 'tier',
+  level: 'tier',
+  bee: 'tier',
+  beetier: 'tier',
+  difficulty: 'tier',
+  partofspeech: 'partOfSpeech',
+  pos: 'partOfSpeech',
+  speech: 'partOfSpeech',
+  definition: 'definition',
+  definitions: 'definition',
+  meaning: 'definition',
+  def: 'definition',
+  hint: 'customHint',
+  clue: 'customHint',
+  memorytrick: 'customHint',
+  trick: 'customHint',
+  sentence: 'sentence',
+  example: 'sentence',
+  examplesentence: 'sentence',
+  usage: 'sentence',
+  origin: 'origin',
+  language: 'origin',
+  languageoforigin: 'origin',
+  etymology: 'origin',
+  pronunciation: 'pronunciation',
+  phonetic: 'pronunciation',
+  ipa: 'pronunciation',
+  syllables: 'syllables',
+  syllable: 'syllables',
+  wordhistory: 'wordHistory',
+  history: 'wordHistory',
+  alternatespellings: 'alternateSpellings',
+  alternatespelling: 'alternateSpellings',
+  alternates: 'alternateSpellings',
+  variants: 'alternateSpellings',
+  variant: 'alternateSpellings',
+  altspellings: 'alternateSpellings',
+  trapflags: 'sourceNote',
+  trapflag: 'sourceNote',
+  traps: 'sourceNote',
+  notes: 'sourceNote',
+  note: 'sourceNote',
+  sourcenote: 'sourceNote',
+  flags: 'sourceNote',
+  tags: 'sourceNote',
+  '#': 'ignore',
+  no: 'ignore',
+  num: 'ignore',
+  number: 'ignore',
+  id: 'ignore',
+  index: 'ignore',
+  masterystatus: 'ignore',
+  status: 'ignore',
+  mastery: 'ignore',
+};
+
+function normalizeHeaderKey(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z#]/g, '');
+}
+
+function detectHeaderColumnMap(
+  cells: string[]
+): { map: Partial<Record<CsvColumnRole, number>>; labels: string[] } | null {
+  if (cells.length === 0) return null;
+  const map: Partial<Record<CsvColumnRole, number>> = {};
+  const labels: string[] = [];
+  let recognizedCount = 0;
+
+  cells.forEach((cell, idx) => {
+    const key = normalizeHeaderKey(cell);
+    const role = COLUMN_ROLE_BY_HEADER[key];
+    if (role) {
+      recognizedCount += 1;
+      if (role !== 'ignore' && map[role] === undefined) {
+        map[role] = idx;
+        labels.push(cell.trim());
+      }
+    }
+  });
+
+  if (map.word === undefined) return null;
+  if (cells.length === 1) {
+    const single = normalizeHeaderKey(cells[0]);
+    return ['word', 'words', 'spellingword', 'spellingwords', 'vocabulary'].includes(single)
+      ? { map, labels }
+      : null;
   }
-  return ['word', 'words', 'spellingword', 'spellingwords', 'vocabulary'].includes(normalized[0]);
+  return recognizedCount >= 2 ? { map, labels } : null;
+}
+
+function parseExplicitTier(raw: string): BeeTier | undefined {
+  const lower = raw.trim().toLowerCase();
+  if (!lower) return undefined;
+  if (/\b(tier\s*1|one\s*bee|1\s*bee)\b/.test(lower) || lower === '1' || lower === 'one_bee') {
+    return 'one_bee';
+  }
+  if (/\b(tier\s*2|two\s*bee|2\s*bee)\b/.test(lower) || lower === '2' || lower === 'two_bee') {
+    return 'two_bee';
+  }
+  if (/\b(tier\s*3|three\s*bee|3\s*bee)\b/.test(lower) || lower === '3' || lower === 'three_bee') {
+    return 'three_bee';
+  }
+  return undefined;
+}
+
+function parseAlternateSpellingsCell(raw: string): string[] | undefined {
+  const cleaned = raw.trim();
+  if (!cleaned) return undefined;
+  const parts = cleaned
+    .split(/[;,]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.length > 0 ? parts.slice(0, 8) : undefined;
 }
 
 function stripLeadingListNumber(raw: string): string {
   return raw.replace(/^\s*(?:#?\d+\s*[.):\-–—]\s*|[-*•]\s+)/, '').trim();
 }
 
+function sanitizeVerbatimWord(raw: string, stripListPrefix: boolean): string {
+  const unwrapped = raw.trim().replace(/^["']+|["']+$/g, '').trim();
+  const base = stripListPrefix ? stripLeadingListNumber(unwrapped) : unwrapped;
+  // Normalize whitespace only; preserve exact capitalization, diacritics, hyphens, apostrophes, and spaces.
+  return base.replace(/\s+/g, ' ').trim().slice(0, 64);
+}
+
 /**
- * Parses pasted text OR uploaded .csv / .txt file content 100% offline.
- * Supports:
- * - RFC-4180 CSV rows (`word,hint` or `"photosynthesis","how plants make food"` or `1,rhythm,hint`)
- * - Tab-separated TSV rows
- * - Numbered or bulleted lists (`1. separate`, `2) necessary`)
- * - Dash hints (`necessary - 1 collar and 2 sleeves`)
- * - Plain comma-, semicolon-, or newline-separated word lists
- * Deduplicates case-insensitively and caps at 100 words with full summary counts.
+ * Parses pasted text OR uploaded .csv / .tsv / .txt file content 100% offline, strictly AS-IS.
+ * Preserves exact spelling (case, accents, hyphens, multi-word phrases) and maps all structured
+ * CSV columns (Word, Tier, Part of Speech, Definition, Alternate Spellings, Trap Flags/Notes,
+ * Sentence, Origin, Pronunciation, Syllables, Word History, Hint) without fabricating or mutating data.
  */
 export function parseSchoolWordInput(rawText: string): ParsedWordImportResult {
   const cleanedRaw = rawText.replace(/^\uFEFF/, '');
-  const rawLines = cleanedRaw
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
   const seen = new Set<string>();
   const items: CustomWordItem[] = [];
-  let matchedDictionaryCount = 0;
-  let enrichedOfflineCount = 0;
+  let withDefinitionCount = 0;
+  let withPartOfSpeechCount = 0;
+  let withAlternatesCount = 0;
+  let withNotesCount = 0;
   let skippedCount = 0;
   let truncatedCount = 0;
+  let detectedColumns: string[] = [];
 
-  const tryAddEntry = (rawWordPart: string, rawHintPart = '') => {
-    const cleanWord = stripLeadingListNumber(rawWordPart)
-      .toLowerCase()
-      .replace(/[^a-z]/g, '')
-      .slice(0, 32);
-    if (cleanWord.length < 2) {
+  const tryAddItem = (candidate: CustomWordItem, stripListPrefix: boolean) => {
+    const exactWord = sanitizeVerbatimWord(candidate.word, stripListPrefix);
+    // Require at least one letter so stray punctuation or blank rows are skipped cleanly.
+    if (!exactWord || !/\p{L}/u.test(exactWord)) {
       skippedCount += 1;
       return;
     }
-    if (seen.has(cleanWord)) {
+    const dedupeKey = exactWord.normalize('NFC').toLowerCase();
+    if (seen.has(dedupeKey)) {
       skippedCount += 1;
       return;
     }
@@ -645,38 +775,130 @@ export function parseSchoolWordInput(rawText: string): ParsedWordImportResult {
       truncatedCount += 1;
       return;
     }
-    seen.add(cleanWord);
-    const cleanHint = rawHintPart.replace(/^["']|["']$/g, '').trim().slice(0, 140);
-    items.push(cleanHint ? { word: cleanWord, customHint: cleanHint } : { word: cleanWord });
-    if (wordByLowercase.has(cleanWord)) {
-      matchedDictionaryCount += 1;
-    } else {
-      enrichedOfflineCount += 1;
+    seen.add(dedupeKey);
+
+    const next: CustomWordItem = { word: exactWord };
+    const cleanDef = candidate.definition?.trim().slice(0, 500);
+    const cleanHint = candidate.customHint?.trim().slice(0, 500);
+    const cleanPos = candidate.partOfSpeech?.trim().slice(0, 48);
+    const cleanSentence = candidate.sentence?.trim().slice(0, 400);
+    const cleanOrigin = candidate.origin?.trim().slice(0, 120);
+    const cleanPron = candidate.pronunciation?.trim().slice(0, 80);
+    const cleanSyllables = candidate.syllables?.trim().slice(0, 80);
+    const cleanHistory = candidate.wordHistory?.trim().slice(0, 600);
+    const cleanNote = candidate.sourceNote?.trim().slice(0, 200);
+    const cleanAlts = candidate.alternateSpellings
+      ?.map((a) => a.trim().slice(0, 64))
+      .filter(Boolean);
+
+    if (candidate.tier) next.tier = candidate.tier;
+    if (cleanPos) {
+      next.partOfSpeech = cleanPos;
+      withPartOfSpeechCount += 1;
     }
+    if (cleanDef) {
+      next.definition = cleanDef;
+      withDefinitionCount += 1;
+    } else if (cleanHint) {
+      next.customHint = cleanHint;
+      withDefinitionCount += 1;
+    }
+    if (cleanDef && cleanHint) next.customHint = cleanHint;
+    if (cleanSentence) next.sentence = cleanSentence;
+    if (cleanOrigin) next.origin = cleanOrigin;
+    if (cleanPron) next.pronunciation = cleanPron;
+    if (cleanSyllables) next.syllables = cleanSyllables;
+    if (cleanHistory) next.wordHistory = cleanHistory;
+    if (cleanAlts && cleanAlts.length > 0) {
+      next.alternateSpellings = cleanAlts;
+      withAlternatesCount += 1;
+    }
+    if (cleanNote) {
+      next.sourceNote = cleanNote;
+      withNotesCount += 1;
+    }
+
+    items.push(next);
   };
 
-  // Detect whether multi-line CSV/TSV format is being used (e.g., header row or quoted 2-column rows)
-  const firstRowTab = rawLines[0] ? parseCsvRow(rawLines[0], '\t') : [];
-  const firstRowComma = rawLines[0] ? parseCsvRow(rawLines[0], ',') : [];
-  const looksLikeHeaderTab = rawLines.length > 1 && isLikelyHeaderRow(firstRowTab);
-  const looksLikeHeaderComma = rawLines.length > 1 && isLikelyHeaderRow(firstRowComma);
+  // First check whether the input is a structured CSV or TSV table with a recognized header row.
+  const firstLine = cleanedRaw.split(/\r?\n/).find((l) => l.trim().length > 0) || '';
+  const tabHeader = firstLine.includes('\t') ? detectHeaderColumnMap(parseCsvRow(firstLine, '\t')) : null;
+  const commaHeader = !tabHeader && firstLine.includes(',')
+    ? detectHeaderColumnMap(parseCsvRow(firstLine, ','))
+    : null;
+  const singleColHeader = !tabHeader && !commaHeader
+    ? detectHeaderColumnMap([firstLine.trim()])
+    : null;
+
+  if (tabHeader || commaHeader) {
+    const delimiter = tabHeader ? '\t' : ',';
+    const header = (tabHeader || commaHeader)!;
+    detectedColumns = header.labels;
+    const tableRows = parseDelimitedTable(cleanedRaw, delimiter);
+    const col = header.map;
+
+    for (let rowIdx = 1; rowIdx < tableRows.length; rowIdx++) {
+      const cols = tableRows[rowIdx];
+      const wordCell = col.word !== undefined ? cols[col.word] || '' : '';
+      if (!wordCell.trim()) continue;
+
+      const tierRaw = col.tier !== undefined ? cols[col.tier] || '' : '';
+      const altRaw = col.alternateSpellings !== undefined ? cols[col.alternateSpellings] || '' : '';
+
+      tryAddItem(
+        {
+          word: wordCell,
+          tier: parseExplicitTier(tierRaw),
+          partOfSpeech: col.partOfSpeech !== undefined ? cols[col.partOfSpeech] || '' : '',
+          definition: col.definition !== undefined ? cols[col.definition] || '' : '',
+          customHint: col.customHint !== undefined ? cols[col.customHint] || '' : '',
+          sentence: col.sentence !== undefined ? cols[col.sentence] || '' : '',
+          origin: col.origin !== undefined ? cols[col.origin] || '' : '',
+          pronunciation: col.pronunciation !== undefined ? cols[col.pronunciation] || '' : '',
+          syllables: col.syllables !== undefined ? cols[col.syllables] || '' : '',
+          wordHistory: col.wordHistory !== undefined ? cols[col.wordHistory] || '' : '',
+          alternateSpellings: parseAlternateSpellingsCell(altRaw),
+          sourceNote: col.sourceNote !== undefined ? cols[col.sourceNote] || '' : '',
+        },
+        false
+      );
+    }
+
+    return {
+      items,
+      withDefinitionCount,
+      withPartOfSpeechCount,
+      withAlternatesCount,
+      withNotesCount,
+      skippedCount,
+      truncatedCount,
+      detectedColumns,
+    };
+  }
+
+  // Plain-text, headerless CSV/TSV, dash hints, or one-word-per-line input.
+  const rawLines = cleanedRaw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 
   for (let lineIdx = 0; lineIdx < rawLines.length; lineIdx++) {
     const line = rawLines[lineIdx];
-
-    if (lineIdx === 0 && (looksLikeHeaderTab || looksLikeHeaderComma)) {
+    if (lineIdx === 0 && singleColHeader && rawLines.length > 1) {
+      detectedColumns = singleColHeader.labels;
       continue;
     }
 
     // 1. Tab-separated line: word \t hint (or index \t word \t hint)
     if (line.includes('\t')) {
-      const cols = parseCsvRow(line, '\t').filter((c, i) => i < 3);
+      const cols = parseCsvRow(line, '\t');
       if (cols.length >= 2 && /^\d+$/.test(cols[0])) {
-        tryAddEntry(cols[1], cols[2] || '');
+        tryAddItem({ word: cols[1], customHint: cols[2] || '' }, false);
       } else if (cols.length >= 2) {
-        tryAddEntry(cols[0], cols[1]);
+        tryAddItem({ word: cols[0], customHint: cols[1] }, false);
       } else if (cols[0]) {
-        tryAddEntry(cols[0]);
+        tryAddItem({ word: cols[0] }, false);
       }
       continue;
     }
@@ -684,27 +906,25 @@ export function parseSchoolWordInput(rawText: string): ParsedWordImportResult {
     // 2. Dash hint line: `necessary - 1 collar and 2 sleeves`
     const dashIdx = line.indexOf(' - ');
     if (dashIdx >= 0 && !line.startsWith('"')) {
-      tryAddEntry(line.slice(0, dashIdx), line.slice(dashIdx + 3));
+      tryAddItem({ word: line.slice(0, dashIdx), customHint: line.slice(dashIdx + 3) }, true);
       continue;
     }
 
-    // 3. Comma-separated line: distinguish CSV `word, hint` vs. flat list `apple, banana, cherry`
+    // 3. Comma-separated line: distinguish `word, hint` vs. flat list `apple, banana, cherry`
     if (line.includes(',')) {
       const cols = parseCsvRow(line, ',');
       if (cols.length >= 2 && /^\d+$/.test(cols[0])) {
-        // Numbered CSV row: `1, rhythm, no regular vowels`
-        tryAddEntry(cols[1], cols.slice(2).join(', '));
+        tryAddItem({ word: cols[1], customHint: cols.slice(2).join(', ') }, false);
         continue;
       }
       const secondColHasSpace = cols.length === 2 && /\s/.test(cols[1].trim());
       const hasQuotedHint = cols.length === 2 && line.includes('"');
-      if (looksLikeHeaderComma || secondColHasSpace || hasQuotedHint) {
-        tryAddEntry(cols[0], cols.slice(1).join(', '));
+      if (secondColHasSpace || hasQuotedHint) {
+        tryAddItem({ word: cols[0], customHint: cols.slice(1).join(', ') }, true);
         continue;
       }
-      // Otherwise treat as a flat comma-separated list of words on one line
       for (const part of cols) {
-        if (part.trim()) tryAddEntry(part);
+        if (part.trim()) tryAddItem({ word: part }, true);
       }
       continue;
     }
@@ -714,25 +934,28 @@ export function parseSchoolWordInput(rawText: string): ParsedWordImportResult {
       const cols = parseCsvRow(line, ';');
       const secondColHasSpace = cols.length === 2 && /\s/.test(cols[1].trim());
       if (secondColHasSpace) {
-        tryAddEntry(cols[0], cols[1]);
+        tryAddItem({ word: cols[0], customHint: cols[1] }, true);
       } else {
         for (const part of cols) {
-          if (part.trim()) tryAddEntry(part);
+          if (part.trim()) tryAddItem({ word: part }, true);
         }
       }
       continue;
     }
 
     // 5. Single word per line
-    tryAddEntry(line);
+    tryAddItem({ word: line }, true);
   }
 
   return {
     items,
-    matchedDictionaryCount,
-    enrichedOfflineCount,
+    withDefinitionCount,
+    withPartOfSpeechCount,
+    withAlternatesCount,
+    withNotesCount,
     skippedCount,
     truncatedCount,
+    detectedColumns,
   };
 }
 
@@ -741,19 +964,15 @@ export function parseSchoolWordInput(rawText: string): ParsedWordImportResult {
  */
 export function buildSampleCsvContent(): string {
   return [
-    'word,hint',
-    'photosynthesis,"How green plants turn sunlight into food"',
-    'chlorophyll,"The green pigment in leaves"',
-    'necessary,"1 collar (c) and 2 sleeves (ss)"',
-    'separate,"There is a rat hiding inside sep-A-RAT-e"',
-    'rhythm,"Rhythm Helps Your Two Hips Move"',
-    'calendar,"Ends with -AR like a gold star"',
-    'tomorrow,"One M and two R letters"',
-    'meadow,"A sunny field of wildflowers"',
-    'pollinator,"A bee or butterfly that helps flowers grow"',
-    'accomplish,"To finish something you worked hard on"',
-    'atmosphere,"The blanket of air around Earth"',
-    'curiosity,"Eager desire to learn and explore"',
+    'Word,Part of Speech,Definition,Alternate Spellings,Notes',
+    'photosynthesis,noun,"How green plants turn sunlight into food",,',
+    'chlorophyll,noun,"The green pigment in leaves",,',
+    'necessary,adjective,"Required or essential",,"1 collar (c) and 2 sleeves (ss)"',
+    'separate,verb,"To set or keep apart",,"There is a rat hiding inside sep-A-RAT-e"',
+    'rhythm,noun,"A regular repeated pattern of sound or movement",,"Rhythm Helps Your Two Hips Move"',
+    'calendar,noun,"A chart showing the days, weeks, and months of a year",,"Ends with -AR"',
+    'tomorrow,noun,"The day after today",,"One M and two R letters"',
+    'meadow,noun,"A sunny field of grass and wildflowers",,',
   ].join('\n');
 }
 
@@ -764,15 +983,94 @@ function escapeCsvCell(value: string): string {
   return value;
 }
 
+function formatTierForCsv(tier?: BeeTier): string {
+  if (tier === 'one_bee') return 'Tier 1';
+  if (tier === 'two_bee') return 'Tier 2';
+  if (tier === 'three_bee') return 'Tier 3';
+  return '';
+}
+
+function hasRichCustomFields(words: CustomWordItem[]): boolean {
+  return words.some(
+    (w) =>
+      Boolean(
+        w.tier ||
+          w.partOfSpeech ||
+          w.definition ||
+          w.sentence ||
+          w.origin ||
+          w.pronunciation ||
+          w.syllables ||
+          w.wordHistory ||
+          (w.alternateSpellings && w.alternateSpellings.length > 0) ||
+          w.sourceNote
+      )
+  );
+}
+
 /**
- * Exports any saved CustomWordList back to a clean CSV string.
+ * Exports any saved CustomWordList back to a clean, lossless CSV string.
  */
 export function exportCustomListToCsv(list: CustomWordList): string {
-  const rows = ['word,hint'];
+  if (!hasRichCustomFields(list.words)) {
+    const rows = ['Word,Hint'];
+    for (const item of list.words) {
+      rows.push(`${escapeCsvCell(item.word)},${escapeCsvCell(item.customHint || '')}`);
+    }
+    return rows.join('\n');
+  }
+
+  const columns: Array<{ header: string; get: (w: CustomWordItem) => string }> = [
+    { header: 'Word', get: (w) => w.word },
+  ];
+  const optionalCols: Array<{
+    header: string;
+    present: (w: CustomWordItem) => boolean;
+    get: (w: CustomWordItem) => string;
+  }> = [
+    { header: 'Tier', present: (w) => Boolean(w.tier), get: (w) => formatTierForCsv(w.tier) },
+    { header: 'Part of Speech', present: (w) => Boolean(w.partOfSpeech), get: (w) => w.partOfSpeech || '' },
+    {
+      header: 'Definition',
+      present: (w) => Boolean(w.definition || w.customHint),
+      get: (w) => w.definition || w.customHint || '',
+    },
+    {
+      header: 'Alternate Spellings',
+      present: (w) => Boolean(w.alternateSpellings && w.alternateSpellings.length > 0),
+      get: (w) => (w.alternateSpellings || []).join('; '),
+    },
+    { header: 'Notes', present: (w) => Boolean(w.sourceNote), get: (w) => w.sourceNote || '' },
+    { header: 'Sentence', present: (w) => Boolean(w.sentence), get: (w) => w.sentence || '' },
+    { header: 'Origin', present: (w) => Boolean(w.origin), get: (w) => w.origin || '' },
+    { header: 'Pronunciation', present: (w) => Boolean(w.pronunciation), get: (w) => w.pronunciation || '' },
+    { header: 'Syllables', present: (w) => Boolean(w.syllables), get: (w) => w.syllables || '' },
+    { header: 'Word History', present: (w) => Boolean(w.wordHistory), get: (w) => w.wordHistory || '' },
+  ];
+
+  for (const col of optionalCols) {
+    if (list.words.some(col.present)) {
+      columns.push({ header: col.header, get: col.get });
+    }
+  }
+
+  const rows = [columns.map((c) => escapeCsvCell(c.header)).join(',')];
   for (const item of list.words) {
-    rows.push(`${escapeCsvCell(item.word)},${escapeCsvCell(item.customHint || '')}`);
+    rows.push(columns.map((c) => escapeCsvCell(c.get(item))).join(','));
   }
   return rows.join('\n');
+}
+
+/**
+ * Formats an existing CustomWordList back into the textarea editor without losing rich CSV columns.
+ */
+export function formatCustomListForEditor(list: CustomWordList): string {
+  if (hasRichCustomFields(list.words)) {
+    return exportCustomListToCsv(list);
+  }
+  return list.words
+    .map((w) => (w.customHint ? `${w.word} - ${w.customHint}` : w.word))
+    .join('\n');
 }
 
 /**

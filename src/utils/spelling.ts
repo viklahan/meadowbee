@@ -22,7 +22,13 @@ export function spellingKey(text: string): string {
 /** Every spelling the source list accepts for this entry: the headword plus printed alternates. */
 export function acceptedSpellingKeys(entry: Pick<WordEntry, 'word' | 'alternateSpellings'>): Set<string> {
   const keys = new Set<string>([spellingKey(entry.word)]);
-  for (const alt of entry.alternateSpellings ?? []) keys.add(spellingKey(alt));
+  for (const alt of entry.alternateSpellings ?? []) {
+    keys.add(spellingKey(alt));
+    const withoutNotes = alt.replace(/\([^)]*\)/g, '').trim();
+    if (withoutNotes && withoutNotes !== alt) {
+      keys.add(spellingKey(withoutNotes));
+    }
+  }
   keys.delete('');
   return keys;
 }

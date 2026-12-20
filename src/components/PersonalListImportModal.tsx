@@ -13,6 +13,7 @@ import type { CustomWordList } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import {
   buildSampleCsvContent,
+  formatCustomListForEditor,
   MAX_CUSTOM_LIST_WORDS,
   MINI_ROUND_SIZE,
   parseSchoolWordInput,
@@ -50,8 +51,8 @@ export const WordFileDropzone: React.FC<WordFileDropzoneProps> = ({
       return;
     }
 
-    if (file.size > 512 * 1024) {
-      setErrorMsg('That file is too large (max 512 KB). Try a smaller .csv or .txt list.');
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg('That file is too large (max 2 MB). Try a smaller .csv or .txt list.');
       return;
     }
 
@@ -125,7 +126,7 @@ export const WordFileDropzone: React.FC<WordFileDropzoneProps> = ({
                 Drop a .CSV or .TXT file here, or browse
               </div>
               <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] leading-snug">
-                Supports <code className="font-mono">word,hint</code>, numbered lists, or one word per line (100% offline, up to {MAX_CUSTOM_LIST_WORDS} words)
+                Imports words and columns verbatim (CSV/TSV headers, <code className="font-mono">word,hint</code>, or one word per line — up to {MAX_CUSTOM_LIST_WORDS.toLocaleString()} words)
               </div>
             </div>
           </div>
@@ -179,11 +180,7 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
   const [title, setTitle] = useState(editingList?.title || '');
   const [testDate, setTestDate] = useState(editingList?.testDate || '');
   const [rawText, setRawText] = useState(
-    editingList
-      ? editingList.words
-          .map((w) => (w.customHint ? `${w.word} - ${w.customHint}` : w.word))
-          .join('\n')
-      : ''
+    editingList ? formatCustomListForEditor(editingList) : ''
   );
   const [saving, setSaving] = useState(false);
 
@@ -247,7 +244,7 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
               <span>MeadowBee · Part of Beuk Studio · {activeChild.name}’s Personal Lists</span>
               <HelpTip
                 align="left"
-                text="Upload any .CSV or .TXT file—or paste up to 100 spelling words! Lists with more than 10 words automatically split into bite-sized 10-word Mini Rounds."
+                text={`Upload any .CSV or .TXT file—or paste up to ${MAX_CUSTOM_LIST_WORDS.toLocaleString()} spelling words! Every word and column is imported verbatim, and lists over 10 words auto-split into 10-word Mini Rounds.`}
               />
             </div>
             <h2 className="font-display text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
@@ -302,10 +299,10 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
             <div className="flex items-center justify-between gap-2 mb-1">
               <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 <FileText className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
-                <span>Paste or Edit Words (up to {MAX_CUSTOM_LIST_WORDS} words)</span>
+                <span>Paste or Edit Words (up to {MAX_CUSTOM_LIST_WORDS.toLocaleString()} words)</span>
               </label>
               <span className="font-mono text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-                {parsed.items.length} / {MAX_CUSTOM_LIST_WORDS}
+                {parsed.items.length.toLocaleString()} / {MAX_CUSTOM_LIST_WORDS.toLocaleString()}
               </span>
             </div>
             <textarea
@@ -358,9 +355,20 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
             <div className="p-4 rounded-2xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="font-mono text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
-                  <strong className="text-[#2A7D4F] dark:text-[#4ADE80]">{parsed.matchedDictionaryCount}</strong> matched built-in words ·{' '}
-                  <strong className="text-[#C27A0A] dark:text-[#F5B82E]">{parsed.enrichedOfflineCount}</strong> auto-generated (unverified)
-                  {parsed.skippedCount > 0 ? ` · ${parsed.skippedCount} skipped` : ''}
+                  <strong className="text-[#2A7D4F] dark:text-[#4ADE80]">
+                    {parsed.items.length.toLocaleString()}
+                  </strong>{' '}
+                  words imported as-is
+                  {parsed.withDefinitionCount > 0
+                    ? ` · ${parsed.withDefinitionCount.toLocaleString()} with definitions`
+                    : ''}
+                  {parsed.withPartOfSpeechCount > 0
+                    ? ` · ${parsed.withPartOfSpeechCount.toLocaleString()} with parts of speech`
+                    : ''}
+                  {parsed.withAlternatesCount > 0
+                    ? ` · ${parsed.withAlternatesCount.toLocaleString()} with alternate spellings`
+                    : ''}
+                  {parsed.skippedCount > 0 ? ` · ${parsed.skippedCount} duplicate/blank skipped` : ''}
                 </div>
                 {parsed.items.length > MINI_ROUND_SIZE && (
                   <span className="inline-flex items-center gap-1 font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">
@@ -372,7 +380,7 @@ export const PersonalListImportModal: React.FC<PersonalListImportModalProps> = (
 
               {parsed.truncatedCount > 0 && (
                 <div className="text-[11px] font-semibold text-[#A63A24] dark:text-[#FCA5A5]">
-                  First {MAX_CUSTOM_LIST_WORDS} unique words kept ({parsed.truncatedCount} extra words trimmed to stay within the 100-word limit).
+                  First {MAX_CUSTOM_LIST_WORDS.toLocaleString()} unique words kept ({parsed.truncatedCount.toLocaleString()} extra words trimmed to stay within the {MAX_CUSTOM_LIST_WORDS.toLocaleString()}-word limit).
                 </div>
               )}
 

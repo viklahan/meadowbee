@@ -50,7 +50,7 @@ export const MiniRoundPicker: React.FC<MiniRoundPickerProps> = ({
         </span>
       </div>
 
-      <div className={`grid gap-2 ${compact ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}>
+      <div className={`grid gap-2 max-h-64 overflow-y-auto pr-1 ${compact ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}>
         {rounds.map((round) => {
           const isSelected = round.id === activeRound.id;
           const isAllMastered = !round.isUnmasteredOnly && round.masteredCount >= round.entries.length;

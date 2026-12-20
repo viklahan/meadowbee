@@ -115,7 +115,7 @@ service cloud.firestore {
         && data.ownerId is string && data.ownerId == parentId && data.ownerId == request.auth.uid
         && data.childId is string && data.childId == childId
         && data.wordId is string && data.wordId == wordId && data.wordId.size() <= 64
-        && data.word is string && data.word.size() >= 1 && data.word.size() <= 48
+        && data.word is string && data.word.size() >= 1 && data.word.size() <= 64
         && isValidTier(data.tier)
         && data.attempts is int && data.attempts >= 0 && data.attempts <= 10000
         && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 10000
@@ -208,9 +208,9 @@ service cloud.firestore {
         && data.childId is string && data.childId.size() >= 1 && data.childId.size() <= 64
         && (!('createdBy' in data) || (data.createdBy is string && data.createdBy in ['parent', 'kid']))
         && data.testDate is string && data.testDate.size() <= 10 && data.testDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
-        && data.words is list && data.words.size() >= 1 && data.words.size() <= 100
+        && data.words is list && data.words.size() >= 1 && data.words.size() <= 1000
         && data.words[0] is map
-        && data.words[0].word is string && data.words[0].word.size() >= 1 && data.words[0].word.size() <= 48
+        && data.words[0].word is string && data.words[0].word.size() >= 1 && data.words[0].word.size() <= 64
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }

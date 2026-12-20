@@ -192,7 +192,7 @@
         "word": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 48
+          "maxLength": 64
         },
         "tier": {
           "type": "string",
@@ -424,7 +424,7 @@
     },
     "CustomWordList": {
       "title": "CustomWordList",
-      "description": "Custom school or personal spelling list (up to 100 words) created by a parent or kid.",
+      "description": "Custom school or personal spelling list (up to 1,000 words) created by a parent or kid.",
       "type": "object",
       "properties": {
         "ownerId": {

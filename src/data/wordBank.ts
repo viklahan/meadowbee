@@ -129,27 +129,52 @@ export const HIDDEN_GENERATED_WORD_COUNT = generatedHidden;
 
 let state: WordBankState = { status: 'idle', info: null, version: 0 };
 const listeners = new Set<() => void>();
+let currentOfficial: { year: string; entries: WordEntry[] } | null = null;
+let currentOverrides: Record<string, import('../types').WordOverride> = {};
+const baseById = new Map<string, WordEntry>();
+
+function applyOverrideToEntry(
+  base: WordEntry,
+  override: import('../types').WordOverride | undefined
+): WordEntry {
+  if (!override) return base;
+  return {
+    ...base,
+    partOfSpeech: override.partOfSpeech !== undefined ? override.partOfSpeech : base.partOfSpeech,
+    pronunciation: override.pronunciation !== undefined ? override.pronunciation : base.pronunciation,
+    syllables: override.syllables !== undefined ? override.syllables : base.syllables,
+    origin: override.origin !== undefined ? override.origin : base.origin,
+    definition: override.definition !== undefined ? override.definition : base.definition,
+    sentence: override.sentence !== undefined ? override.sentence : base.sentence,
+    wordHistory: override.wordHistory !== undefined ? override.wordHistory : base.wordHistory,
+    parentEdited: true,
+  };
+}
 
 function rebuild(official: { year: string; entries: WordEntry[] } | null) {
-  const all = mergeWordSources(curatedWords, official?.entries ?? []);
+  currentOfficial = official;
+  const baseAll = mergeWordSources(curatedWords, official?.entries ?? []);
   WORD_BANK.length = 0;
   byId.clear();
+  baseById.clear();
   WORD_BANK_BY_TIER.one_bee = [];
   WORD_BANK_BY_TIER.two_bee = [];
   WORD_BANK_BY_TIER.three_bee = [];
-  for (const w of all) {
-    WORD_BANK.push(w);
-    byId.set(w.id, w);
-    WORD_BANK_BY_TIER[w.tier].push(w);
+  for (const baseWord of baseAll) {
+    baseById.set(baseWord.id, baseWord);
+    const mergedWord = applyOverrideToEntry(baseWord, currentOverrides[baseWord.id]);
+    WORD_BANK.push(mergedWord);
+    byId.set(mergedWord.id, mergedWord);
+    WORD_BANK_BY_TIER[mergedWord.tier].push(mergedWord);
   }
   OFFICIAL_LIST_INFO = official ? { year: official.year, count: official.entries.length } : null;
-  TOTAL_WORD_COUNT = all.length;
+  TOTAL_WORD_COUNT = baseAll.length;
   WORD_LIST_SUMMARY = OFFICIAL_LIST_INFO
     ? `${OFFICIAL_LIST_INFO.count.toLocaleString()} official ${OFFICIAL_LIST_INFO.year} Words of the Champions words` +
-      (all.length > OFFICIAL_LIST_INFO.count
-        ? ` + ${(all.length - OFFICIAL_LIST_INFO.count).toLocaleString()} hand-written extras`
+      (baseAll.length > OFFICIAL_LIST_INFO.count
+        ? ` + ${(baseAll.length - OFFICIAL_LIST_INFO.count).toLocaleString()} hand-written extras`
         : '')
-    : `${all.length} hand-written practice words`;
+    : `${baseAll.length} hand-written practice words`;
 }
 
 rebuild(null);
@@ -166,6 +191,23 @@ export function installOfficialList(
 ) {
   rebuild(official);
   emit({ status: official ? 'loaded' : status, info: OFFICIAL_LIST_INFO });
+}
+
+/**
+ * Applies the signed-in parent account's saved word edits onto WORD_BANK live,
+ * and notifies all subscribed views via useWordBank(). Passing {} restores defaults.
+ */
+export function applyParentWordOverrides(
+  overrides: Record<string, import('../types').WordOverride>
+) {
+  currentOverrides = { ...overrides };
+  rebuild(currentOfficial);
+  emit({ status: state.status, info: OFFICIAL_LIST_INFO });
+}
+
+/** Returns the unedited original dictionary/curated entry before parent overrides. */
+export function getBaseWordById(id: string): WordEntry | undefined {
+  return baseById.get(id);
 }
 
 /** Changes only the status (e.g. 'loading'), keeping whatever words are installed. */

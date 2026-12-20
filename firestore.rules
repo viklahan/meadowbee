@@ -231,6 +231,29 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // Validation Blueprint: WordOverride (per-parent custom edits to Word Bank cards)
+    function isValidWordOverride(data, parentId, wordId) {
+      return data.keys().hasAll([
+          'ownerId', 'wordId', 'word', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'wordId', 'word', 'partOfSpeech', 'pronunciation', 'syllables',
+          'origin', 'definition', 'sentence', 'wordHistory', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == parentId && data.ownerId == request.auth.uid
+        && data.wordId is string && data.wordId == wordId && data.wordId.size() >= 1 && data.wordId.size() <= 64
+        && data.word is string && data.word.size() >= 1 && data.word.size() <= 48
+        && (!('partOfSpeech' in data) || (data.partOfSpeech is string && data.partOfSpeech.size() <= 48))
+        && (!('pronunciation' in data) || (data.pronunciation is string && data.pronunciation.size() <= 80))
+        && (!('syllables' in data) || (data.syllables is string && data.syllables.size() <= 80))
+        && (!('origin' in data) || (data.origin is string && data.origin.size() <= 120))
+        && (!('definition' in data) || (data.definition is string && data.definition.size() <= 500))
+        && (!('sentence' in data) || (data.sentence is string && data.sentence.size() <= 400))
+        && (!('wordHistory' in data) || (data.wordHistory is string && data.wordHistory.size() <= 600))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Parent Profile Collection (PII isolated to owner-only get; no list)
     match /users/{parentId} {
       allow get: if isOwner(parentId) && isValidId(parentId);
@@ -367,6 +390,35 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly(['results', 'updatedAt']);
 
         allow delete: if isOwner(parentId) && isValidId(parentId) && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      }
+
+      // Per-Parent Word Bank Edits / Overrides Subcollection
+      match /wordOverrides/{wordId} {
+        allow get: if isOwner(parentId) && isValidId(parentId) && isValidId(wordId);
+        allow list: if isOwner(parentId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(parentId)
+          && isValidId(parentId)
+          && isValidId(wordId)
+          && isValidWordOverride(incoming(), parentId, wordId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(parentId));
+
+        allow update: if isOwner(parentId)
+          && isValidId(parentId)
+          && isValidId(wordId)
+          && isValidWordOverride(incoming(), parentId, wordId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().wordId == existing().wordId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'word', 'partOfSpeech', 'pronunciation', 'syllables',
+            'origin', 'definition', 'sentence', 'wordHistory', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(parentId) && isValidId(parentId) && isValidId(wordId);
       }
 
       // Child Profiles Subcollection

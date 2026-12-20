@@ -516,6 +516,73 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "WordOverride": {
+      "title": "WordOverride",
+      "description": "Per-parent custom edits to a Word Bank entry (sentence, word history, definition, origin, pronunciation, syllables, or part of speech).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "wordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "word": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "partOfSpeech": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "pronunciation": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "syllables": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "origin": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "definition": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sentence": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "wordHistory": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "wordId",
+        "word",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -550,6 +617,10 @@
     "/users/{parentId}/wordOfDay/{dateKey}": {
       "schema": { "$ref": "#/entities/WordOfDay" },
       "description": "Cross-device synced Family Word of the Day results for a given date"
+    },
+    "/users/{parentId}/wordOverrides/{wordId}": {
+      "schema": { "$ref": "#/entities/WordOverride" },
+      "description": "Per-parent custom edits saved for individual Word Bank cards"
     }
   }
 }

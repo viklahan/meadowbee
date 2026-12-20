@@ -62,6 +62,21 @@ export interface WordEntry {
     fetchedAt: string;
     fields: WiktionaryField[];
   };
+  /** True when the signed-in parent saved custom edits for this word entry. */
+  parentEdited?: boolean;
+}
+
+export interface WordOverride {
+  wordId: string;
+  word: string;
+  partOfSpeech?: string;
+  pronunciation?: string;
+  syllables?: string;
+  origin?: string;
+  definition?: string;
+  sentence?: string;
+  wordHistory?: string;
+  updatedAtMs: number;
 }
 
 export type WiktionaryField = 'definition' | 'partOfSpeech' | 'pronunciation' | 'sentence' | 'wordHistory';

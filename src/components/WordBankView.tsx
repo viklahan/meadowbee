@@ -1,11 +1,23 @@
-import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, Star, Upload, Volume2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Pencil,
+  RotateCcw,
+  Search,
+  Star,
+  Upload,
+  Volume2,
+  X,
+} from 'lucide-react';
 import type { BeeTier, PracticeMode, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { useWordBank } from '../hooks/useWordBank';
 import {
   getTierCounts,
   getWordBankCoverageStats,
+  getWordById,
   OFFICIAL_LIST_INFO,
   TOTAL_WORD_COUNT,
   WORD_BANK,
@@ -20,19 +32,66 @@ import { Tooltip } from './Tooltip';
 
 const PAGE_SIZE = 36;
 
+interface WordEditDraft {
+  partOfSpeech: string;
+  pronunciation: string;
+  syllables: string;
+  origin: string;
+  definition: string;
+  sentence: string;
+  wordHistory: string;
+}
+
+function createDraftFromEntry(entry: WordEntry): WordEditDraft {
+  return {
+    partOfSpeech: entry.partOfSpeech || '',
+    pronunciation: entry.pronunciation || '',
+    syllables: entry.syllables || '',
+    origin: entry.origin || '',
+    definition: entry.definition || '',
+    sentence: entry.sentence || '',
+    wordHistory: entry.wordHistory || '',
+  };
+}
+
 interface WordBankViewProps {
   onPracticeWord: (mode: PracticeMode, words: WordEntry[]) => void;
 }
 
 export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) => {
-  const { activeChild, progressMap, toggleFocusWord } = useFamily();
+  const {
+    activeChild,
+    progressMap,
+    toggleFocusWord,
+    wordOverrides,
+    saveWordOverride,
+    resetWordOverride,
+  } = useFamily();
   const { version: wordBankVersion } = useWordBank();
   const [tierFilter, setTierFilter] = useState<'all' | BeeTier>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'mastered' | 'practicing' | 'focus'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'mastered' | 'practicing' | 'focus' | 'edited'>('all');
   const [queryText, setQueryText] = useState('');
   const [page, setPage] = useState(1);
-  const [selectedWord, setSelectedWord] = useState<WordEntry | null>(null);
+  const [selectedWordId, setSelectedWordId] = useState<string | null>(null);
+  const [isEditingWord, setIsEditingWord] = useState(false);
+  const [editDraft, setEditDraft] = useState<WordEditDraft | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editFeedback, setEditFeedback] = useState<string | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
+
+  useEffect(() => {
+    if (!editFeedback) return;
+    const t = window.setTimeout(() => setEditFeedback(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [editFeedback]);
+
+  const selectedWord = useMemo(() => {
+    void wordBankVersion;
+    if (!selectedWordId) return null;
+    return getWordById(selectedWordId) ?? null;
+  }, [selectedWordId, wordBankVersion]);
+
+  const editedCount = useMemo(() => Object.keys(wordOverrides).length, [wordOverrides]);
 
   const tierCounts = useMemo(() => {
     void wordBankVersion;
@@ -55,17 +114,20 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
       if (statusFilter === 'focus' && !focusSet.has(entry.id)) return false;
       if (statusFilter === 'mastered' && progressMap[entry.id]?.status !== 'mastered') return false;
       if (statusFilter === 'practicing' && progressMap[entry.id]?.status !== 'practicing') return false;
+      if (statusFilter === 'edited' && !wordOverrides[entry.id]) return false;
 
       if (q) {
         return (
-          entry.word.includes(q) ||
+          entry.word.toLowerCase().includes(q) ||
           entry.origin.toLowerCase().includes(q) ||
-          entry.definition.toLowerCase().includes(q)
+          entry.definition.toLowerCase().includes(q) ||
+          entry.sentence.toLowerCase().includes(q) ||
+          entry.wordHistory.toLowerCase().includes(q)
         );
       }
       return true;
     });
-  }, [activeChild.focusWordIds, progressMap, queryText, statusFilter, tierFilter, wordBankVersion]);
+  }, [activeChild.focusWordIds, progressMap, queryText, statusFilter, tierFilter, wordBankVersion, wordOverrides]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -73,6 +135,68 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
     () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [filtered, safePage]
   );
+
+  const handleOpenCard = (entry: WordEntry) => {
+    asmrAudio.playPaperFlip();
+    setSelectedWordId(entry.id);
+    setIsEditingWord(false);
+    setEditDraft(null);
+    setEditFeedback(null);
+  };
+
+  const handleCloseCard = () => {
+    setSelectedWordId(null);
+    setIsEditingWord(false);
+    setEditDraft(null);
+    setEditFeedback(null);
+  };
+
+  const handleStartEdit = () => {
+    if (!selectedWord) return;
+    asmrAudio.playWoodTap(2);
+    setEditDraft(createDraftFromEntry(selectedWord));
+    setIsEditingWord(true);
+    setEditFeedback(null);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedWord || !editDraft || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      await saveWordOverride({
+        wordId: selectedWord.id,
+        word: selectedWord.word,
+        partOfSpeech: editDraft.partOfSpeech,
+        pronunciation: editDraft.pronunciation,
+        syllables: editDraft.syllables,
+        origin: editDraft.origin,
+        definition: editDraft.definition,
+        sentence: editDraft.sentence,
+        wordHistory: editDraft.wordHistory,
+      });
+      asmrAudio.playSuccessChime(2);
+      setIsEditingWord(false);
+      setEditDraft(null);
+      setEditFeedback('Saved to your parent account!');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleResetToDefault = async () => {
+    if (!selectedWord || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      await resetWordOverride(selectedWord.id);
+      asmrAudio.playWoodTap(1);
+      setIsEditingWord(false);
+      setEditDraft(null);
+      setEditFeedback('Restored original dictionary entry.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -87,6 +211,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
           </h1>
           <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 font-mono tabular-nums">
             {coverageStats.total.toLocaleString()} loaded words · {coverageStats.withDefinition.toLocaleString()} definitions · {coverageStats.withSentence.toLocaleString()} real sentences · {coverageStats.withHistory.toLocaleString()} histories
+            {editedCount > 0 ? ` · ${editedCount} family edits` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -169,6 +294,9 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
             <option value="focus">Starred for Daily List</option>
             <option value="practicing">Practicing</option>
             <option value="mastered">Mastered</option>
+            <option value="edited">
+              {editedCount > 0 ? `Edited by Family (${editedCount})` : 'Edited by Family'}
+            </option>
           </select>
         </div>
       </div>
@@ -195,14 +323,12 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
           {pageItems.map((entry) => {
             const wp = progressMap[entry.id];
             const isStarred = activeChild.focusWordIds.includes(entry.id);
+            const isEdited = Boolean(wordOverrides[entry.id]);
             const meta = TIER_META[entry.tier];
             return (
               <div
                 key={entry.id}
-                onClick={() => {
-                  asmrAudio.playPaperFlip();
-                  setSelectedWord(entry);
-                }}
+                onClick={() => handleOpenCard(entry)}
                 className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors cursor-pointer flex flex-col justify-between gap-3"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -260,16 +386,18 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
                 <p className="text-xs text-[#516354] dark:text-[#A9BBA8] line-clamp-2 leading-relaxed">
                   {entry.definition || (
                     <span className="italic">
-                      Tap word for dictionary links & pronunciation.
+                      Tap word to view clues, add a sentence, or edit details.
                     </span>
                   )}
                 </p>
 
-                <div className="flex items-center justify-between text-[11px] text-[#516354] dark:text-[#A9BBA8] pt-2 border-t border-[#EDF3E7] dark:border-[#24362A]">
-                  <span>
-                    {[meta.shortLabel, `List #${entry.listNumber}`, entry.origin].filter(Boolean).join(' · ')}
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[#516354] dark:text-[#A9BBA8] pt-2 border-t border-[#EDF3E7] dark:border-[#24362A]">
+                  <span className="truncate">
+                    {[meta.shortLabel, `List #${entry.listNumber}`, entry.origin, isEdited ? 'Edited' : '']
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
-                  <span className="font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">
+                  <span className="font-semibold text-[#2A7D4F] dark:text-[#4ADE80] shrink-0">
                     {wp?.status === 'mastered' ? 'Mastered' : wp?.status === 'practicing' ? 'Practicing' : `+${meta.basePoints} pts`}
                   </span>
                 </div>
@@ -308,96 +436,289 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
         </div>
       )}
 
-      {/* Detailed Word Story Drawer/Modal */}
+      {/* Detailed Word Story & Inline Editor Modal */}
       {selectedWord && (
         <div
           className="fixed inset-0 z-50 bg-[#1C2B1E]/45 dark:bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
-          onClick={() => setSelectedWord(null)}
+          onClick={handleCloseCard}
         >
           <div
             className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-xl max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 mb-5">
-              <div>
+              <div className="min-w-0">
                 <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
                   {TIER_META[selectedWord.tier].label} · List #{selectedWord.listNumber} · +{TIER_META[selectedWord.tier].basePoints} pts
+                  {wordOverrides[selectedWord.id] ? ' · Edited for your family' : ''}
                 </div>
-                <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] break-words">
                   {selectedWord.word}
                 </h2>
               </div>
-              <button
-                type="button"
-                aria-label="Close word details"
-                onClick={() => setSelectedWord(null)}
-                className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <WordCluePanel entry={selectedWord} quizMode={false} />
-
-            <div className="mt-6 pt-5 border-t border-[#DCE5D5] dark:border-[#2D4234] flex flex-wrap items-center justify-between gap-3">
-              <Tooltip
-                content={
-                  activeChild.focusWordIds.includes(selectedWord.id)
-                    ? 'Remove this word from your Daily Focus List'
-                    : 'Pin this word to the top of your Daily List'
-                }
-              >
+              <div className="flex items-center gap-2 shrink-0">
+                {!isEditingWord && (
+                  <Tooltip content="Edit definition, sentence, word history, or pronunciation for your parent account">
+                    <button
+                      type="button"
+                      onClick={handleStartEdit}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[40px] rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                      <span>Edit Card</span>
+                    </button>
+                  </Tooltip>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    asmrAudio.playWoodTap(4);
-                    void toggleFocusWord(activeChild.id, selectedWord.id);
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer"
+                  aria-label="Close word details"
+                  onClick={handleCloseCard}
+                  className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center cursor-pointer"
                 >
-                  <Star
-                    className="w-4 h-4 text-[#E09114]"
-                    fill={activeChild.focusWordIds.includes(selectedWord.id) ? 'currentColor' : 'none'}
-                  />
-                  <span>
-                    {activeChild.focusWordIds.includes(selectedWord.id)
-                      ? 'Starred in Daily List'
-                      : 'Add to Daily Focus List'}
-                  </span>
-                </button>
-              </Tooltip>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = selectedWord;
-                    setSelectedWord(null);
-                    const neighbors = WORD_BANK.filter(
-                      (w) => w.tier === target.tier && w.id !== target.id
-                    ).slice(0, 4);
-                    onPracticeWord('voice_bee', [target, ...neighbors]);
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-[#E09114] text-white text-xs font-semibold hover:bg-[#C27A0A] cursor-pointer"
-                >
-                  Spell in Voice Bee
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = selectedWord;
-                    setSelectedWord(null);
-                    const neighbors = WORD_BANK.filter(
-                      (w) => w.tier === target.tier && w.id !== target.id
-                    ).slice(0, 4);
-                    onPracticeWord('scramble', [target, ...neighbors]);
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] cursor-pointer"
-                >
-                  Scramble Tiles
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
+
+            {editFeedback && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-4 px-4 py-2.5 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#A7D7B8] dark:border-[#2E6246] text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] flex items-center gap-2"
+              >
+                <Check className="w-4 h-4 shrink-0" />
+                <span>{editFeedback}</span>
+              </div>
+            )}
+
+            {isEditingWord && editDraft ? (
+              <form onSubmit={handleSaveEdit} className="space-y-4">
+                <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                  Changes save to your parent account and update this word across Word Bank, Daily List, Voice Bee, and printable study sheets.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                      Part of Speech
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={48}
+                      value={editDraft.partOfSpeech}
+                      onChange={(e) => setEditDraft({ ...editDraft, partOfSpeech: e.target.value })}
+                      placeholder="e.g. noun, verb, adjective"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#7B8B7D] focus:outline-none focus:border-[#2A7D4F]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                      Language Origin
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={editDraft.origin}
+                      onChange={(e) => setEditDraft({ ...editDraft, origin: e.target.value })}
+                      placeholder="e.g. Old English, Greek, French"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#7B8B7D] focus:outline-none focus:border-[#2A7D4F]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                      Pronunciation
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={editDraft.pronunciation}
+                      onChange={(e) => setEditDraft({ ...editDraft, pronunciation: e.target.value })}
+                      placeholder="e.g. KLOH-ver"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm font-mono text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#7B8B7D] focus:outline-none focus:border-[#2A7D4F]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                      Syllables
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={editDraft.syllables}
+                      onChange={(e) => setEditDraft({ ...editDraft, syllables: e.target.value })}
+                      placeholder="e.g. clo·ver"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm font-mono text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#7B8B7D] focus:outline-none focus:border-[#2A7D4F]"
+                    />
+                  </label>
+                </div>
+
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                      Definition / Meaning
+                    </span>
+                    <span className="text-[11px] font-mono text-[#7B8B7D] tabular-nums">
+                      {editDraft.definition.length}/500
+                    </span>
+                  </div>
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={editDraft.definition}
+                    onChange={(e) => setEditDraft({ ...editDraft, definition: e.target.value })}
+                    placeholder="Clear, kid-friendly definition of the word"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#7B8B7D] focus:outline-none focus:border-[#2A7D4F] resize-y"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                      Word in a Sentence
+                    </span>
+                    <span className="text-[11px] font-mono text-[#7B8B7D] tabular-nums">
+                      {editDraft.sentence.length}/400
+                    </span>
+                  </div>
+                  <textarea
+                    rows={2}
+                    maxLength={400}
+                    value={editDraft.sentence}
+                    onChange={(e) => setEditDraft({ ...editDraft, sentence: e.target.value })}
+                    placeholder={`Write a natural sentence using “${selectedWord.word}”`}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#7B8B7D] focus:outline-none focus:border-[#2A7D4F] resize-y"
+                  />
+                  <span className="block text-[11px] text-[#516354] dark:text-[#A9BBA8]">
+                    Tip: Include “{selectedWord.word}” in the sentence — quiz modes automatically mask it while reading it aloud.
+                  </span>
+                </label>
+
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                      Word History / Etymology
+                    </span>
+                    <span className="text-[11px] font-mono text-[#7B8B7D] tabular-nums">
+                      {editDraft.wordHistory.length}/600
+                    </span>
+                  </div>
+                  <textarea
+                    rows={3}
+                    maxLength={600}
+                    value={editDraft.wordHistory}
+                    onChange={(e) => setEditDraft({ ...editDraft, wordHistory: e.target.value })}
+                    placeholder="Where the word comes from or a helpful historical note"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-sm text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#7B8B7D] focus:outline-none focus:border-[#2A7D4F] resize-y"
+                  />
+                </label>
+
+                <div className="pt-4 border-t border-[#DCE5D5] dark:border-[#2D4234] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    {wordOverrides[selectedWord.id] && (
+                      <button
+                        type="button"
+                        disabled={savingEdit}
+                        onClick={() => void handleResetToDefault()}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-[#FCECE8] dark:bg-[#331B18] border border-[#F2C3B7] dark:border-[#66332B] text-xs font-semibold text-[#9F3620] dark:text-[#FCA5A5] hover:bg-[#F9DDD5] dark:hover:bg-[#47241F] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reset to Default</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingEdit}
+                      onClick={() => {
+                        asmrAudio.playWoodTap(1);
+                        setIsEditingWord(false);
+                        setEditDraft(null);
+                      }}
+                      className="px-4 py-2.5 min-h-[44px] rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingEdit}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 min-h-[44px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>{savingEdit ? 'Saving...' : 'Save Changes'}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              <>
+                <WordCluePanel entry={selectedWord} quizMode={false} />
+
+                <div className="mt-6 pt-5 border-t border-[#DCE5D5] dark:border-[#2D4234] flex flex-wrap items-center justify-between gap-3">
+                  <Tooltip
+                    content={
+                      activeChild.focusWordIds.includes(selectedWord.id)
+                        ? 'Remove this word from your Daily Focus List'
+                        : 'Pin this word to the top of your Daily List'
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        asmrAudio.playWoodTap(4);
+                        void toggleFocusWord(activeChild.id, selectedWord.id);
+                      }}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer"
+                    >
+                      <Star
+                        className="w-4 h-4 text-[#E09114]"
+                        fill={activeChild.focusWordIds.includes(selectedWord.id) ? 'currentColor' : 'none'}
+                      />
+                      <span>
+                        {activeChild.focusWordIds.includes(selectedWord.id)
+                          ? 'Starred in Daily List'
+                          : 'Add to Daily Focus List'}
+                      </span>
+                    </button>
+                  </Tooltip>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = selectedWord;
+                        handleCloseCard();
+                        const neighbors = WORD_BANK.filter(
+                          (w) => w.tier === target.tier && w.id !== target.id
+                        ).slice(0, 4);
+                        onPracticeWord('voice_bee', [target, ...neighbors]);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-[#E09114] text-white text-xs font-semibold hover:bg-[#C27A0A] cursor-pointer whitespace-nowrap"
+                    >
+                      Spell in Voice Bee
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = selectedWord;
+                        handleCloseCard();
+                        const neighbors = WORD_BANK.filter(
+                          (w) => w.tier === target.tier && w.id !== target.id
+                        ).slice(0, 4);
+                        onPracticeWord('scramble', [target, ...neighbors]);
+                      }}
+                      className="px-4 py-2.5 rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] cursor-pointer whitespace-nowrap"
+                    >
+                      Scramble Tiles
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

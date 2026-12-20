@@ -193,6 +193,11 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7B8B7D] dark:text-[#8CA38D]">
           <span>
+            {entry.parentEdited && (
+              <span className="block font-medium text-[#2A7D4F] dark:text-[#4ADE80]">
+                Includes your family’s saved edits
+              </span>
+            )}
             {src?.status === 'filled' ? (
               <>
                 {wikt ? 'Other clues from ' : 'Clues from '}

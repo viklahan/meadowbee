@@ -41,8 +41,10 @@ import type {
   StageCompletionSummary,
   StageDefinition,
   WordEntry,
+  WordOverride,
   WordProgress,
 } from '../types';
+import { applyParentWordOverrides } from '../data/wordBank';
 import {
   calculateSpellingPoints,
   DAILY_LIST_COMPLETION_BONUS,
@@ -77,6 +79,7 @@ interface LocalSnapshot {
   customRewards?: ParentReward[];
   rewardClaims?: RewardClaim[];
   customWordLists?: CustomWordList[];
+  wordOverrides?: Record<string, WordOverride>;
 }
 
 function normalizeChild(raw: Partial<ChildProfile> & { id: string }): ChildProfile {
@@ -149,6 +152,7 @@ function createDefaultLocalState(): LocalSnapshot {
     customRewards: DEFAULT_PARENT_REWARDS,
     rewardClaims: [],
     customWordLists: [],
+    wordOverrides: {},
   };
 }
 
@@ -183,6 +187,8 @@ function loadLocalSnapshot(): LocalSnapshot {
       })(),
       rewardClaims: Array.isArray(parsed.rewardClaims) ? parsed.rewardClaims : [],
       customWordLists: Array.isArray(parsed.customWordLists) ? parsed.customWordLists : [],
+      wordOverrides:
+        parsed.wordOverrides && typeof parsed.wordOverrides === 'object' ? parsed.wordOverrides : {},
     };
   } catch {
     return createDefaultLocalState();
@@ -269,6 +275,8 @@ interface FamilyContextValue {
   customRewards: ParentReward[];
   rewardClaims: RewardClaim[];
   customWordLists: CustomWordList[];
+  /** Per-parent saved edits for Word Bank entries, keyed by wordId */
+  wordOverrides: Record<string, WordOverride>;
   recentBadgeUnlock: BadgeDefinition | null;
   dismissBadgeUnlock: () => void;
   signInWithGoogle: () => Promise<void>;
@@ -360,6 +368,20 @@ interface FamilyContextValue {
     wordId: string;
     attempt: WordOfDayChildAttempt;
   }) => Promise<WordOfDayState>;
+  /** Saves parent-level custom edits (definition, sentence, history, etc.) for a Word Bank card */
+  saveWordOverride: (input: {
+    wordId: string;
+    word: string;
+    partOfSpeech: string;
+    pronunciation: string;
+    syllables: string;
+    origin: string;
+    definition: string;
+    sentence: string;
+    wordHistory: string;
+  }) => Promise<WordOverride | null>;
+  /** Removes parent-level edits for a word and restores the original dictionary entry */
+  resetWordOverride: (wordId: string) => Promise<void>;
 }
 
 /** Firebase auth error codes → words a parent can act on. */
@@ -436,7 +458,14 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [customWordLists, setCustomWordLists, customWordListsRef] = useSyncedState<CustomWordList[]>(
     initialLocal.customWordLists || []
   );
+  const [wordOverrides, setWordOverrides, wordOverridesRef] = useSyncedState<
+    Record<string, WordOverride>
+  >(initialLocal.wordOverrides || {});
   const [recentBadgeUnlock, setRecentBadgeUnlock] = useState<BadgeDefinition | null>(null);
+
+  useEffect(() => {
+    applyParentWordOverrides(wordOverrides);
+  }, [wordOverrides]);
 
   useEffect(() => {
     asmrAudio.setEnabled(settings.soundEnabled);
@@ -475,6 +504,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       customRewards,
       rewardClaims,
       customWordLists,
+      wordOverrides,
     });
   }, [
     settings,
@@ -484,6 +514,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     customRewards,
     rewardClaims,
     customWordLists,
+    wordOverrides,
     user,
   ]);
 
@@ -497,6 +528,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setCustomRewards(DEFAULT_PARENT_REWARDS);
     setRewardClaims([]);
     setCustomWordLists([]);
+    setWordOverrides({});
     setHasParentProfile(false);
   }, []);
 
@@ -724,6 +756,32 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           loadedLists.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
           if (!isCurrent()) return;
           setCustomWordLists(loadedLists);
+        })(),
+        (async () => {
+          const ovSnap = await getDocs(
+            query(collection(db, `users/${uid}/wordOverrides`), where('ownerId', '==', uid), limit(1000))
+          );
+          const loadedOverrides: Record<string, WordOverride> = {};
+          ovSnap.forEach((ovDoc) => {
+            const d = ovDoc.data();
+            const wordId = String(d.wordId || ovDoc.id).slice(0, 64);
+            const word = String(d.word || '').trim().slice(0, 48);
+            if (!wordId || !word) return;
+            loadedOverrides[wordId] = {
+              wordId,
+              word,
+              ...(typeof d.partOfSpeech === 'string' ? { partOfSpeech: d.partOfSpeech.slice(0, 48) } : {}),
+              ...(typeof d.pronunciation === 'string' ? { pronunciation: d.pronunciation.slice(0, 80) } : {}),
+              ...(typeof d.syllables === 'string' ? { syllables: d.syllables.slice(0, 80) } : {}),
+              ...(typeof d.origin === 'string' ? { origin: d.origin.slice(0, 120) } : {}),
+              ...(typeof d.definition === 'string' ? { definition: d.definition.slice(0, 500) } : {}),
+              ...(typeof d.sentence === 'string' ? { sentence: d.sentence.slice(0, 400) } : {}),
+              ...(typeof d.wordHistory === 'string' ? { wordHistory: d.wordHistory.slice(0, 600) } : {}),
+              updatedAtMs: d.updatedAt?.toMillis?.() ?? Date.now(),
+            };
+          });
+          if (!isCurrent()) return;
+          setWordOverrides(loadedOverrides);
         })(),
       ]);
 
@@ -2145,6 +2203,96 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [user, emailVerified, hasParentProfile, wordOfDayState, syncToCloud]
   );
 
+  const saveWordOverride = useCallback(
+    async (input: {
+      wordId: string;
+      word: string;
+      partOfSpeech: string;
+      pronunciation: string;
+      syllables: string;
+      origin: string;
+      definition: string;
+      sentence: string;
+      wordHistory: string;
+    }): Promise<WordOverride | null> => {
+      const cleanWordId = input.wordId.trim().slice(0, 64);
+      const cleanWord = input.word.trim().slice(0, 48);
+      if (!cleanWordId || !/^[a-zA-Z0-9_-]+$/.test(cleanWordId) || !cleanWord) {
+        return null;
+      }
+
+      const override: WordOverride = {
+        wordId: cleanWordId,
+        word: cleanWord,
+        partOfSpeech: input.partOfSpeech.trim().slice(0, 48),
+        pronunciation: input.pronunciation.trim().slice(0, 80),
+        syllables: input.syllables.trim().slice(0, 80),
+        origin: input.origin.trim().slice(0, 120),
+        definition: input.definition.trim().slice(0, 500),
+        sentence: input.sentence.trim().slice(0, 400),
+        wordHistory: input.wordHistory.trim().slice(0, 600),
+        updatedAtMs: Date.now(),
+      };
+
+      const nextMap: Record<string, WordOverride> = {
+        ...wordOverridesRef.current,
+        [cleanWordId]: override,
+      };
+      setWordOverrides(nextMap);
+
+      if (user && emailVerified) {
+        const docPath = `users/${user.uid}/wordOverrides/${cleanWordId}`;
+        const docRef = doc(db, 'users', user.uid, 'wordOverrides', cleanWordId);
+        syncToCloud(OperationType.WRITE, docPath, async () => {
+          const existingSnap = await getDoc(docRef);
+          const editableFields = {
+            word: override.word,
+            partOfSpeech: override.partOfSpeech ?? '',
+            pronunciation: override.pronunciation ?? '',
+            syllables: override.syllables ?? '',
+            origin: override.origin ?? '',
+            definition: override.definition ?? '',
+            sentence: override.sentence ?? '',
+            wordHistory: override.wordHistory ?? '',
+            updatedAt: serverTimestamp(),
+          };
+          if (existingSnap.exists()) {
+            await updateDoc(docRef, editableFields);
+          } else {
+            await setDoc(docRef, {
+              ownerId: user.uid,
+              wordId: cleanWordId,
+              ...editableFields,
+              createdAt: serverTimestamp(),
+            });
+          }
+        });
+      }
+
+      return override;
+    },
+    [user, emailVerified, syncToCloud]
+  );
+
+  const resetWordOverride = useCallback(
+    async (wordId: string) => {
+      const cleanWordId = wordId.trim().slice(0, 64);
+      if (!cleanWordId || !/^[a-zA-Z0-9_-]+$/.test(cleanWordId)) return;
+
+      const nextMap = { ...wordOverridesRef.current };
+      delete nextMap[cleanWordId];
+      setWordOverrides(nextMap);
+
+      if (user && emailVerified) {
+        const docPath = `users/${user.uid}/wordOverrides/${cleanWordId}`;
+        syncToCloud(OperationType.DELETE, docPath, async () => {
+          await deleteDoc(doc(db, 'users', user.uid, 'wordOverrides', cleanWordId));
+        });
+      }
+    },
+    [user, emailVerified, syncToCloud]
+  );
+
   const dismissBadgeUnlock = useCallback(() => {
     setRecentBadgeUnlock(null);
   }, []);
@@ -2167,6 +2315,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     customRewards,
     rewardClaims,
     customWordLists,
+    wordOverrides,
     recentBadgeUnlock,
     dismissBadgeUnlock,
     signInWithGoogle,
@@ -2203,6 +2352,8 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     deleteCustomWordList,
     wordOfDayState,
     recordWordOfDayAttempt,
+    saveWordOverride,
+    resetWordOverride,
   };
 
   return <FamilyContext.Provider value={value}>{children}</FamilyContext.Provider>;

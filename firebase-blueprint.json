@@ -119,7 +119,8 @@
           "maxLength": 10
         },
         "stageStars": {
-          "type": "object"
+          "type": "object",
+          "description": "Map of stageId to best Golden Star rating (0-3) across all 75 Bee-tier stages (max 100 keys including legacy stage IDs)."
         },
         "ownedGiftIds": {
           "type": "array"

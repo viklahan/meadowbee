@@ -232,29 +232,32 @@ export const BADGE_DEFINITIONS: BadgeDefinition[] = [
   {
     id: 'boss_clover_valley',
     title: 'Clover Valley Victor',
-    description: 'Clear the Stage 4 Clover Meadow Jubilee Boss Round.',
+    description: 'Clear the One Bee Chapter 5 Grand Boss Round.',
     category: 'tier',
     imagePath: ASSETS.badgeOneBee,
     targetValue: 1,
-    getCurrentValue: ({ child }) => ((child.stageStars?.stage_4 || 0) >= 1 ? 1 : 0),
+    getCurrentValue: ({ child }) =>
+      (child.stageStars?.one_bee_c5_s5 || 0) >= 1 || (child.stageStars?.stage_4 || 0) >= 1 ? 1 : 0,
   },
   {
     id: 'boss_honeybrook',
     title: 'Honeybrook Trailblazer',
-    description: 'Clear the Stage 8 Golden Hive Championship Boss Round.',
+    description: 'Clear the Two Bee Chapter 5 Grand Boss Round.',
     category: 'tier',
     imagePath: ASSETS.badgeTwoBee,
     targetValue: 1,
-    getCurrentValue: ({ child }) => ((child.stageStars?.stage_8 || 0) >= 1 ? 1 : 0),
+    getCurrentValue: ({ child }) =>
+      (child.stageStars?.two_bee_c5_s5 || 0) >= 1 || (child.stageStars?.stage_8 || 0) >= 1 ? 1 : 0,
   },
   {
     id: 'boss_sunbeam_summit',
     title: 'Summit Crown Legend',
-    description: 'Conquer the Stage 12 Grand Boss Bee Finale.',
+    description: 'Conquer the Three Bee Chapter 5 Grand Boss Finale.',
     category: 'tier',
     imagePath: ASSETS.badgeThreeBee,
     targetValue: 1,
-    getCurrentValue: ({ child }) => ((child.stageStars?.stage_12 || 0) >= 1 ? 1 : 0),
+    getCurrentValue: ({ child }) =>
+      (child.stageStars?.three_bee_c5_s5 || 0) >= 1 || (child.stageStars?.stage_12 || 0) >= 1 ? 1 : 0,
   },
 ];
 

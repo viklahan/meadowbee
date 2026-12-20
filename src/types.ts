@@ -164,15 +164,33 @@ export interface MeadowRank {
   tagline: string;
 }
 
+export interface ChapterDefinition {
+  id: string;
+  tier: BeeTier;
+  chapterNumber: 1 | 2 | 3 | 4 | 5;
+  name: string;
+  tagline: string;
+  focusLabel: string;
+  accent: string;
+  softBg: string;
+  border: string;
+}
+
 export interface StageDefinition {
   id: string;
+  /** 1..25 sequential stage number within its Bee tier */
   number: number;
   title: string;
-  chapter: 'Clover Valley' | 'Honeybrook Ridge' | 'Sunbeam Summit';
+  chapter: string;
+  chapterId: string;
+  chapterNumber: 1 | 2 | 3 | 4 | 5;
+  stageInChapter: 1 | 2 | 3 | 4 | 5;
+  /** 0..24 progressive complexity band within this Bee tier */
+  complexityBand: number;
   tier: BeeTier;
   description: string;
   wordCount: number;
-  sliceOffset: number;
+  sliceOffset?: number;
   isBoss: boolean;
   firstClearBonus: number;
   bossGiftId?: string;

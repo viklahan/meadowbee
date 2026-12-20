@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type {
   ActiveRevisionContext,
+  BeeTier,
   NavTab,
   PracticeMode,
   RevisionRoundResult,
@@ -34,7 +35,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { FamilyProvider, useFamily } from './context/FamilyContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { buildDailyWordList, WORD_LIST_SUMMARY } from './data/wordBank';
-import { getStageWords, MEADOW_STAGES } from './data/stagesAndGifts';
+import { getNextStageInTier, getStageWords } from './data/stagesAndGifts';
 import { asmrAudio } from './utils/asmrAudio';
 import { DailyMeadowView } from './components/DailyMeadowView';
 import { MeadowMapView } from './components/MeadowMapView';
@@ -115,6 +116,7 @@ const MeadowBeeShell: React.FC = () => {
   const [activeSpecialMode, setActiveSpecialMode] = useState<'pattern_builder' | 'mock_bee' | 'family_bee' | null>(null);
   const [activeGameWords, setActiveGameWords] = useState<WordEntry[]>([]);
   const [activeStage, setActiveStage] = useState<StageDefinition | null>(null);
+  const [selectedMapTier, setSelectedMapTier] = useState<BeeTier | null>(null);
   const [revisionRun, setRevisionRun] = useState<RevisionRunState | null>(null);
   const [gameRunKey, setGameRunKey] = useState(0);
   const [showParentGate, setShowParentGate] = useState(false);
@@ -329,6 +331,7 @@ const MeadowBeeShell: React.FC = () => {
   };
 
   const handleStartStage = (stage: StageDefinition, mode: PracticeMode, words: WordEntry[]) => {
+    setSelectedMapTier(stage.tier);
     setActiveStage(stage);
     setRevisionRun(null);
     setActiveSpecialMode(null);
@@ -342,7 +345,7 @@ const MeadowBeeShell: React.FC = () => {
 
   const handleNextStage = () => {
     if (!activeStage) return;
-    const nextStage = MEADOW_STAGES.find((s) => s.number === activeStage.number + 1);
+    const nextStage = getNextStageInTier(activeStage);
     if (!nextStage) {
       setActiveGameMode(null);
       setActiveSpecialMode(null);
@@ -351,7 +354,7 @@ const MeadowBeeShell: React.FC = () => {
       return;
     }
     asmrAudio.playHoneyPlop();
-    const nextWords = getStageWords(nextStage);
+    const nextWords = getStageWords(nextStage, { progressMap });
     const nextMode: PracticeMode = nextStage.isBoss ? 'voice_bee' : activeGameMode || 'scramble';
     setActiveStage(nextStage);
     setActiveGameWords(nextWords);
@@ -396,9 +399,7 @@ const MeadowBeeShell: React.FC = () => {
         }
       : null;
 
-  const hasNextStage = Boolean(
-    activeStage && MEADOW_STAGES.some((s) => s.number === activeStage.number + 1)
-  );
+  const hasNextStage = Boolean(activeStage && getNextStageInTier(activeStage));
 
   const navItems: Array<{
     id: Exclude<NavTab, 'parent'>;
@@ -731,7 +732,11 @@ const MeadowBeeShell: React.FC = () => {
         )}
 
         {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'map' && (
-          <MeadowMapView onStartStage={handleStartStage} />
+          <MeadowMapView
+            selectedTier={selectedMapTier}
+            onSelectTier={setSelectedMapTier}
+            onStartStage={handleStartStage}
+          />
         )}
 
         {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'games' && (

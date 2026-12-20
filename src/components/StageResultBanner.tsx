@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Crown, Map, Sparkles, Star } from 'lucide-react';
 import type { StageCompletionSummary } from '../types';
 import { getDigitalGiftById } from '../data/stagesAndGifts';
+import { TIER_META } from '../data/badgesAndRanks';
 
 interface StageResultBannerProps {
   summary: StageCompletionSummary;
@@ -19,13 +20,14 @@ export const StageResultBanner: React.FC<StageResultBannerProps> = ({
   const bossGift = summary.unlockedBossGiftId
     ? getDigitalGiftById(summary.unlockedBossGiftId)
     : null;
+  const tierLabel = TIER_META[summary.stage.tier].label;
 
   return (
     <div className="mb-6 p-5 rounded-2xl bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border border-[#EFE0B8] dark:border-[#5A461C] text-center space-y-3">
       <div className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] flex items-center justify-center gap-1.5">
         {summary.stage.isBoss && <Crown className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E]" />}
         <span>
-          Stage {summary.stage.number} · {summary.stage.title}
+          {tierLabel} · Ch {summary.stage.chapterNumber} Stage {summary.stage.stageInChapter} · {summary.stage.title}
         </span>
       </div>
 
@@ -44,7 +46,9 @@ export const StageResultBanner: React.FC<StageResultBannerProps> = ({
 
       <div className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
         {summary.passed
-          ? summary.starsEarned === 3
+          ? !hasNextStage
+            ? `${tierLabel} Expedition Conquered!`
+            : summary.starsEarned === 3
             ? 'Perfect 3-Star Clear!'
             : 'Stage Cleared! Next Stepping Stone Unlocked!'
           : 'Almost There! Score 60% or Higher to Earn 1 Star'}

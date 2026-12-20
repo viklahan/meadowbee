@@ -90,7 +90,7 @@ service cloud.firestore {
         && isValidStringList(data.focusWordIds, 50)
         && isValidStringList(data.dailyCompletedWordIds, 50)
         && data.dailyCompletedDate is string && data.dailyCompletedDate.size() <= 10
-        && (!('stageStars' in data) || (data.stageStars is map && data.stageStars.size() <= 24))
+        && (!('stageStars' in data) || (data.stageStars is map && data.stageStars.size() <= 100))
         && (!('ownedGiftIds' in data) || isValidStringList(data.ownedGiftIds, 50))
         && (!('equippedCostumeId' in data) || (data.equippedCostumeId is string && data.equippedCostumeId.size() <= 64))
         && (!('equippedGardenIds' in data) || isValidStringList(data.equippedGardenIds, 12))

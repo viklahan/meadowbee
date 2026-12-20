@@ -94,9 +94,21 @@ test('current meanings beat obsolete ones; vulgar senses are never used', () => 
   assert.equal(onlyOld.status === 'filled' && onlyOld.definition, 'An old cloak.');
 });
 
-test('usage notes are not example sentences', () => {
+test('usage notes, slang, and distressing news are rejected as example sentences', () => {
   assert.equal(pickExample(['Note: The word zibbet was held to mean a cloak.'], 'zibbet'), '');
   assert.equal(pickExample(['For quotations using this term, see Citations:zibbet.'], 'zibbet'), '');
+  assert.equal(
+    pickExample(['Used in a phrasal verb: abide by (“to accept and act in accordance with”).'], 'abide'),
+    ''
+  );
+  assert.equal(
+    pickExample(['I walked into the wrong bathroom like a total aardvark.'], 'aardvark'),
+    ''
+  );
+  assert.equal(
+    pickExample(['Many baby girls have been abandoned on the streets of Beijing.'], 'abandoned'),
+    ''
+  );
 });
 
 test('labels and form-of targets are parsed', () => {

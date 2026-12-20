@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <filter id="cocoaShadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#1C2B1E" flood-opacity="0.16" />
+    </filter>
+    <linearGradient id="mugGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1F633E" />
+      <stop offset="35%" stop-color="#2E8B57" />
+      <stop offset="80%" stop-color="#236E45" />
+      <stop offset="100%" stop-color="#184C2F" />
+    </linearGradient>
+    <linearGradient id="cocoaTop" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#5B2F16" />
+      <stop offset="50%" stop-color="#7B4322" />
+      <stop offset="100%" stop-color="#4A240F" />
+    </linearGradient>
+    <linearGradient id="creamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F6EDE0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Die-Cut Thick White Vinyl Sticker Silhouette -->
+  <g filter="url(#cocoaShadow)">
+    <path
+      d="M524 106
+         C594 106 654 146 680 202
+         C734 176 798 198 818 258
+         C834 304 818 358 784 396
+         C858 424 912 496 904 584
+         C896 672 824 736 742 746
+         C718 824 662 886 588 906
+         L358 906
+         C252 884 186 786 186 670
+         L186 432
+         C186 350 242 292 316 266
+         C332 182 418 106 524 106 Z"
+      fill="#FFFFFF"
+    />
+  </g>
+
+  <!-- Gentle Steam Swirls -->
+  <path d="M388 238 C368 198 412 178 392 142" stroke="#D9E8DE" stroke-width="14" stroke-linecap="round" fill="none" />
+  <path d="M482 204 C462 166 508 148 488 114" stroke="#D9E8DE" stroke-width="14" stroke-linecap="round" fill="none" />
+
+  <!-- Peppermint Candy Cane Tucked Inside Mug -->
+  <g>
+    <path
+      d="M578 430 L674 260 C702 212 764 218 776 264 C784 294 766 322 742 332"
+      stroke="#FFFFFF"
+      stroke-width="46"
+      stroke-linecap="round"
+      fill="none"
+    />
+    <path
+      d="M578 430 L674 260 C702 212 764 218 776 264 C784 294 766 322 742 332"
+      stroke="#D92D32"
+      stroke-width="46"
+      stroke-linecap="butt"
+      stroke-dasharray="28 30"
+      fill="none"
+    />
+    <path
+      d="M578 430 L674 260 C702 212 764 218 776 264 C784 294 766 322 742 332"
+      stroke="#961B20"
+      stroke-width="8"
+      stroke-linecap="round"
+      stroke-opacity="0.25"
+      fill="none"
+    />
+  </g>
+
+  <!-- Mug Handle -->
+  <path
+    d="M712 468 C816 468 852 520 848 586 C844 654 794 700 706 700"
+    stroke="#184C2F"
+    stroke-width="64"
+    stroke-linecap="round"
+    fill="none"
+  />
+  <path
+    d="M712 468 C816 468 852 520 848 586 C844 654 794 700 706 700"
+    stroke="#2E8B57"
+    stroke-width="42"
+    stroke-linecap="round"
+    fill="none"
+  />
+
+  <!-- Mug Ceramic Body -->
+  <path
+    d="M234 416 L712 416 L712 680 C712 792 630 868 518 868 L428 868 C316 868 234 792 234 680 Z"
+    fill="url(#mugGrad)"
+    stroke="#154028"
+    stroke-width="12"
+    stroke-linejoin="round"
+  />
+
+  <!-- Cozy Knit Nordic Holiday Band Around Mug -->
+  <path d="M240 532 L706 532 L706 672 L240 672 Z" fill="#C8282B" />
+  <path d="M240 546 L706 546" stroke="#FDE68A" stroke-width="10" stroke-dasharray="16 14" />
+  <path d="M240 658 L706 658" stroke="#FDE68A" stroke-width="10" stroke-dasharray="16 14" />
+  <!-- Golden Honeycomb & Snowflake Emblem on Mug -->
+  <polygon points="473,560 512,582 512,624 473,646 434,624 434,582" fill="#FDE68A" stroke="#8F4D09" stroke-width="6" />
+  <circle cx="473" cy="603" r="14" fill="#C8282B" />
+  <circle cx="332" cy="603" r="14" fill="#FFFDF7" />
+  <circle cx="614" cy="603" r="14" fill="#FFFDF7" />
+
+  <!-- Ceramic Mug Rim & Rich Hot Cocoa -->
+  <ellipse cx="473" cy="416" rx="242" ry="58" fill="#FFFDF7" stroke="#154028" stroke-width="10" />
+  <ellipse cx="473" cy="418" rx="214" ry="42" fill="url(#cocoaTop)" />
+
+  <!-- Whipped Cream Swirl & Toasted Marshmallows -->
+  <g>
+    <rect x="304" y="362" width="66" height="54" rx="18" transform="rotate(-14 304 362)" fill="#FFFDF9" stroke="#D7C8B5" stroke-width="7" />
+    <rect x="576" y="366" width="66" height="52" rx="18" transform="rotate(16 576 366)" fill="#FFFDF9" stroke="#D7C8B5" stroke-width="7" />
+
+    <path
+      d="M342 418 C342 356 392 330 434 326 C446 278 492 254 532 284 C568 312 606 346 606 418 C550 444 398 444 342 418 Z"
+      fill="url(#creamGrad)"
+      stroke="#D5C4B0"
+      stroke-width="8"
+      stroke-linejoin="round"
+    />
+    <!-- Cinnamon & Peppermint Sprinkles -->
+    <circle cx="436" cy="366" r="8" fill="#D92D32" />
+    <circle cx="510" cy="382" r="8" fill="#2A7D4F" />
+    <circle cx="468" cy="336" r="7" fill="#D92D32" />
+    <circle cx="540" cy="350" r="7" fill="#E09114" />
+    <circle cx="398" cy="392" r="7" fill="#2A7D4F" />
+  </g>
+
+  <!-- Golden Honey Star Garnish on Top of Whipped Cream -->
+  <path d="M498 228 L510 256 L540 260 L516 280 L524 310 L498 294 L472 310 L480 280 L456 260 L486 256 Z" fill="#F7C948" stroke="#A65E08" stroke-width="6" stroke-linejoin="round" />
+
+  <!-- Happy Storybook Mug Face Below Band -->
+  <circle cx="416" cy="744" r="14" fill="#132A1C" />
+  <circle cx="530" cy="744" r="14" fill="#132A1C" />
+  <circle cx="412" cy="739" r="5" fill="#FFFFFF" />
+  <circle cx="526" cy="739" r="5" fill="#FFFFFF" />
+  <ellipse cx="380" cy="768" rx="20" ry="12" fill="#F28482" fill-opacity="0.72" />
+  <ellipse cx="566" cy="768" rx="20" ry="12" fill="#F28482" fill-opacity="0.72" />
+  <path d="M446 766 Q473 796 500 766" stroke="#FFFDF7" stroke-width="10" stroke-linecap="round" fill="none" />
+</svg>

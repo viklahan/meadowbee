@@ -71,6 +71,13 @@ interface FreeDictSense {
 const UNSAFE_KID_TERMS =
   /\b(?:fuck\w*|shit\w*|bitch\w*|bastard\w*|damn\w*|hell|asshole\w*|slut\w*|whore\w*|porn\w*|sex\w*|rape\w*|murder\w*|suicid\w*|cocaine|heroin|meth|drunk\w*|alcohol\w*|slaughter\w*|corpse|kill(?:ed|ing|er|s)?|shoot(?:ing)?|bloody|nazi\w*|prostitut\w*|nude|naked|vulgar|offensive|slur)\b/i;
 
+/** Additional distressing, adult, political, or bathroom-slang terms unsuitable for kids' example sentences. */
+const UNSUITABLE_SENTENCE_TERMS =
+  /\b(?:abandoned\s+on\s+the\s+streets|baby\s+girls?|abortion\w*|smoking|cigarette\w*|tobacco|whiskey|vodka|beer|wine|hangover|prison\w*|jail\w*|arrest(?:ed|ing)?|terroris\w*|tortur\w*|assault\w*|weapon\w*|gun\w*|rifle\w*|bomb\w*|warfare|battlefield|funeral|cemetery|coffin|dead\s+body|bleed(?:ing)?|chok(?:e|ed|ing)|drown(?:ed|ing)?|divorc\w*|pregnant|mistress|underwear|bathroom|toilet|poop|pee|crap|idiot\w*|moron\w*|stupid|president|politician\w*|senator|congress|communist|fascist|racis\w*|slaver\w*)\b/i;
+
+const META_USAGE_NOTE_PATTERN =
+  /^(?:note|usage|see|for quotations|used in|often used|chiefly|usually|compare|cf\.|also used|plural of|past tense|present participle|alternative form|alternative spelling|spelling of|short for|abbreviation of|literally|derived from|from\s+(?:old|middle|latin|greek|french)|synonym|antonym|e\.g\.|i\.e\.)\b/i;
+
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -109,19 +116,36 @@ export function pickExample(candidates: string[], word: string): string {
   const exact = new RegExp(`(^|[^A-Za-z])${escapeRegExp(word)}([^A-Za-z]|$)`, 'i');
   const usable = candidates
     .map((c) => c.replace(/\s+/g, ' ').trim())
-    .filter((c) => c.length >= 16 && c.length <= 180)
+    .filter((c) => c.length >= 16 && c.length <= 165)
     .filter((c) => c.split(/\s+/).filter(Boolean).length >= 4)
     // Reject short bare noun phrases without end punctuation when fewer than 5 words
     .filter((c) => /[.!?]["”']?$/.test(c) || c.split(/\s+/).filter(Boolean).length >= 5)
-    // Usage notes and mentions of the word ("Note: The word X was held to mean…") aren't examples.
-    .filter((c) => !/^(?:note|usage|see|for quotations)\b/i.test(c) && !/\bCitations:/.test(c) && !new RegExp(`\\bthe word ${escapeRegExp(word)}\\b`, 'i').test(c))
+    // Reject dictionary usage notes, glosses, and meta-references to the word itself
+    .filter(
+      (c) =>
+        !META_USAGE_NOTE_PATTERN.test(c) &&
+        !/\bCitations:/.test(c) &&
+        !/\b(?:phrasal verb|idiom|transitive|intransitive|countable|uncountable)\s*:/i.test(c) &&
+        !/\([“"'][^)”"']+[”"']\)/.test(c) &&
+        !/\s=\s/.test(c) &&
+        !new RegExp(`\\bthe word ['"“]?${escapeRegExp(word)}['"”]?\\b`, 'i').test(c)
+    )
     .filter((c) => exact.test(c))
-    .filter((c) => !UNSAFE_KID_TERMS.test(c));
-  // Prefer full sentences (capital start, end punctuation), then shorter ones.
-  usable.sort((a, b) => {
-    const full = (s: string) => (/^[A-Z“"']/.test(s) && /[.!?]["”']?$/.test(s) ? 0 : 1);
-    return full(a) - full(b) || a.length - b.length;
-  });
+    .filter((c) => !UNSAFE_KID_TERMS.test(c) && !UNSUITABLE_SENTENCE_TERMS.test(c));
+  // Prefer full sentences (capital start, end punctuation), natural length (28..110 chars),
+  // and sentences not starting with a random person's name when a cleaner sentence exists.
+  const score = (s: string): number => {
+    let penalty = 0;
+    const isFull = /^[A-Z“"']/.test(s) && /[.!?]["”']?$/.test(s);
+    if (!isFull) penalty += 100;
+    if (s.length < 24) penalty += 20;
+    if (s.length > 115) penalty += 15;
+    // Slight preference for everyday subjects ("The ...", "I ...", "We ...", "A ...", "Our ...")
+    // over Tatoeba's frequent "Tom ..." / "Mary ..." sentences when alternatives exist
+    if (/^(?:Tom|Mary|John|Sami|Lola|Harriet|Gabriel|Ziri|Michael)\b/.test(s)) penalty += 12;
+    return penalty + s.length * 0.05;
+  };
+  usable.sort((a, b) => score(a) - score(b));
   return usable[0] ?? '';
 }
 

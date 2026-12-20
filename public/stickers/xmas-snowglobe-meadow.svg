@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <filter id="globeShadow" x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#1C2B1E" flood-opacity="0.16" />
+    </filter>
+    <radialGradient id="skyDome" cx="44%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#356A96" />
+      <stop offset="55%" stop-color="#1C4268" />
+      <stop offset="100%" stop-color="#122B46" />
+    </radialGradient>
+    <linearGradient id="woodBase" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6F381B" />
+      <stop offset="28%" stop-color="#A65E32" />
+      <stop offset="72%" stop-color="#8A4822" />
+      <stop offset="100%" stop-color="#5A2B13" />
+    </linearGradient>
+    <linearGradient id="goldPlaque" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="55%" stop-color="#E09114" />
+      <stop offset="100%" stop-color="#B96F0A" />
+    </linearGradient>
+    <linearGradient id="hiveGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F9D56E" />
+      <stop offset="100%" stop-color="#D48414" />
+    </linearGradient>
+    <clipPath id="domeClip">
+      <circle cx="512" cy="442" r="300" />
+    </clipPath>
+  </defs>
+
+  <!-- Die-Cut Thick White Vinyl Sticker Silhouette -->
+  <g filter="url(#globeShadow)">
+    <path
+      d="M512 96
+         C708 96 860 250 860 442
+         C860 546 815 640 745 704
+         L776 744 C802 778 806 832 778 874
+         C752 912 706 924 654 924
+         L370 924 C318 924 272 912 246 874
+         C218 832 222 778 248 744
+         L279 704 C209 640 164 546 164 442
+         C164 250 316 96 512 96 Z"
+      fill="#FFFFFF"
+    />
+  </g>
+
+  <!-- Crystal Glass Dome Interior -->
+  <g clip-path="url(#domeClip)">
+    <circle cx="512" cy="442" r="300" fill="url(#skyDome)" />
+
+    <!-- Starry Winter Sky & Glowing Golden Star -->
+    <circle cx="348" cy="248" r="7" fill="#FDE68A" />
+    <circle cx="672" cy="256" r="8" fill="#FDE68A" />
+    <circle cx="614" cy="204" r="5" fill="#FFFFFF" />
+    <circle cx="408" cy="208" r="5" fill="#FFFFFF" />
+    <path d="M512 184 L524 214 L556 218 L532 238 L540 270 L512 252 L484 270 L492 238 L468 218 L500 214 Z" fill="#FDE68A" />
+
+    <!-- Distant Snowy Meadow Hills -->
+    <ellipse cx="360" cy="638" rx="240" ry="118" fill="#DCECF6" />
+    <ellipse cx="670" cy="642" rx="230" ry="120" fill="#EBF5FC" />
+
+    <!-- Snow-Dusted Pine Trees -->
+    <g>
+      <polygon points="342,390 276,568 408,568" fill="#1E6040" />
+      <polygon points="342,390 304,474 380,474" fill="#2A7D4F" />
+      <path d="M342 390 L318 446 Q342 460 366 446 Z" fill="#FFFFFF" />
+      <polygon points="682,404 624,568 740,568" fill="#1E6040" />
+      <polygon points="682,404 648,482 716,482" fill="#2A7D4F" />
+      <path d="M682 404 L660 456 Q682 470 704 456 Z" fill="#FFFFFF" />
+    </g>
+
+    <!-- Cozy Centerpiece Snow-Capped Golden Skep Hive -->
+    <g>
+      <ellipse cx="512" cy="566" rx="108" ry="30" fill="url(#hiveGold)" stroke="#8F4D09" stroke-width="8" />
+      <ellipse cx="512" cy="524" rx="102" ry="28" fill="url(#hiveGold)" stroke="#8F4D09" stroke-width="8" />
+      <ellipse cx="512" cy="482" rx="88" ry="26" fill="url(#hiveGold)" stroke="#8F4D09" stroke-width="8" />
+      <ellipse cx="512" cy="442" rx="68" ry="24" fill="url(#hiveGold)" stroke="#8F4D09" stroke-width="8" />
+      <!-- Warm Glowing Doorway -->
+      <path d="M484 584 L484 532 C484 510 540 510 540 532 L540 584 Z" fill="#FFF4B8" stroke="#783D07" stroke-width="7" />
+      <!-- Frosting Snow Cap on Hive -->
+      <path d="M438 446 C444 402 476 382 512 382 C548 382 580 402 586 446 C568 456 548 442 532 454 C516 464 500 444 484 454 C466 464 450 456 438 446 Z" fill="#FFFFFF" />
+      <!-- Tiny Festive Red Ribbon -->
+      <circle cx="512" cy="462" r="12" fill="#E03B3D" />
+      <path d="M500 462 L474 448 L474 476 Z" fill="#E03B3D" />
+      <path d="M524 462 L550 448 L550 476 Z" fill="#E03B3D" />
+    </g>
+
+    <!-- Foreground Snowdrift -->
+    <path d="M198 606 Q360 564 512 588 Q664 612 826 594 L826 760 L198 760 Z" fill="#FFFFFF" />
+
+    <!-- Falling Snowflakes -->
+    <circle cx="290" cy="330" r="10" fill="#FFFFFF" fill-opacity="0.92" />
+    <circle cx="430" cy="316" r="8" fill="#FFFFFF" fill-opacity="0.88" />
+    <circle cx="592" cy="322" r="11" fill="#FFFFFF" fill-opacity="0.95" />
+    <circle cx="718" cy="348" r="9" fill="#FFFFFF" fill-opacity="0.85" />
+    <circle cx="386" cy="472" r="7" fill="#FFFFFF" fill-opacity="0.9" />
+    <circle cx="626" cy="468" r="8" fill="#FFFFFF" fill-opacity="0.9" />
+    <circle cx="268" cy="488" r="6" fill="#FFFFFF" fill-opacity="0.8" />
+    <circle cx="748" cy="494" r="7" fill="#FFFFFF" fill-opacity="0.85" />
+
+    <!-- Glass Shine Crescent -->
+    <path d="M278 356 C306 246 392 184 494 176" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-opacity="0.34" />
+    <circle cx="266" cy="410" r="12" fill="#FFFFFF" fill-opacity="0.35" />
+  </g>
+
+  <!-- Crisp Dome Rim -->
+  <circle cx="512" cy="442" r="300" fill="none" stroke="#C7DCEB" stroke-width="12" />
+
+  <!-- Carved Storybook Wooden Base -->
+  <g>
+    <path d="M284 686 L740 686 C754 686 764 698 762 712 L750 756 C748 768 738 776 726 776 L298 776 C286 776 276 768 274 756 L262 712 C260 698 270 686 284 686 Z" fill="#C8282B" stroke="#7E161B" stroke-width="10" />
+    <path d="M286 754 L738 754 L760 854 C764 872 750 888 732 888 L292 888 C274 888 260 872 264 854 Z" fill="url(#woodBase)" stroke="#4E240E" stroke-width="10" />
+    <!-- Brass Nameplate -->
+    <rect x="372" y="790" width="280" height="64" rx="18" fill="url(#goldPlaque)" stroke="#6B3C06" stroke-width="7" />
+    <circle cx="400" cy="822" r="7" fill="#6B3C06" />
+    <circle cx="624" cy="822" r="7" fill="#6B3C06" />
+    <!-- Little Bee Wing Motif on Brass Plaque -->
+    <path d="M466 822 L558 822" stroke="#5A2B13" stroke-width="7" stroke-linecap="round" />
+    <circle cx="512" cy="822" r="13" fill="#FFF4B8" stroke="#5A2B13" stroke-width="5" />
+  </g>
+</svg>

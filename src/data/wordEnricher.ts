@@ -211,7 +211,7 @@ function inferPosAndDefinition(word: string, tier: BeeTier): {
     return {
       partOfSpeech: 'adverb',
       definition: `In a ${stem} manner or way; describes how an action happens.`,
-      sentence: `The young speller stepped up to the meadow microphone and spoke ${w}.`,
+      sentence: '',
     };
   }
   if (w.endsWith('ness') && w.length > 5) {
@@ -219,79 +219,49 @@ function inferPosAndDefinition(word: string, tier: BeeTier): {
     return {
       partOfSpeech: 'noun',
       definition: `The state, quality, or feeling of being ${stem}.`,
-      sentence: `Everyone in the sunny classroom noticed the genuine ${w} in her voice.`,
+      sentence: '',
     };
   }
   if (w.endsWith('tion') || w.endsWith('sion') || w.endsWith('ment') || w.endsWith('ity') || w.endsWith('ance') || w.endsWith('ence')) {
     return {
       partOfSpeech: 'noun',
-      definition: `A concept, action, or quality studied in the ${tier === 'one_bee' ? 'One Bee' : tier === 'two_bee' ? 'Two Bee' : 'Three Bee'} Merriam-Webster Unabridged word list.`,
-      sentence: `Our teacher highlighted the word "${w}" during our afternoon story discussion.`,
+      definition: `A concept, action, or quality studied in the ${tier === 'one_bee' ? 'One Bee' : tier === 'two_bee' ? 'Two Bee' : 'Three Bee'} word list.`,
+      sentence: '',
     };
   }
   if (w.endsWith('ful') || w.endsWith('less') || w.endsWith('ous') || w.endsWith('ive') || w.endsWith('able') || w.endsWith('ible') || w.endsWith('al') || w.endsWith('ic')) {
     return {
       partOfSpeech: 'adjective',
       definition: `A descriptive word expressing a vivid quality or characteristic in reading and writing.`,
-      sentence: `The storybook chapter painted a remarkably ${w} picture of the sunlit hills.`,
+      sentence: '',
     };
   }
   if (w.endsWith('ing') && w.length > 5) {
     return {
       partOfSpeech: 'verb',
-      definition: `An active process or ongoing action used to bring sentences to life.`,
-      sentence: `All morning long, the children enjoyed ${w} together in the garden studio.`,
+      definition: `An active process or ongoing action.`,
+      sentence: '',
     };
   }
   if (w.endsWith('ed') && w.length > 4) {
     return {
       partOfSpeech: 'verb',
-      definition: `A completed past-tense action describing what happened earlier in a story.`,
-      sentence: `Before the bell rang, the curious explorers carefully ${w} their discoveries.`,
+      definition: `A completed past-tense action.`,
+      sentence: '',
     };
   }
   if (w.endsWith('ist') || w.endsWith('ian') || (w.endsWith('er') && w.length > 5)) {
     return {
       partOfSpeech: 'noun',
-      definition: `A person, specialist, or helpful object known for a particular craft or role.`,
-      sentence: `The visiting ${w} shared fascinating tips with the whole spelling club.`,
+      definition: `A person, specialist, or object associated with a particular craft or role.`,
+      sentence: '',
     };
   }
 
-  // Diverse natural templates based on deterministic hash of the word
-  const templates = [
-    {
-      pos: 'noun',
-      def: 'A classic vocabulary word from the Merriam-Webster Unabridged spelling curriculum.',
-      sent: `During today’s reading circle, we discovered a brand-new story featuring the word "${w}".`,
-    },
-    {
-      pos: 'noun',
-      def: 'A distinctive English term featured in official school and regional spelling bees.',
-      sent: `Zinnia Bee clapped her wings when you spelled "${w}" smoothly on her first try.`,
-    },
-    {
-      pos: 'noun',
-      def: 'An expressive English word chosen to build strong spelling patterns and word sense.',
-      sent: `In the illustrated encyclopedia, the chapter about "${w}" had three colorful sketches.`,
-    },
-    {
-      pos: 'verb',
-      def: 'A lively English word used to express clear thoughts, actions, and imagery.',
-      sent: `Every finalist practiced how to pronounce and use "${w}" clearly before round three.`,
-    },
-  ];
-
-  let hash = 0;
-  for (let i = 0; i < w.length; i++) {
-    hash = (hash * 31 + w.charCodeAt(i)) % 997;
-  }
-  const pick = templates[hash % templates.length];
-
   return {
-    partOfSpeech: pick.pos,
-    definition: pick.def,
-    sentence: pick.sent,
+    partOfSpeech: '',
+    definition: '',
+    sentence: '',
   };
 }
 

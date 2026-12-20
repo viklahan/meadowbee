@@ -1,10 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, History, Lock, MessageSquareQuote, Turtle, Volume2 } from 'lucide-react';
 import type { WordEntry } from '../types';
 import { speakText, speakWord } from '../utils/speechEngine';
 import { Tooltip } from './Tooltip';
 import { spellingKey } from '../utils/spelling';
-import { formatWordHistory, getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
+import {
+  buildFallbackWordHistory,
+  formatWordHistory,
+  getExampleSentence,
+  maskSpellingLeak,
+} from '../utils/clueSafety';
+import {
+  getCachedLiveWordClues,
+  lookupLiveWordClues,
+  type LiveWordClues,
+} from '../utils/liveDictionary';
 import { WIKTIONARY_LABEL, WIKTIONARY_LICENSE } from '../data/wiktClues';
 
 interface WordCluePanelProps {
@@ -29,9 +39,92 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   cluesLocked = false,
   cluesLockedReason = 'Finish Time — pronouncer clues are locked. Finish spelling now!',
 }) => {
-  const sentenceInfo = getExampleSentence(entry);
-  const historyInfo = formatWordHistory(entry, { quizMode });
-  const hasDefinition = entry.definition.trim() !== '';
+  const needsLiveSentence = !entry.sentence.trim();
+  const needsLiveHistory = !entry.wordHistory.trim();
+  const needsLiveDef = !entry.definition.trim();
+
+  const [liveClues, setLiveClues] = useState<LiveWordClues | null>(() =>
+    needsLiveSentence || needsLiveHistory || needsLiveDef
+      ? getCachedLiveWordClues(entry.word)
+      : null
+  );
+  const [isFetchingLiveSentence, setIsFetchingLiveSentence] = useState<boolean>(() =>
+    needsLiveSentence && !getCachedLiveWordClues(entry.word)?.sentence
+  );
+  const [isFetchingLiveDef, setIsFetchingLiveDef] = useState<boolean>(() =>
+    needsLiveDef && !getCachedLiveWordClues(entry.word)?.definition
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!needsLiveSentence && !needsLiveHistory && !needsLiveDef) {
+      setLiveClues(null);
+      setIsFetchingLiveSentence(false);
+      setIsFetchingLiveDef(false);
+      return;
+    }
+    const cached = getCachedLiveWordClues(entry.word);
+    setLiveClues(cached);
+    setIsFetchingLiveSentence(needsLiveSentence && !cached?.sentence);
+    setIsFetchingLiveDef(needsLiveDef && !cached?.definition);
+
+    void lookupLiveWordClues(entry.word, {
+      sentence: needsLiveSentence,
+      wordHistory: needsLiveHistory,
+      definition: needsLiveDef,
+    })
+      .then((fetched) => {
+        if (!cancelled && fetched) {
+          setLiveClues(fetched);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsFetchingLiveSentence(false);
+          setIsFetchingLiveDef(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.word, needsLiveSentence, needsLiveHistory, needsLiveDef]);
+
+  const effectiveEntry = useMemo<WordEntry>(() => {
+    if (!liveClues) return entry;
+    return {
+      ...entry,
+      sentence: entry.sentence.trim() || liveClues.sentence || '',
+      wordHistory: entry.wordHistory.trim() || liveClues.wordHistory || '',
+      definition: entry.definition.trim() || liveClues.definition || '',
+      partOfSpeech: entry.partOfSpeech.trim() || liveClues.partOfSpeech || '',
+    };
+  }, [entry, liveClues]);
+
+  const sentenceInfo = useMemo(
+    () => getExampleSentence(effectiveEntry, { allowFallback: true }),
+    [effectiveEntry]
+  );
+
+  const historyInfo = useMemo(() => {
+    const formatted = formatWordHistory(effectiveEntry, { quizMode });
+    if (formatted.hasHistory) {
+      return {
+        ...formatted,
+        isDerived: false,
+      };
+    }
+    const fallback = buildFallbackWordHistory(effectiveEntry, { quizMode });
+    return {
+      hasHistory: true,
+      heading: fallback.heading,
+      text: fallback.text,
+      spokenText: fallback.spokenText,
+      isDerived: true,
+    };
+  }, [effectiveEntry, quizMode]);
+
+  const hasDefinition = effectiveEntry.definition.trim() !== '';
 
   const defaultHasContent =
     defaultOpenClue === 'sentence'
@@ -65,10 +158,12 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     });
   };
 
-  const displaySentence = quizMode ? sentenceInfo.masked : sentenceInfo.raw;
+  // Always keep the target word blanked out inside "Word in a Sentence";
+  // the full unmasked sentence is used strictly for Listen audio playback.
+  const displaySentence = sentenceInfo.masked;
   const displayDefinition = quizMode
-    ? maskSpellingLeak(entry.definition, entry.word, entry.alternateSpellings)
-    : entry.definition;
+    ? maskSpellingLeak(effectiveEntry.definition, entry.word, entry.alternateSpellings)
+    : effectiveEntry.definition;
 
   const src = entry.clueSource;
   const NOT_YET =
@@ -77,7 +172,17 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
       : src?.status === 'filled'
       ? `${src.dictionary} doesn't list this detail for the word.`
       : 'No dictionary entry available yet.';
-  const NO_SENTENCE = 'No dictionary sentence available yet.';
+
+  const liveProvidedSentence = needsLiveSentence && Boolean(liveClues?.sentence);
+  const liveProvidedHistory = needsLiveHistory && Boolean(liveClues?.wordHistory);
+  const liveProvidedDef = needsLiveDef && Boolean(liveClues?.definition);
+  const sentenceSourceLabel = liveProvidedSentence
+    ? ` · ${liveClues?.sentenceSource || 'Dictionary'}`
+    : sentenceInfo.isFallback
+    ? ' · Practice'
+    : '';
+  const waitingForSentence = isFetchingLiveSentence && needsLiveSentence && !liveClues?.sentence;
+  const waitingForDef = isFetchingLiveDef && needsLiveDef && !liveClues?.definition;
 
   const wikt = entry.wiktionary;
   const WIKT_FIELD_NAMES: Record<string, string> = {
@@ -91,10 +196,11 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     .filter(Boolean)
     .join(', ');
 
-  const withPos = (label: string) => (entry.partOfSpeech ? `${label} · ${entry.partOfSpeech}` : label);
+  const withPos = (label: string) =>
+    effectiveEntry.partOfSpeech ? `${label} · ${effectiveEntry.partOfSpeech}` : label;
   // In quiz mode, NEVER show phonetic pronunciation text (it reveals letters/spelling).
   const quizMetaParts = [
-    entry.partOfSpeech,
+    effectiveEntry.partOfSpeech,
     hideLetterCount ? 'Real Bee Stage · Letter count hidden' : `${spellingKey(entry.word).length} letters`,
   ].filter(Boolean);
   const missing = <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">{NOT_YET}</span>;
@@ -136,58 +242,81 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] flex items-center gap-1.5">
                 <BookOpen className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
-                {withPos('Meaning')}
+                <span>
+                  {withPos('Meaning')}
+                  {!waitingForDef && liveProvidedDef && liveClues?.definitionSource
+                    ? ` · ${liveClues.definitionSource}`
+                    : ''}
+                </span>
               </span>
             </div>
             <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">
-              {hasDefinition ? entry.definition : missing}
+              {waitingForDef ? (
+                <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">Finding definition…</span>
+              ) : hasDefinition ? (
+                effectiveEntry.definition
+              ) : (
+                missing
+              )}
             </p>
           </div>
 
           <div className="p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234]">
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] flex items-center gap-1.5">
                 <MessageSquareQuote className="w-3.5 h-3.5 text-[#1F6899] dark:text-[#7DD3FC]" />
-                Word in a Sentence
+                <span>
+                  Word in a Sentence
+                  {!waitingForSentence ? sentenceSourceLabel : ''}
+                </span>
               </span>
-              {sentenceInfo.hasSentence && (
+              {!waitingForSentence && sentenceInfo.hasSentence && (
                 <button
                   type="button"
                   onClick={() => handleSpeak('sentence', sentenceInfo.raw)}
-                  className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer shrink-0"
                 >
                   Listen
                 </button>
               )}
             </div>
-            <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed italic">
-              {sentenceInfo.hasSentence ? (
-                <>“{displaySentence}”</>
-              ) : (
-                <span className="text-[#7B8B7D] dark:text-[#8CA38D]">{NO_SENTENCE}</span>
-              )}
-            </p>
+            {waitingForSentence ? (
+              <p className="text-sm text-[#7B8B7D] dark:text-[#8CA38D] italic leading-relaxed">
+                Finding a real example sentence…
+              </p>
+            ) : sentenceInfo.hasSentence ? (
+              <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed italic">
+                “{displaySentence}”
+              </p>
+            ) : (
+              <p className="text-sm text-[#7B8B7D] dark:text-[#8CA38D] italic leading-relaxed">
+                No example sentence listed yet — tap Edit Card to add one.
+              </p>
+            )}
           </div>
         </div>
 
         <div className="p-4 rounded-xl bg-[#FEF5DF]/65 dark:bg-[#2E2514]/85 border border-[#EFE0B8] dark:border-[#5A461C]">
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] flex items-center gap-1.5">
               <History className="w-3.5 h-3.5" />
-              {historyInfo.heading}
+              <span>
+                {historyInfo.heading}
+                {liveProvidedHistory ? ' · Wiktionary' : ''}
+              </span>
             </span>
             {historyInfo.hasHistory && (
               <button
                 type="button"
                 onClick={() => handleSpeak('history', historyInfo.spokenText)}
-                className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:underline cursor-pointer shrink-0"
               >
                 Listen
               </button>
             )}
           </div>
           <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">
-            {historyInfo.hasHistory ? historyInfo.text : missing}
+            {historyInfo.text}
           </p>
         </div>
 
@@ -200,7 +329,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
             )}
             {src?.status === 'filled' ? (
               <>
-                {wikt ? 'Other clues from ' : 'Clues from '}
+                {wikt || liveProvidedHistory || liveProvidedSentence ? 'Base clues from ' : 'Clues from '}
                 <a href={sourceHref} target="_blank" rel="noreferrer" className="underline">
                   {src.dictionary}
                 </a>
@@ -223,15 +352,46 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
                 </a>
               </span>
             )}
+            {liveProvidedSentence && liveClues?.sentenceSource === 'Tatoeba' && (
+              <span className="block">
+                Example sentence from{' '}
+                <a href="https://tatoeba.org" target="_blank" rel="noreferrer" className="underline">
+                  Tatoeba
+                </a>{' '}
+                (CC BY 2.0)
+              </span>
+            )}
+            {!wikt &&
+              (liveProvidedHistory || (liveProvidedSentence && liveClues?.sentenceSource !== 'Tatoeba')) && (
+                <span className="block">
+                  Live{' '}
+                  {[
+                    liveProvidedSentence && liveClues?.sentenceSource !== 'Tatoeba' && 'sentence',
+                    liveProvidedHistory && 'word history',
+                  ]
+                    .filter(Boolean)
+                    .join(' & ')}{' '}
+                  from{' '}
+                  <a
+                    href={liveClues?.wiktionaryUrl || `https://en.wiktionary.org/wiki/${encodeURIComponent(entry.word)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    {WIKTIONARY_LABEL}
+                  </a>{' '}
+                  ({WIKTIONARY_LICENSE})
+                </span>
+              )}
           </span>
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-3">
             <a
-              href={`https://www.dictionary.com/browse/${encodeURIComponent(entry.word)}`}
+              href={`https://www.etymonline.com/word/${encodeURIComponent(entry.word)}`}
               target="_blank"
               rel="noreferrer"
               className="underline hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]"
             >
-              Dictionary.com
+              Etymonline
             </a>
             <a
               href={`https://en.wiktionary.org/wiki/${encodeURIComponent(entry.word)}`}
@@ -240,6 +400,14 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
               className="underline hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]"
             >
               Wiktionary
+            </a>
+            <a
+              href={`https://www.dictionary.com/browse/${encodeURIComponent(entry.word)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]"
+            >
+              Dictionary.com
             </a>
           </span>
         </div>
@@ -279,9 +447,9 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           content={
             cluesLocked
               ? cluesLockedReason
-              : sentenceInfo.hasSentence
-              ? 'Hear & read a real dictionary sentence (target word stays hidden)'
-              : NO_SENTENCE
+              : sentenceInfo.isFallback
+              ? 'Hear & read a practice sentence (target word stays hidden)'
+              : 'Hear & read a real dictionary sentence (target word stays hidden)'
           }
         >
           <button
@@ -346,7 +514,10 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
               const next = openClue === 'definition' ? 'none' : 'definition';
               setOpenClue(next);
               if (next === 'definition') {
-                handleSpeak('definition', [entry.partOfSpeech, entry.definition].filter(Boolean).join('. '));
+                handleSpeak(
+                  'definition',
+                  [effectiveEntry.partOfSpeech, effectiveEntry.definition].filter(Boolean).join('. ')
+                );
               }
             }}
             className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
@@ -375,13 +546,13 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
 
       {openClue !== 'none' && (
         <div className="max-w-xl mx-auto p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-left">
-          {openClue === 'sentence' && sentenceInfo.hasSentence && (
+          {openClue === 'sentence' && (waitingForSentence || sentenceInfo.hasSentence) && (
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC]">
-                  Word in a Sentence
+                  Word in a Sentence{!waitingForSentence ? sentenceSourceLabel : ''}
                 </span>
-                {!cluesLocked && (
+                {!cluesLocked && !waitingForSentence && sentenceInfo.hasSentence && (
                   <button
                     type="button"
                     onClick={() => handleSpeak('sentence', sentenceInfo.raw)}
@@ -391,9 +562,15 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
                   </button>
                 )}
               </div>
-              <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">
-                “{displaySentence}”
-              </p>
+              {waitingForSentence ? (
+                <p className="text-sm text-[#7B8B7D] dark:text-[#8CA38D] italic leading-relaxed">
+                  Finding a real example sentence…
+                </p>
+              ) : (
+                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">
+                  “{displaySentence}”
+                </p>
+              )}
             </div>
           )}
           {openClue === 'history' && historyInfo.hasHistory && (
@@ -425,7 +602,10 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      handleSpeak('definition', [entry.partOfSpeech, entry.definition].filter(Boolean).join('. '))
+                      handleSpeak(
+                        'definition',
+                        [effectiveEntry.partOfSpeech, effectiveEntry.definition].filter(Boolean).join('. ')
+                      )
                     }
                     className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] hover:underline cursor-pointer"
                   >

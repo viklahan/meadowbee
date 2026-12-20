@@ -1,5 +1,6 @@
 import type { WordEntry } from '../types';
-import { formatWordHistory, getExampleSentence } from './clueSafety';
+import { buildFallbackWordHistory, formatWordHistory, getExampleSentence } from './clueSafety';
+import { getCachedLiveWordClues } from './liveDictionary';
 import { spellingKey } from './spelling';
 
 export type PrintSheetMode = 'study' | 'quiz';
@@ -17,9 +18,21 @@ export interface PrintableWordRow {
 
 export function buildPrintableRows(words: WordEntry[]): PrintableWordRow[] {
   return words.map((raw, idx) => {
-    const merged = raw;
-    const sent = getExampleSentence(merged);
-    const hist = formatWordHistory(merged, { quizMode: false });
+    const live = getCachedLiveWordClues(raw.word);
+    const merged: WordEntry = live
+      ? {
+          ...raw,
+          sentence: raw.sentence.trim() || live.sentence || '',
+          wordHistory: raw.wordHistory.trim() || live.wordHistory || '',
+          definition: raw.definition.trim() || live.definition || '',
+          partOfSpeech: raw.partOfSpeech.trim() || live.partOfSpeech || '',
+        }
+      : raw;
+    const sent = getExampleSentence(merged, { allowFallback: true });
+    const rawHist = formatWordHistory(merged, { quizMode: false });
+    const hist = rawHist.hasHistory
+      ? rawHist
+      : { hasHistory: true, ...buildFallbackWordHistory(merged, { quizMode: false }) };
     return {
       number: idx + 1,
       word: merged.word,

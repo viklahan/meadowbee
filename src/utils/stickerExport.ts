@@ -1,4 +1,4 @@
-import type { GiveawaySticker } from '../data/stickerPack';
+import type { GiveawaySticker, StickerPackId } from '../data/stickerPack';
 
 export interface StickerPngOptions {
   /** Remove the outer solid pastel backdrop on pre-cut stickers so the PNG is transparent around the white vinyl border. */
@@ -13,6 +13,12 @@ export interface StickerSheetOptions {
   recipientName?: string;
   showLabels?: boolean;
   showCutGuides?: boolean;
+  packId?: StickerPackId;
+  packTitle?: string;
+  packEyebrow?: string;
+  packSubtitle?: string;
+  accentColor?: string;
+  filenameSlug?: string;
 }
 
 export function slugifyStickerName(name: string): string {
@@ -32,23 +38,33 @@ export function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-export function buildGiveawayShareUrl(): string {
-  if (typeof window === 'undefined') return 'https://meadowbee.amplify.app/?stickers=free';
+export function buildGiveawayShareUrl(packId: StickerPackId = 'meadow'): string {
+  const query = packId === 'christmas' ? '?stickers=christmas' : '?stickers=free';
+  if (typeof window === 'undefined') return `https://meadowbee.amplify.app/${query}`;
   const url = new URL(window.location.href);
-  url.search = '?stickers=free';
+  url.search = query;
   url.hash = '';
   return url.toString();
 }
 
-export function hasStickerGiveawayQueryParam(): boolean {
-  if (typeof window === 'undefined') return false;
+export function getStickerGiveawayPackFromQuery(): StickerPackId | null {
+  if (typeof window === 'undefined') return null;
   try {
     const params = new URLSearchParams(window.location.search);
     const val = params.get('stickers');
-    return val !== null && val !== '0' && val !== 'false';
+    if (val === null || val === '0' || val === 'false') return null;
+    const normalized = val.trim().toLowerCase();
+    if (normalized === 'christmas' || normalized === 'xmas' || normalized === 'holiday') {
+      return 'christmas';
+    }
+    return 'meadow';
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function hasStickerGiveawayQueryParam(): boolean {
+  return getStickerGiveawayPackFromQuery() !== null;
 }
 
 export function clearStickerGiveawayQueryParam(): void {
@@ -266,6 +282,21 @@ export async function renderStickerToCanvas(
       ctx.drawImage(img, innerPad, innerPad, size - innerPad * 2, size - innerPad * 2);
       ctx.restore();
     }
+  } else if (sticker.frameStyle === 'diecut') {
+    // Native transparent die-cut SVG artwork with built-in white contour silhouette
+    const drawSize = size - labelReserve - Math.round(size * 0.04);
+    const drawX = Math.round((size - drawSize) / 2);
+    const drawY = Math.round(size * 0.02);
+
+    if (!transparentBg) {
+      ctx.save();
+      drawRoundedRectPath(ctx, pad, pad, size - pad * 2, size - pad * 2, Math.round(size * 0.12));
+      ctx.fillStyle = sticker.softBg;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.drawImage(img, drawX, drawY, drawSize, drawSize);
   } else if (sticker.frameStyle === 'circle') {
     const cx = size / 2;
     const cy = (size - labelReserve * 0.6) / 2;
@@ -477,15 +508,24 @@ export async function downloadStickerSheetPng(
 
   // Header band
   const recipient = (options.recipientName || '').trim();
+  const isChristmas = options.packId === 'christmas';
+  const baseTitle = options.packTitle || 'MeadowBee Sticker Pack Giveaway';
   const titleText = recipient
-    ? `${recipient}’s MeadowBee Sticker Pack`
-    : 'MeadowBee Sticker Pack Giveaway';
+    ? isChristmas
+      ? `${recipient}’s Christmas Sticker Pack`
+      : `${recipient}’s MeadowBee Sticker Pack`
+    : baseTitle;
+  const eyebrowText = options.packEyebrow || 'FREE COLLECTOR’S GIVEAWAY · FROM BEUK STUDIO';
+  const subtitleSuffix =
+    options.packSubtitle ||
+    'die-cut character & meadow stickers · Print on matte sticker paper or cut along the guides';
+  const headerAccent = options.accentColor || (isChristmas ? '#B8252A' : '#2A7D4F');
 
-  ctx.fillStyle = '#2A7D4F';
+  ctx.fillStyle = headerAccent;
   ctx.font = '700 22px "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('FREE COLLECTOR’S GIVEAWAY · FROM BEUK STUDIO', 96, 86);
+  ctx.fillText(eyebrowText, 96, 86);
 
   ctx.fillStyle = '#1C2B1E';
   ctx.font = '800 50px "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif';
@@ -493,14 +533,10 @@ export async function downloadStickerSheetPng(
 
   ctx.fillStyle = '#516354';
   ctx.font = '500 22px "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif';
-  ctx.fillText(
-    `${list.length} die-cut character & meadow stickers · Print on matte sticker paper or cut along the guides`,
-    96,
-    186
-  );
+  ctx.fillText(`${list.length} ${subtitleSuffix}`, 96, 186);
 
   // Divider line
-  ctx.strokeStyle = '#E09114';
+  ctx.strokeStyle = isChristmas ? '#B8252A' : '#E09114';
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(96, 232);
@@ -569,15 +605,17 @@ export async function downloadStickerSheetPng(
   ctx.font = '600 19px "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
+  const sharePath = isChristmas ? 'meadowbee.amplify.app/?stickers=christmas' : 'meadowbee.amplify.app/?stickers=free';
   ctx.fillText(
-    'MeadowBee Spelling · Free Family & Classroom Giveaway · meadowbee.amplify.app/?stickers=free',
+    `MeadowBee Spelling · Free Family & Classroom Giveaway · ${sharePath}`,
     width / 2,
     height - 64
   );
 
   const blob = await canvasToPngBlob(canvas);
   const suffix = recipient ? `-${slugifyStickerName(recipient)}` : '';
-  const filename = `meadowbee-sticker-pack-sheet${suffix}.png`;
+  const baseSlug = options.filenameSlug || 'meadowbee-sticker-pack-sheet';
+  const filename = `${baseSlug}${suffix}.png`;
   triggerBlobDownload(blob, filename);
   return filename;
 }
@@ -593,9 +631,20 @@ export function buildPrintableStickerSheetHtml(
   const recipient = (options.recipientName || '').trim();
   const showLabels = options.showLabels ?? true;
   const showCutGuides = options.showCutGuides ?? true;
+  const isChristmas = options.packId === 'christmas';
+  const defaultTitle = options.packTitle || 'MeadowBee Sticker Pack Giveaway';
   const title = recipient
-    ? `${recipient}’s MeadowBee Sticker Pack`
-    : 'MeadowBee Sticker Pack Giveaway';
+    ? isChristmas
+      ? `${recipient}’s Christmas Sticker Pack`
+      : `${recipient}’s MeadowBee Sticker Pack`
+    : defaultTitle;
+  const eyebrow = options.packEyebrow || 'Free Collector’s Giveaway · From Beuk Studio';
+  const subtitle =
+    options.packSubtitle ||
+    'die-cut character & meadow stickers · Print on sticker paper or cardstock';
+  const accentBorder = isChristmas ? '#B8252A' : '#E09114';
+  const eyebrowColor = options.accentColor || (isChristmas ? '#B8252A' : '#2A7D4F');
+  const sharePath = isChristmas ? 'meadowbee.amplify.app/?stickers=christmas' : 'meadowbee.amplify.app/?stickers=free';
 
   const resolveSrc = (path: string) => {
     if (/^https?:\/\//i.test(path) || path.startsWith('data:')) return path;
@@ -609,6 +658,8 @@ export function buildPrintableStickerSheetHtml(
           ? 'art art-circle'
           : s.frameStyle === 'rounded'
           ? 'art art-rounded'
+          : !s.hasPreCutContour
+          ? 'art art-svg-diecut'
           : 'art art-diecut';
       return `
         <div class="cell ${showCutGuides ? 'cut-guide' : ''}">
@@ -651,7 +702,7 @@ export function buildPrintableStickerSheetHtml(
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      border-bottom: 2px solid #E09114;
+      border-bottom: 2px solid ${accentBorder};
       padding-bottom: 10px;
       margin-bottom: 14px;
     }
@@ -660,7 +711,7 @@ export function buildPrintableStickerSheetHtml(
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #2A7D4F;
+      color: ${eyebrowColor};
       margin-bottom: 3px;
     }
     h1 {
@@ -680,7 +731,7 @@ export function buildPrintableStickerSheetHtml(
       color: #516354;
     }
     .brand strong {
-      color: #C27A0A;
+      color: ${isChristmas ? '#B8252A' : '#C27A0A'};
       font-size: 13px;
     }
     .grid {
@@ -721,6 +772,11 @@ export function buildPrintableStickerSheetHtml(
       border-radius: 18px;
       border: 4px solid #FFFFFF;
       box-shadow: 0 2px 8px rgba(28, 43, 30, 0.12);
+    }
+    .art-svg-diecut {
+      width: 146px;
+      height: 146px;
+      object-fit: contain;
     }
     .art-circle {
       width: 136px;
@@ -766,14 +822,14 @@ export function buildPrintableStickerSheetHtml(
   <div class="sheet">
     <header>
       <div>
-        <div class="eyebrow">Free Collector’s Giveaway · From Beuk Studio</div>
+        <div class="eyebrow">${escapeHtml(eyebrow)}</div>
         <h1>${escapeHtml(title)}</h1>
-        <div class="sub">${stickers.length} die-cut character &amp; meadow stickers · Print on sticker paper or cardstock</div>
+        <div class="sub">${stickers.length} ${escapeHtml(subtitle)}</div>
       </div>
       <div class="brand"><strong>MeadowBee</strong><br/>meadowbee.amplify.app</div>
     </header>
     <main class="grid">${cardsHtml}</main>
-    <footer>Free family &amp; classroom giveaway · Cut along dashed lines or download transparent PNGs at meadowbee.amplify.app/?stickers=free</footer>
+    <footer>Free family &amp; classroom giveaway · Cut along dashed lines or download transparent PNGs at ${escapeHtml(sharePath)}</footer>
   </div>
 </body>
 </html>`;

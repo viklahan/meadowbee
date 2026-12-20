@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WordEntry } from '../types';
-import { formatWordHistory, getExampleSentence, maskSpellingLeak, sharesRoot } from './clueSafety';
+import {
+  buildFallbackWordHistory,
+  buildMeaningfulSentence,
+  formatWordHistory,
+  getExampleSentence,
+  maskSpellingLeak,
+  sharesRoot,
+} from './clueSafety';
 
 function makeEntry(overrides: Partial<WordEntry> = {}): WordEntry {
   return {
@@ -93,3 +100,66 @@ test('sharesRoot identifies stem-sharing definitions and blank sentences stay bl
   assert.equal(sharesRoot('in a flimbraking manner', 'flimbrakingly'), true);
   assert.equal(sharesRoot('to give up power', 'zibbetry'), false);
 });
+
+test('getExampleSentence with allowFallback generates natural, name-free, quiz-safe sentences for words like abashed', () => {
+  const abashed = makeEntry({
+    id: 'woc_abashed',
+    word: 'abashed',
+    partOfSpeech: 'adjective',
+    syllables: 'a·bashed',
+    origin: '',
+    wordHistory: '',
+    definition: 'embarrassed or ashamed',
+    sentence: '',
+  });
+  const rawBuilt = buildMeaningfulSentence(abashed);
+  assert.match(rawBuilt.raw, /\babashed\b/i);
+  assert.ok(rawBuilt.raw.length > 25);
+  assert.doesNotMatch(rawBuilt.raw, /\b(Noah|Maya|Liam|Clara|Jordan|Elena|Sam)\b/);
+  assert.doesNotMatch(rawBuilt.masked, /abashed/i);
+  assert.match(rawBuilt.masked, /______/);
+
+  const res = getExampleSentence(abashed, { allowFallback: true });
+  assert.equal(res.hasSentence, true);
+  assert.equal(res.isFallback, true);
+  assert.doesNotMatch(res.masked, /abashed/i);
+  assert.match(res.masked, /______/);
+
+  // Without a clean non-leaking definition, fallback stays empty instead of emitting nonsense
+  const noDef = makeEntry({
+    id: 'woc_mystery',
+    word: 'zibbet',
+    partOfSpeech: 'noun',
+    definition: '',
+    sentence: '',
+  });
+  assert.equal(getExampleSentence(noDef, { allowFallback: true }).hasSentence, false);
+});
+
+test('maskSpellingLeak hides -ed base stems, -ves plurals, and -ically adverbs', () => {
+  assert.equal(maskSpellingLeak('Nothing could abash the cheerful speaker.', 'abashed'), 'Nothing could ______ the cheerful speaker.');
+  assert.equal(maskSpellingLeak('Two wolves ran past the meadow.', 'wolf'), 'Two ______ ran past the meadow.');
+  assert.equal(maskSpellingLeak('The music played rhythmically all evening.', 'rhythmic'), 'The music played ______ all evening.');
+});
+
+test('buildFallbackWordHistory provides a helpful, quiz-safe origin note when dictionary etymology is absent', () => {
+  const abashed = makeEntry({
+    id: 'woc_abashed',
+    word: 'abashed',
+    partOfSpeech: 'adjective',
+    syllables: 'a·bashed',
+    origin: '',
+    wordHistory: '',
+    definition: 'embarrassed or ashamed',
+    sentence: '',
+  });
+  const studyNote = buildFallbackWordHistory(abashed, { quizMode: false });
+  assert.equal(studyNote.isDerived, true);
+  assert.ok(studyNote.text.length > 30);
+
+  const quizNote = buildFallbackWordHistory(abashed, { quizMode: true });
+  assert.equal(quizNote.isDerived, true);
+  assert.doesNotMatch(quizNote.text, /abashed/i);
+});
+
+

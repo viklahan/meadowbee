@@ -3,9 +3,11 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  Compass,
   Crown,
   Layers,
   Lock,
+  MapPin,
   Mic,
   Play,
   Puzzle,
@@ -19,6 +21,7 @@ import type { BeeTier, PracticeMode, StageDefinition, WordEntry } from '../types
 import { useFamily } from '../context/FamilyContext';
 import { useWordBank } from '../hooks/useWordBank';
 import { TIER_META } from '../data/badgesAndRanks';
+import { EXPEDITION_MAP_ART, getStageMapCrop } from '../data/meadowMapArt';
 import {
   getChaptersForTier,
   getDigitalGiftById,
@@ -235,115 +238,128 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
           {beeSummaries.map((item) => {
             const meta = BEE_EXPEDITION_META[item.tier];
             const tierInfo = TIER_META[item.tier];
+            const mapArt = EXPEDITION_MAP_ART[item.tier];
             const isCurrentLevel = activeChild.activeTier === item.tier;
             const started = item.clearedCount > 0;
 
             return (
               <article
                 key={item.tier}
-                className={`bg-white dark:bg-[#18251C] rounded-3xl p-6 flex flex-col justify-between gap-6 border transition-transform duration-150 hover:-translate-y-0.5 ${
+                className={`group bg-white dark:bg-[#18251C] rounded-3xl overflow-hidden flex flex-col justify-between border transition-transform duration-150 hover:-translate-y-0.5 ${
                   isCurrentLevel
                     ? 'border-2 border-[#E09114] dark:border-[#F5B82E]'
                     : 'border-[#DCE5D5] dark:border-[#2D4234]'
                 }`}
               >
-                <div className="space-y-5">
-                  {/* Badge Artwork + Clean Metadata */}
-                  <div className="flex items-start gap-4">
+                <div>
+                  {/* Scenic Illustrated Expedition Map Preview Banner */}
+                  <div className="relative h-44 sm:h-48 overflow-hidden bg-[#E8F1E3] dark:bg-[#142219]">
+                    <img
+                      src={mapArt.imagePath}
+                      alt={mapArt.alt}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
                     <div
-                      className="w-16 h-16 rounded-2xl overflow-hidden shrink-0 border border-[#DCE5D5] dark:border-[#2D4234] flex items-center justify-center bg-[#F2F6EC] dark:bg-[#203025]"
-                    >
-                      <img
-                        src={tierInfo.badgeImage}
-                        alt={`${tierInfo.label} badge`}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
-                        <span>5 Chapters · {STAGES_PER_BEE} Stages</span>
-                        {isCurrentLevel && (
-                          <>
-                            <span aria-hidden="true"> · </span>
-                            <span className="font-semibold text-[#C27A0A] dark:text-[#F5B82E]">
-                              Current Level
-                            </span>
-                          </>
-                        )}
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-t from-[#111A14]/88 via-[#111A14]/30 to-transparent"
+                    />
+                    <div className="absolute inset-x-0 bottom-0 p-4 flex items-end gap-3.5">
+                      <div className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 border-2 border-white/85 shadow-md bg-[#F2F6EC] dark:bg-[#203025]">
+                        <img
+                          src={tierInfo.badgeImage}
+                          alt={`${tierInfo.label} badge`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                      <h2 className="font-display text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] mt-0.5">
-                        {tierInfo.label}
-                      </h2>
-                      <div className="text-xs font-semibold mt-0.5" style={{ color: meta.accent }}>
-                        {meta.expeditionName}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11px] font-semibold text-white/85">
+                          <span>5 Chapters · {STAGES_PER_BEE} Stages</span>
+                          {isCurrentLevel && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="text-[#FDE68A]">Current Level</span>
+                            </>
+                          )}
+                        </div>
+                        <h2 className="font-display text-2xl font-extrabold text-white leading-tight">
+                          {tierInfo.label}
+                        </h2>
+                        <div className="text-xs font-medium text-white/85 truncate">
+                          {meta.expeditionName}
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
-                    {meta.subtitle}
-                  </p>
+                  <div className="p-6 pb-0 space-y-5">
+                    <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                      {meta.subtitle}
+                    </p>
 
-                  {/* Live Quantitative Progress (Zero-Pill, Tabular Numerals) */}
-                  <div className="pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#516354] dark:text-[#A9BBA8]">Golden Stars</span>
-                      <span className="font-mono font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums inline-flex items-center gap-1">
-                        <Star
-                          className="w-3.5 h-3.5 text-[#E09114]"
-                          fill={item.totalStars > 0 ? 'currentColor' : 'none'}
-                        />
-                        {item.totalStars} / {item.maxStars}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#516354] dark:text-[#A9BBA8]">Stages Cleared</span>
-                      <span className="font-mono font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
-                        {item.clearedCount} / {item.totalStages}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5">
+                    {/* Live Quantitative Progress (Zero-Pill, Tabular Numerals) */}
+                    <div className="pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] space-y-3">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-[#516354] dark:text-[#A9BBA8]">Words Explored</span>
-                        <span className="font-mono font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
-                          {item.coverage.practicedWords.toLocaleString()} / {item.coverage.totalWords.toLocaleString()} ({item.coverage.coveragePct}%)
+                        <span className="text-[#516354] dark:text-[#A9BBA8]">Golden Stars</span>
+                        <span className="font-mono font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums inline-flex items-center gap-1">
+                          <Star
+                            className="w-3.5 h-3.5 text-[#E09114]"
+                            fill={item.totalStars > 0 ? 'currentColor' : 'none'}
+                          />
+                          {item.totalStars} / {item.maxStars}
                         </span>
                       </div>
-                      <div
-                        className="h-1.5 rounded-full bg-[#EDF3E7] dark:bg-[#24362A] overflow-hidden"
-                        role="progressbar"
-                        aria-valuenow={item.coverage.coveragePct}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={`${tierInfo.label} word pool explored`}
-                      >
+
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-[#516354] dark:text-[#A9BBA8]">Stages Cleared</span>
+                        <span className="font-mono font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                          {item.clearedCount} / {item.totalStages}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[#516354] dark:text-[#A9BBA8]">Words Explored</span>
+                          <span className="font-mono font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                            {item.coverage.practicedWords.toLocaleString()} / {item.coverage.totalWords.toLocaleString()} ({item.coverage.coveragePct}%)
+                          </span>
+                        </div>
                         <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${Math.min(100, Math.max(0, item.coverage.coveragePct))}%`,
-                            backgroundColor: meta.accent,
-                          }}
-                        />
+                          className="h-1.5 rounded-full bg-[#EDF3E7] dark:bg-[#24362A] overflow-hidden"
+                          role="progressbar"
+                          aria-valuenow={item.coverage.coveragePct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${tierInfo.label} word pool explored`}
+                        >
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, item.coverage.coveragePct))}%`,
+                              backgroundColor: meta.accent,
+                            }}
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleSelectBee(item.tier)}
-                  className={`w-full py-3.5 px-4 min-h-[48px] rounded-xl text-white font-display font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap ${meta.buttonBg}`}
-                >
-                  <span>
-                    {started
-                      ? `Continue Ch ${item.frontier.chapterNumber} · Stage ${item.frontier.stageInChapter}`
-                      : `Enter ${tierInfo.label} Map`}
-                  </span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </button>
+                <div className="p-6 pt-5">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectBee(item.tier)}
+                    className={`w-full py-3.5 px-4 min-h-[48px] rounded-xl text-white font-display font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap ${meta.buttonBg}`}
+                  >
+                    <span>
+                      {started
+                        ? `Continue Ch ${item.frontier.chapterNumber} · Stage ${item.frontier.stageInChapter}`
+                        : `Enter ${tierInfo.label} Map`}
+                    </span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </button>
+                </div>
               </article>
             );
           })}
@@ -355,6 +371,15 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
   // ── Phase B: Selected Bee's 5 Chapters × 5 Stages Adventure Map ────────────────
   const { summary, chapterCards, meta } = activeBeeData;
   const tierInfo = TIER_META[selectedTier];
+  const expeditionArt = EXPEDITION_MAP_ART[selectedTier];
+
+  const scrollToChapter = (chapterId: string) => {
+    asmrAudio.playWoodTap(2);
+    const el = document.getElementById(`chapter-${chapterId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   return (
     <div className="space-y-7">
@@ -437,7 +462,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
               <span className="font-mono font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
                 {summary.coverage.unseenWords.toLocaleString()}
               </span>{' '}
-              unseen words left — every stage shuffles fresh unseen words from its difficulty band.
+              unseen words left — complete each stage to unlock its full-color storybook map card.
             </p>
           </div>
         </div>
@@ -481,6 +506,112 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
         </div>
       </section>
 
+      {/* Interactive Illustrated Expedition Panorama Map */}
+      <section
+        aria-label={`${meta.expeditionName} illustrated overview map`}
+        className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl overflow-hidden"
+      >
+        <div className="relative aspect-[16/9] max-h-[430px] w-full overflow-hidden bg-[#E8F1E3] dark:bg-[#142219]">
+          <img
+            src={expeditionArt.imagePath}
+            alt={expeditionArt.alt}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#111A14]/55 via-transparent to-[#111A14]/20 pointer-events-none"
+          />
+
+          {/* Winding Storybook Trail Path */}
+          <svg
+            viewBox="0 0 1000 562"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full pointer-events-none"
+          >
+            <path
+              d={expeditionArt.trailPathD}
+              fill="none"
+              stroke="rgba(17, 26, 20, 0.45)"
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeDasharray="12 14"
+            />
+            <path
+              d={expeditionArt.trailPathD}
+              fill="none"
+              stroke="rgba(255, 248, 225, 0.92)"
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              strokeDasharray="12 14"
+            />
+          </svg>
+
+          {/* 5 Interactive Chapter Landmark Pins */}
+          {chapterCards.map(({ chapter, chapterStages, chapterUnlocked }) => {
+            const landmark = expeditionArt.landmarks[chapter.chapterNumber - 1];
+            const clearedInChapter = chapterStages.filter((s) => (stageStars[s.id] || 0) >= 1).length;
+            const chapterComplete = clearedInChapter === chapterStages.length;
+            const isFrontierChapter = summary.frontier.chapterNumber === chapter.chapterNumber;
+
+            return (
+              <button
+                key={chapter.id}
+                type="button"
+                onClick={() => scrollToChapter(chapter.id)}
+                style={{ left: `${landmark.pinX}%`, top: `${landmark.pinY}%` }}
+                aria-label={`Jump to Chapter ${chapter.chapterNumber}: ${chapter.name} (${clearedInChapter} of ${chapterStages.length} stages cleared)`}
+                className="group/pin absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white z-10"
+              >
+                <span
+                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 flex items-center justify-center font-display font-extrabold text-xs sm:text-sm shadow-lg transition-transform duration-150 group-hover/pin:scale-110 ${
+                    chapterComplete
+                      ? 'bg-[#2A7D4F] border-white text-white'
+                      : isFrontierChapter || chapterUnlocked
+                      ? 'bg-[#E09114] border-white text-white'
+                      : 'bg-[#1C2B1E]/85 border-white/75 text-white/80'
+                  }`}
+                >
+                  {chapterComplete ? (
+                    <Star className="w-4 h-4" fill="currentColor" />
+                  ) : !chapterUnlocked ? (
+                    <Lock className="w-3.5 h-3.5" />
+                  ) : (
+                    chapter.chapterNumber
+                  )}
+                </span>
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[#111A14]/82 text-white text-[11px] font-display font-bold whitespace-nowrap shadow-sm">
+                  Ch {chapter.chapterNumber} · {chapter.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Map Legend & Compass Footer */}
+        <div className="px-5 py-3.5 border-t border-[#EDF3E7] dark:border-[#24362A] flex flex-wrap items-center justify-between gap-3 text-xs text-[#516354] dark:text-[#A9BBA8]">
+          <div className="inline-flex items-center gap-2 font-medium text-[#1C2B1E] dark:text-[#F2F7F0]">
+            <Compass className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E] shrink-0" />
+            <span>Tap any chapter landmark on the map to jump directly to its 5 stages.</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-[11px] font-medium">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#2A7D4F]" aria-hidden="true" />
+              <span>Color Unlocked (Cleared)</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#E09114]" aria-hidden="true" />
+              <span>Next Stop</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#8A988C]" aria-hidden="true" />
+              <span>Grayed Until Cleared</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
       {/* Five Progressive Chapters × Five Stages */}
       <div className="space-y-8">
         {chapterCards.map(
@@ -492,176 +623,259 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
             chapterWordsTotal,
             chapterWordsPracticed,
           }) => {
+            const landmark = expeditionArt.landmarks[chapter.chapterNumber - 1];
+            const clearedInChapter = chapterStages.filter((s) => (stageStars[s.id] || 0) >= 1).length;
+
             return (
               <section
                 key={chapter.id}
-                className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-5 sm:p-7 space-y-6"
+                id={`chapter-${chapter.id}`}
+                className="scroll-mt-24 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl overflow-hidden"
               >
-                {/* Chapter Title Strip */}
-                <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#EDF3E7] dark:border-[#24362A]">
-                  <div>
-                    <div className="text-xs font-semibold mb-1" style={{ color: chapter.accent }}>
-                      Chapter {chapter.chapterNumber} of 5 · {chapter.focusLabel}
-                    </div>
-                    <h2 className="font-display text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
-                      {chapter.name}
-                    </h2>
-                    <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5">{chapter.tagline}</p>
-                  </div>
+                {/* Illustrated Chapter Scenic Banner */}
+                <div className="relative h-36 sm:h-40 overflow-hidden bg-[#E8F1E3] dark:bg-[#142219]">
+                  <img
+                    src={expeditionArt.imagePath}
+                    alt={`${chapter.name} illustrated scenery`}
+                    referrerPolicy="no-referrer"
+                    style={{ objectPosition: landmark.bannerPosition }}
+                    className={`w-full h-full object-cover scale-105 transition-all duration-500 ${
+                      !chapterUnlocked
+                        ? 'grayscale opacity-75'
+                        : clearedInChapter === 0
+                        ? 'grayscale-[35%]'
+                        : 'grayscale-0'
+                    }`}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#111A14]/90 via-[#111A14]/48 to-[#111A14]/20"
+                  />
+                  <div className="absolute inset-0 p-5 sm:p-7 flex flex-col justify-end">
+                    <div className="flex flex-wrap items-end justify-between gap-4">
+                      <div>
+                        <div className="text-xs font-semibold text-[#FDE68A] mb-0.5 inline-flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            Chapter {chapter.chapterNumber} of 5 · {chapter.focusLabel}
+                          </span>
+                        </div>
+                        <h2 className="font-display text-2xl sm:text-[26px] font-extrabold text-white leading-tight">
+                          {chapter.name}
+                        </h2>
+                        <p className="text-xs text-white/85 mt-0.5 max-w-xl">{chapter.tagline}</p>
+                      </div>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Star
-                        className="w-4 h-4 text-[#E09114]"
-                        fill={chapterStars > 0 ? 'currentColor' : 'none'}
-                      />
-                      <span>
-                        {chapterStars} / {chapterStages.length * 3} Stars
-                      </span>
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {chapterWordsPracticed}/{chapterWordsTotal} words explored
-                    </span>
-                    {!chapterUnlocked && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 font-sans text-[#7B8B7D] dark:text-[#8CA38D]">
-                          <Lock className="w-3.5 h-3.5" />
-                          <span>Clear Ch {chapter.chapterNumber - 1} Boss</span>
+                      <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-white/90 tabular-nums">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Star
+                            className="w-4 h-4 text-[#F5B82E]"
+                            fill={chapterStars > 0 ? 'currentColor' : 'none'}
+                          />
+                          <span>
+                            {chapterStars} / {chapterStages.length * 3} Stars
+                          </span>
                         </span>
-                      </>
-                    )}
+                        <span aria-hidden="true" className="text-white/50">·</span>
+                        <span>
+                          {chapterWordsPracticed}/{chapterWordsTotal} words explored
+                        </span>
+                        {!chapterUnlocked && (
+                          <>
+                            <span aria-hidden="true" className="text-white/50">·</span>
+                            <span className="inline-flex items-center gap-1 font-sans text-white/80">
+                              <Lock className="w-3.5 h-3.5" />
+                              <span>Clear Ch {chapter.chapterNumber - 1} Boss</span>
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* 5-Stage Stepping-Stone Trail */}
-                <div className="relative">
-                  <div
-                    aria-hidden="true"
-                    className="hidden lg:block absolute top-14 left-10 right-10 h-1.5 rounded-full bg-[#EDF3E7] dark:bg-[#24362A]"
-                  />
+                {/* 5-Stage Illustrated Stepping-Stone Trail */}
+                <div className="p-5 sm:p-7">
+                  <div className="relative">
+                    <div
+                      aria-hidden="true"
+                      className="hidden lg:block absolute top-14 left-10 right-10 h-1.5 rounded-full bg-[#EDF3E7] dark:bg-[#24362A]"
+                    />
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 relative">
-                    {chapterStages.map((stage, idx) => {
-                      const stars = stageStars[stage.id] || 0;
-                      const unlocked = isStageUnlocked(stage, stageStars);
-                      const isFrontier = summary.frontier.id === stage.id;
-                      const bossGift = stage.bossGiftId ? getDigitalGiftById(stage.bossGiftId) : null;
-                      const bandStats = getStageBandStats(stage, progressMap);
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 relative">
+                      {chapterStages.map((stage, idx) => {
+                        const stars = stageStars[stage.id] || 0;
+                        const isCompleted = stars >= 1;
+                        const unlocked = isStageUnlocked(stage, stageStars);
+                        const isFrontier = summary.frontier.id === stage.id;
+                        const bossGift = stage.bossGiftId ? getDigitalGiftById(stage.bossGiftId) : null;
+                        const bandStats = getStageBandStats(stage, progressMap);
+                        const stageCrop = getStageMapCrop(
+                          selectedTier,
+                          stage.chapterNumber,
+                          stage.stageInChapter
+                        );
 
-                      return (
-                        <div
-                          key={stage.id}
-                          className={`flex flex-col ${idx % 2 === 1 ? 'lg:mt-4' : ''}`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleOpenStage(stage)}
-                            aria-label={`Chapter ${stage.chapterNumber} Stage ${stage.stageInChapter}: ${stage.title}${unlocked ? '' : ' (Locked)'}`}
-                            className={`group text-left rounded-2xl p-4 border transition-transform duration-150 min-h-[176px] flex flex-col justify-between ${
-                              unlocked
-                                ? isFrontier
-                                  ? 'bg-[#FEF5DF]/75 dark:bg-[#2E2514]/80 border-2 border-[#E09114] shadow-[0_6px_18px_rgba(224,145,20,0.14)] hover:-translate-y-0.5 cursor-pointer'
-                                  : stage.isBoss
-                                  ? 'bg-[#FFF9EB] dark:bg-[#2E2514]/85 border-[#E5C97B] dark:border-[#7A5D24] hover:border-[#E09114] hover:-translate-y-0.5 cursor-pointer'
-                                  : `bg-[#FBFDF7] dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234] ${meta.buttonHover} hover:-translate-y-0.5 cursor-pointer`
-                                : 'bg-[#F5F7F2] dark:bg-[#131E16] border-[#E4EBDF] dark:border-[#24362A] opacity-70 cursor-not-allowed'
-                            }`}
+                        return (
+                          <div
+                            key={stage.id}
+                            className={`flex flex-col ${idx % 2 === 1 ? 'lg:mt-4' : ''}`}
                           >
-                            {/* Top Node Medallion + Stars */}
-                            <div className="flex items-start justify-between gap-2">
-                              <div
-                                className={`w-10 h-10 rounded-xl flex items-center justify-center font-display font-extrabold text-sm shrink-0 ${
-                                  !unlocked
-                                    ? 'bg-[#E6ECE1] dark:bg-[#203025] text-[#7B8B7D] dark:text-[#8CA38D]'
-                                    : stage.isBoss
-                                    ? 'bg-[#E09114] text-white'
-                                    : stars >= 1
-                                    ? 'bg-[#2A7D4F] text-white'
-                                    : 'bg-white dark:bg-[#18251C] border-2 border-[#E09114] text-[#C27A0A] dark:text-[#F5B82E]'
-                                }`}
-                              >
-                                {!unlocked ? (
-                                  <Lock className="w-4 h-4" />
-                                ) : stage.isBoss ? (
-                                  <Crown className="w-5 h-5" />
-                                ) : stars >= 1 ? (
-                                  <CheckCircle2 className="w-5 h-5" />
-                                ) : (
-                                  stage.stageInChapter
+                            <button
+                              type="button"
+                              onClick={() => handleOpenStage(stage)}
+                              aria-label={`Chapter ${stage.chapterNumber} Stage ${stage.stageInChapter}: ${stage.title}${
+                                isCompleted ? ` (${stars} stars earned)` : unlocked ? ' (Ready to play)' : ' (Locked)'
+                              }`}
+                              className={`group text-left rounded-2xl overflow-hidden border transition-all duration-200 flex flex-col justify-between ${
+                                isCompleted
+                                  ? stage.isBoss
+                                    ? 'bg-[#FFF9EB] dark:bg-[#2E2514]/85 border-[#E5C97B] dark:border-[#7A5D24] hover:border-[#E09114] hover:-translate-y-0.5 cursor-pointer shadow-xs'
+                                    : `bg-white dark:bg-[#131E16] border-[#B7D9C1] dark:border-[#2E5D41] ${meta.buttonHover} hover:-translate-y-0.5 cursor-pointer shadow-xs`
+                                  : unlocked
+                                  ? isFrontier
+                                    ? 'bg-[#F5F6F3] dark:bg-[#19211C] border-2 border-[#E09114] shadow-[0_6px_18px_rgba(224,145,20,0.14)] hover:-translate-y-0.5 cursor-pointer'
+                                    : 'bg-[#F4F6F2] dark:bg-[#161E19] border-[#D7DFD3] dark:border-[#2C3A31] hover:border-[#9EB3A3] hover:-translate-y-0.5 cursor-pointer'
+                                  : 'bg-[#F3F5F2] dark:bg-[#131B16] border-[#E1E6DE] dark:border-[#222E26] opacity-75 cursor-not-allowed'
+                              }`}
+                            >
+                              {/* Stage Mini-Map Viewport (Grayed out until completed, blooms into color on clear) */}
+                              <div className="relative h-28 w-full overflow-hidden bg-[#E6ECE2] dark:bg-[#1B2620] border-b border-[#E5ECE0] dark:border-[#24362A]">
+                                <img
+                                  src={stageCrop.imagePath}
+                                  alt={`${stage.title} illustrated map scene`}
+                                  referrerPolicy="no-referrer"
+                                  style={{ objectPosition: stageCrop.objectPosition }}
+                                  className={`w-full h-full object-cover scale-[1.2] transition-all duration-300 ${
+                                    isCompleted
+                                      ? 'grayscale-0 group-hover:scale-[1.26]'
+                                      : unlocked
+                                      ? 'grayscale opacity-80 group-hover:grayscale-[35%] group-hover:opacity-100 group-hover:scale-[1.25]'
+                                      : 'grayscale opacity-60'
+                                  }`}
+                                />
+                                <div
+                                  aria-hidden="true"
+                                  className="absolute inset-0 bg-gradient-to-t from-[#111A14]/65 via-transparent to-[#111A14]/25"
+                                />
+
+                                {/* Top-Left Node Medallion */}
+                                <div
+                                  className={`absolute top-2.5 left-2.5 w-9 h-9 rounded-xl flex items-center justify-center font-display font-extrabold text-sm shadow-sm ${
+                                    !unlocked
+                                      ? 'bg-[#1C2B1E]/75 text-white/80'
+                                      : isCompleted && stage.isBoss
+                                      ? 'bg-[#E09114] text-white'
+                                      : isCompleted
+                                      ? 'bg-[#2A7D4F] text-white'
+                                      : isFrontier
+                                      ? 'bg-[#E09114] text-white'
+                                      : 'bg-[#1C2B1E]/80 text-white'
+                                  }`}
+                                >
+                                  {!unlocked ? (
+                                    <Lock className="w-4 h-4" />
+                                  ) : stage.isBoss ? (
+                                    <Crown className="w-4 h-4" />
+                                  ) : isCompleted ? (
+                                    <CheckCircle2 className="w-4 h-4" />
+                                  ) : (
+                                    stage.stageInChapter
+                                  )}
+                                </div>
+
+                                {/* Top-Right Star Cluster on Dark Scrim */}
+                                <div
+                                  className="absolute top-2.5 right-2.5 flex items-center gap-0.5 px-2 py-1 rounded-lg bg-[#111A14]/72 backdrop-blur-[2px]"
+                                  role="img"
+                                  title="1 star = 60% right · 2 stars = 80% · 3 stars = every word right"
+                                  aria-label={`${stars} of 3 stars`}
+                                >
+                                  {[1, 2, 3].map((n) => (
+                                    <Star
+                                      key={n}
+                                      className={`w-3.5 h-3.5 ${
+                                        n <= stars
+                                          ? 'text-[#F5B82E]'
+                                          : 'text-white/35'
+                                      }`}
+                                      fill={n <= stars ? 'currentColor' : 'none'}
+                                    />
+                                  ))}
+                                </div>
+
+                                {/* Bottom-Left Stage Label on Scrim */}
+                                <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-semibold text-white/95">
+                                  <span className="truncate">
+                                    {stage.isBoss
+                                      ? stage.chapterNumber === 5
+                                        ? `Stage ${stage.stageInChapter} · Grand Boss`
+                                        : `Stage ${stage.stageInChapter} · Chapter Boss`
+                                      : `Ch ${stage.chapterNumber} · Stage ${stage.stageInChapter}`}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Card Body */}
+                              <div className="p-3.5 flex-1 flex flex-col justify-between w-full">
+                                <div>
+                                  <div
+                                    className={`font-display text-sm font-bold leading-snug ${
+                                      isCompleted
+                                        ? 'text-[#1C2B1E] dark:text-[#F2F7F0]'
+                                        : unlocked
+                                        ? 'text-[#39463B] dark:text-[#CBD6CC]'
+                                        : 'text-[#6A776C] dark:text-[#7E9181]'
+                                    }`}
+                                  >
+                                    {stage.title}
+                                  </div>
+                                  {bandStats.totalInBand > 0 && (
+                                    <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-1 font-mono tabular-nums">
+                                      {bandStats.unseenCount > 0
+                                        ? `${bandStats.unseenCount} unseen`
+                                        : 'Fresh shuffle'}
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="mt-3 pt-2.5 border-t border-[#E6EFE0] dark:border-[#24362A] flex items-center justify-between text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+                                  <span>
+                                    {stage.wordCount}w · +{stage.firstClearBonus}
+                                  </span>
+                                  <span
+                                    className={`font-sans font-semibold ${
+                                      !unlocked
+                                        ? 'text-[#7B8B7D] dark:text-[#8CA38D]'
+                                        : isCompleted
+                                        ? 'text-[#2A7D4F] dark:text-[#4ADE80]'
+                                        : isFrontier
+                                        ? 'text-[#C27A0A] dark:text-[#F5B82E]'
+                                        : 'text-[#516354] dark:text-[#A9BBA8]'
+                                    }`}
+                                  >
+                                    {!unlocked ? 'Locked' : isCompleted ? 'Replay' : 'Start'}
+                                  </span>
+                                </div>
+
+                                {bossGift && (
+                                  <div
+                                    className={`mt-2 text-[11px] font-medium flex items-center gap-1 ${
+                                      isCompleted
+                                        ? 'text-[#8A5A0A] dark:text-[#FDE68A]'
+                                        : 'text-[#6A776C] dark:text-[#8CA38D]'
+                                    }`}
+                                  >
+                                    <Trophy className="w-3 h-3 shrink-0" />
+                                    <span className="truncate">Gift: {bossGift.name}</span>
+                                  </div>
                                 )}
                               </div>
-
-                              <div
-                                className="flex items-center gap-0.5 pt-1"
-                                role="img"
-                                title="1 star = 60% right · 2 stars = 80% · 3 stars = every word right"
-                                aria-label={`${stars} of 3 stars`}
-                              >
-                                {[1, 2, 3].map((n) => (
-                                  <Star
-                                    key={n}
-                                    className={`w-3.5 h-3.5 ${
-                                      n <= stars
-                                        ? 'text-[#E09114]'
-                                        : 'text-[#D3DEC9] dark:text-[#354B3C]'
-                                    }`}
-                                    fill={n <= stars ? 'currentColor' : 'none'}
-                                  />
-                                ))}
-                              </div>
-                            </div>
-
-                            {/* Stage Title & Band Discovery */}
-                            <div className="mt-3">
-                              <div className="text-[11px] font-semibold text-[#516354] dark:text-[#A9BBA8]">
-                                {stage.isBoss
-                                  ? stage.chapterNumber === 5
-                                    ? `Stage ${stage.stageInChapter} · Grand Boss`
-                                    : `Stage ${stage.stageInChapter} · Chapter Boss`
-                                  : `Ch ${stage.chapterNumber} · Stage ${stage.stageInChapter}`}
-                              </div>
-                              <div className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0] leading-snug mt-0.5">
-                                {stage.title}
-                              </div>
-                              {bandStats.totalInBand > 0 && (
-                                <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-1 font-mono tabular-nums">
-                                  {bandStats.unseenCount > 0
-                                    ? `${bandStats.unseenCount} unseen`
-                                    : 'Fresh shuffle'}
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Bottom Reward / Action Cue */}
-                            <div className="mt-3 pt-2.5 border-t border-[#E6EFE0] dark:border-[#24362A] flex items-center justify-between text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-                              <span>
-                                {stage.wordCount}w · +{stage.firstClearBonus}
-                              </span>
-                              <span
-                                className={`font-sans font-semibold ${
-                                  !unlocked
-                                    ? 'text-[#7B8B7D] dark:text-[#8CA38D]'
-                                    : isFrontier
-                                    ? 'text-[#C27A0A] dark:text-[#F5B82E]'
-                                    : 'text-[#2A7D4F] dark:text-[#4ADE80]'
-                                }`}
-                              >
-                                {!unlocked ? 'Locked' : stars > 0 ? 'Replay' : 'Start'}
-                              </span>
-                            </div>
-
-                            {bossGift && (
-                              <div className="mt-2 text-[11px] font-medium text-[#8A5A0A] dark:text-[#FDE68A] flex items-center gap-1">
-                                <Trophy className="w-3 h-3 shrink-0" />
-                                <span className="truncate">Gift: {bossGift.name}</span>
-                              </div>
-                            )}
-                          </button>
-                        </div>
-                      );
-                    })}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </section>
@@ -671,7 +885,14 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
       </div>
 
       {/* Stage Launch Sheet Modal */}
-      {selectedStage && (
+      {selectedStage && (() => {
+        const launchCrop = getStageMapCrop(
+          selectedStage.tier,
+          selectedStage.chapterNumber,
+          selectedStage.stageInChapter
+        );
+        const launchCleared = (stageStars[selectedStage.id] || 0) >= 1;
+        return (
         <div
           className="fixed inset-0 z-50 bg-[#1C2B1E]/45 dark:bg-black/65 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setSelectedStage(null)}
@@ -682,24 +903,38 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
           >
             <div className="sm:hidden w-10 h-1.5 rounded-full bg-[#DCE5D5] dark:bg-[#2D4234] mx-auto mb-4" />
 
-            <div className="flex items-start justify-between gap-4 mb-4">
-              <div>
-                <div className="text-xs font-semibold text-[#C27A0A] dark:text-[#F5B82E] mb-1">
-                  {TIER_META[selectedStage.tier].label} · Chapter {selectedStage.chapterNumber} ({selectedStage.chapter}) ·{' '}
-                  {selectedStage.isBoss ? 'Boss Round' : `Stage ${selectedStage.stageInChapter}`}
-                </div>
-                <h3 className="font-display text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
-                  {selectedStage.title}
-                </h3>
-              </div>
+            {/* Scenic Stage Map Preview Banner */}
+            <div className="relative h-32 sm:h-36 rounded-2xl overflow-hidden mb-5 bg-[#E6ECE2] dark:bg-[#1B2620] border border-[#DCE5D5] dark:border-[#2D4234]">
+              <img
+                src={launchCrop.imagePath}
+                alt={`${selectedStage.title} map artwork`}
+                referrerPolicy="no-referrer"
+                style={{ objectPosition: launchCrop.objectPosition }}
+                className={`w-full h-full object-cover scale-110 ${
+                  launchCleared ? 'grayscale-0' : 'grayscale-[45%]'
+                }`}
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-[#111A14]/85 via-[#111A14]/30 to-transparent"
+              />
               <button
                 type="button"
                 aria-label="Close stage sheet"
                 onClick={() => setSelectedStage(null)}
-                className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center shrink-0 cursor-pointer"
+                className="absolute top-3 right-3 w-9 h-9 rounded-xl bg-[#111A14]/65 text-white hover:bg-[#111A14]/85 flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
+              <div className="absolute inset-x-0 bottom-0 p-4">
+                <div className="text-xs font-semibold text-[#FDE68A]">
+                  {TIER_META[selectedStage.tier].label} · Chapter {selectedStage.chapterNumber} ({selectedStage.chapter}) ·{' '}
+                  {selectedStage.isBoss ? 'Boss Round' : `Stage ${selectedStage.stageInChapter}`}
+                </div>
+                <h3 className="font-display text-2xl font-extrabold text-white leading-tight mt-0.5">
+                  {selectedStage.title}
+                </h3>
+              </div>
             </div>
 
             <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed mb-5">
@@ -828,7 +1063,8 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
             </button>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

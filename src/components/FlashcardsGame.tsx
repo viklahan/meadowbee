@@ -27,7 +27,13 @@ import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
-import { formatWordHistory, getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
+import {
+  buildFallbackWordHistory,
+  formatWordHistory,
+  getExampleSentence,
+  maskSpellingLeak,
+} from '../utils/clueSafety';
+import { getCachedLiveWordClues, lookupLiveWordClues, type LiveWordClues } from '../utils/liveDictionary';
 
 interface FlashcardsGameProps {
   words: WordEntry[];
@@ -77,6 +83,44 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   const cleanFirstTryIdsRef = useRef<Set<string>>(new Set());
 
   const current = words[index];
+  const [liveClues, setLiveClues] = useState<LiveWordClues | null>(() =>
+    current && (!current.sentence.trim() || !current.wordHistory.trim())
+      ? getCachedLiveWordClues(current.word)
+      : null
+  );
+  const [isFetchingLiveSentence, setIsFetchingLiveSentence] = useState<boolean>(() =>
+    Boolean(current && !current.sentence.trim() && !getCachedLiveWordClues(current.word)?.sentence)
+  );
+
+  useEffect(() => {
+    if (!current) {
+      setLiveClues(null);
+      setIsFetchingLiveSentence(false);
+      return;
+    }
+    let cancelled = false;
+    const needSent = !current.sentence.trim();
+    const needHist = !current.wordHistory.trim();
+    const needDef = !current.definition.trim();
+    if (!needSent && !needHist && !needDef) {
+      setLiveClues(null);
+      setIsFetchingLiveSentence(false);
+      return;
+    }
+    const cached = getCachedLiveWordClues(current.word);
+    setLiveClues(cached);
+    setIsFetchingLiveSentence(needSent && !cached?.sentence);
+    void lookupLiveWordClues(current.word, { sentence: needSent, wordHistory: needHist, definition: needDef })
+      .then((res) => {
+        if (!cancelled && res) setLiveClues(res);
+      })
+      .finally(() => {
+        if (!cancelled) setIsFetchingLiveSentence(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [current?.word, current?.sentence, current?.wordHistory]);
 
   useEffect(() => {
     if (advanceTimerRef.current) {
@@ -377,11 +421,22 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
     );
   }
 
-  const clueEntry = current;
+  const clueEntry: WordEntry = liveClues
+    ? {
+        ...current,
+        sentence: current.sentence.trim() || liveClues.sentence || '',
+        wordHistory: current.wordHistory.trim() || liveClues.wordHistory || '',
+        definition: current.definition.trim() || liveClues.definition || '',
+        partOfSpeech: current.partOfSpeech.trim() || liveClues.partOfSpeech || '',
+      }
+    : current;
   const tierInfo = TIER_META[current.tier];
   const targetLen = spellingKey(current.word).length;
-  const sentenceInfo = getExampleSentence(clueEntry);
-  const historyInfo = formatWordHistory(clueEntry, { quizMode: true });
+  const sentenceInfo = getExampleSentence(clueEntry, { allowFallback: true });
+  const rawHistoryInfo = formatWordHistory(clueEntry, { quizMode: true });
+  const historyInfo = rawHistoryInfo.hasHistory
+    ? rawHistoryInfo
+    : { hasHistory: true, ...buildFallbackWordHistory(clueEntry, { quizMode: true }) };
   const safeDefinition = maskSpellingLeak(clueEntry.definition, clueEntry.word, clueEntry.alternateSpellings);
 
   return (
@@ -659,9 +714,16 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] flex items-center gap-1.5">
                     <MessageSquareQuote className="w-3.5 h-3.5" />
-                    Word in a Sentence
+                    <span>
+                      Word in a Sentence
+                      {!isFetchingLiveSentence && !current.sentence.trim() && liveClues?.sentence
+                        ? ` · ${liveClues.sentenceSource || 'Dictionary'}`
+                        : !isFetchingLiveSentence && sentenceInfo.isFallback
+                        ? ' · Practice'
+                        : ''}
+                    </span>
                   </span>
-                  {sentenceInfo.hasSentence && (
+                  {!isFetchingLiveSentence && sentenceInfo.hasSentence && (
                     <button
                       type="button"
                       onClick={() => {
@@ -673,15 +735,19 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     </button>
                   )}
                 </div>
-                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">
-                  {sentenceInfo.hasSentence ? (
-                    <>“{sentenceInfo.masked}”</>
-                  ) : (
-                    <span className="text-[#7B8B7D] dark:text-[#8CA38D]">
-                      No dictionary sentence available yet.
-                    </span>
-                  )}
-                </p>
+                {isFetchingLiveSentence && !current.sentence.trim() && !liveClues?.sentence ? (
+                  <p className="text-sm text-[#7B8B7D] dark:text-[#8CA38D] italic leading-relaxed">
+                    Finding a real example sentence…
+                  </p>
+                ) : sentenceInfo.hasSentence ? (
+                  <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">
+                    “{sentenceInfo.masked}”
+                  </p>
+                ) : (
+                  <p className="text-sm text-[#7B8B7D] dark:text-[#8CA38D] italic leading-relaxed">
+                    No example sentence available yet.
+                  </p>
+                )}
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border border-[#EFE0B8] dark:border-[#5A461C]">
@@ -702,13 +768,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                   </button>
                 </div>
                 <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">
-                  {historyInfo.hasHistory ? (
-                    historyInfo.text
-                  ) : (
-                    <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">
-                      Not in the dictionaries yet.
-                    </span>
-                  )}
+                  {historyInfo.text}
                 </p>
               </div>
             </div>

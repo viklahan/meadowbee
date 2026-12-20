@@ -63,6 +63,7 @@ import { BuildBadge } from './components/BuildBadge';
 import { getSpeechPreferences, subscribeSpeechPreferences } from './utils/speechEngine';
 import {
   clearStickerGiveawayQueryParam,
+  getStickerGiveawayPackFromQuery,
   hasStickerGiveawayQueryParam,
 } from './utils/stickerExport';
 import {
@@ -109,6 +110,7 @@ const MeadowBeeShell: React.FC = () => {
   const [vaultInitialSection, setVaultInitialSection] = useState<VaultSection>(() =>
     hasStickerGiveawayQueryParam() ? 'stickers' : 'treasure'
   );
+  const [vaultInitialStickerPack] = useState(() => getStickerGiveawayPackFromQuery() ?? undefined);
   const [vaultOpenKey, setVaultOpenKey] = useState(0);
   const [showHoneycombReview, setShowHoneycombReview] = useState(false);
   const [returnAfterGame, setReturnAfterGame] = useState<'daily' | 'map' | 'review'>('daily');
@@ -750,7 +752,11 @@ const MeadowBeeShell: React.FC = () => {
         )}
 
         {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'badges' && (
-          <BadgesView key={`vault_${vaultOpenKey}`} initialSection={vaultInitialSection} />
+          <BadgesView
+            key={`vault_${vaultOpenKey}`}
+            initialSection={vaultInitialSection}
+            initialStickerPack={vaultInitialStickerPack}
+          />
         )}
 
         {!activeGameMode && !activeSpecialMode && !revisionRun && !showHoneycombReview && activeTab === 'wordbank' && (

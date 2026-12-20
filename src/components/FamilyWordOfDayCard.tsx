@@ -12,7 +12,12 @@ import {
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { getExampleSentence, maskSpellingLeak } from '../utils/clueSafety';
 import { getSpeechPreferences, speakText, speakWord } from '../utils/speechEngine';
-import { preloadWordAudio } from '../utils/liveDictionary';
+import {
+  getCachedLiveWordClues,
+  lookupLiveWordClues,
+  preloadWordAudio,
+  type LiveWordClues,
+} from '../utils/liveDictionary';
 import { asmrAudio } from '../utils/asmrAudio';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
@@ -46,13 +51,29 @@ export const FamilyWordOfDayCard: React.FC = () => {
     lastWrong?: string;
   }>({ kind: 'idle', message: '' });
 
+  const [liveClues, setLiveClues] = useState<LiveWordClues | null>(() =>
+    entry && !entry.sentence.trim() ? getCachedLiveWordClues(entry.word) : null
+  );
+
   useEffect(() => {
     if (!entry) return;
+    let cancelled = false;
     setLocalFallback(loadWordOfDayState(familyKey, todayKey, entry.id));
     setTyped('');
     setShowSentence(false);
     setFeedback({ kind: 'idle', message: '' });
     preloadWordAudio([entry], getSpeechPreferences().accent);
+    if (!entry.sentence.trim()) {
+      setLiveClues(getCachedLiveWordClues(entry.word));
+      void lookupLiveWordClues(entry.word, { sentence: true, wordHistory: false }).then((res) => {
+        if (!cancelled && res) setLiveClues(res);
+      });
+    } else {
+      setLiveClues(null);
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [entry, familyKey, todayKey, activeChild.id]);
 
   // Merge cloud-synced state with local fallback so siblings across devices stay live-synced
@@ -77,8 +98,11 @@ export const FamilyWordOfDayCard: React.FC = () => {
   const myResult = wotdState.results[activeChild.id];
   const alreadySolved = Boolean(myResult?.solved);
   const targetLen = spellingKey(entry.word).length;
-  const sentenceInfo = getExampleSentence(entry);
-  const safeDefinition = maskSpellingLeak(entry.definition, entry.word, entry.alternateSpellings);
+  const effectiveEntry = liveClues?.sentence && !entry.sentence.trim()
+    ? { ...entry, sentence: liveClues.sentence }
+    : entry;
+  const sentenceInfo = getExampleSentence(effectiveEntry, { allowFallback: true });
+  const safeDefinition = maskSpellingLeak(effectiveEntry.definition, entry.word, entry.alternateSpellings);
   const tierMeta = TIER_META[entry.tier];
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -30,7 +30,8 @@ import {
 import { preloadWordAudio } from '../utils/liveDictionary';
 import { useScrippsClock } from '../utils/scrippsClock';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
-import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
+import { buildFallbackWordHistory, formatWordHistory, getExampleSentence } from '../utils/clueSafety';
+import { getCachedLiveWordClues } from '../utils/liveDictionary';
 import {
   downloadCertificatePng,
   printCertificate,
@@ -932,8 +933,19 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
                 )}
               </div>
               {(() => {
-                const h = formatWordHistory(current, { quizMode: false });
-                const s = getExampleSentence(current);
+                const live = getCachedLiveWordClues(current.word);
+                const enriched = live
+                  ? {
+                      ...current,
+                      sentence: current.sentence.trim() || live.sentence || '',
+                      wordHistory: current.wordHistory.trim() || live.wordHistory || '',
+                    }
+                  : current;
+                const rawH = formatWordHistory(enriched, { quizMode: false });
+                const h = rawH.hasHistory
+                  ? rawH
+                  : { hasHistory: true, ...buildFallbackWordHistory(enriched, { quizMode: false }) };
+                const s = getExampleSentence(enriched, { allowFallback: true });
                 if (!h.hasHistory && !s.hasSentence) return null;
                 return (
                   <div className="mt-3 pt-3 border-t border-[#DCE5D5] dark:border-[#2D4234] text-left text-xs space-y-1">
@@ -944,7 +956,7 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
                     )}
                     {s.hasSentence && (
                       <div>
-                        <strong>Sentence:</strong> “{s.raw}”
+                        <strong>Sentence:</strong> “{s.masked}”
                       </div>
                     )}
                   </div>

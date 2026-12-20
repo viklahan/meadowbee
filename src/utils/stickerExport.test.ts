@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GIVEAWAY_STICKERS, STICKER_PACK_COUNTS } from '../data/stickerPack';
 import {
+  CHRISTMAS_GIVEAWAY_STICKERS,
+  GIVEAWAY_STICKERS,
+  STICKER_PACK_COUNTS,
+  STICKER_PACKS,
+} from '../data/stickerPack';
+import {
+  buildGiveawayShareUrl,
   buildPrintableStickerSheetHtml,
   escapeHtml,
   slugifyStickerName,
@@ -26,6 +32,37 @@ test('GIVEAWAY_STICKERS contains all 6 MeadowBee characters and 6 meadow/badge s
     'Bluebell Owl',
     'Daisy Lamb',
   ]);
+});
+
+test('CHRISTMAS_GIVEAWAY_STICKERS contains 6 unique holiday stickers and builds a festive shareable sheet', () => {
+  assert.equal(CHRISTMAS_GIVEAWAY_STICKERS.length, 6);
+  assert.equal(STICKER_PACK_COUNTS.christmas, 6);
+  assert.equal(STICKER_PACK_COUNTS.allPacksTotal, 18);
+  assert.equal(STICKER_PACKS.length, 2);
+
+  const ids = new Set(CHRISTMAS_GIVEAWAY_STICKERS.map((s) => s.id));
+  assert.equal(ids.size, 6);
+
+  assert.match(buildGiveawayShareUrl('christmas'), /\?stickers=christmas$/);
+
+  const christmasPack = STICKER_PACKS.find((p) => p.id === 'christmas')!;
+  const html = buildPrintableStickerSheetHtml(
+    CHRISTMAS_GIVEAWAY_STICKERS,
+    {
+      recipientName: 'Leo',
+      packId: 'christmas',
+      packTitle: christmasPack.sheetTitle,
+      packEyebrow: christmasPack.eyebrow,
+      packSubtitle: christmasPack.sheetSubtitle,
+      accentColor: christmasPack.accentColor,
+    },
+    'https://meadowbee.amplify.app'
+  );
+
+  assert.ok(html.includes('Leo’s Christmas Sticker Pack'));
+  assert.ok(html.includes('G-I-N-G-E-R-B-R-E-A-D'));
+  assert.ok(html.includes('art-svg-diecut'));
+  assert.ok(html.includes('?stickers=christmas'));
 });
 
 test('slugifyStickerName produces clean URL- and filename-safe slugs', () => {
@@ -65,3 +102,4 @@ test('buildPrintableStickerSheetHtml omits captions and cut guides when disabled
   assert.ok(!html.includes('<div class="caption">'));
   assert.ok(!html.includes('class="cell cut-guide"'));
 });
+

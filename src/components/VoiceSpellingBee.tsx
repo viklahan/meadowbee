@@ -39,7 +39,8 @@ import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
-import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
+import { buildFallbackWordHistory, formatWordHistory, getExampleSentence } from '../utils/clueSafety';
+import { getCachedLiveWordClues } from '../utils/liveDictionary';
 
 const STAGE_MODE_BONUS = 10;
 const MAX_STAGE_LETTERS = 32;
@@ -872,9 +873,19 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                 )}
               </div>
               {feedback.kind === 'success' && (() => {
-                const enriched = current;
-                const h = formatWordHistory(enriched, { quizMode: false });
-                const s = getExampleSentence(enriched);
+                const live = getCachedLiveWordClues(current.word);
+                const enriched = live
+                  ? {
+                      ...current,
+                      sentence: current.sentence.trim() || live.sentence || '',
+                      wordHistory: current.wordHistory.trim() || live.wordHistory || '',
+                    }
+                  : current;
+                const rawH = formatWordHistory(enriched, { quizMode: false });
+                const h = rawH.hasHistory
+                  ? rawH
+                  : { hasHistory: true, ...buildFallbackWordHistory(enriched, { quizMode: false }) };
+                const s = getExampleSentence(enriched, { allowFallback: true });
                 if (!h.hasHistory && !s.hasSentence) return null;
                 return (
                   <div className="mt-3 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] dark:text-[#C6E5D0] space-y-1">
@@ -885,7 +896,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                     )}
                     {s.hasSentence && (
                       <div>
-                        <strong>Sentence:</strong> “{s.raw}”
+                        <strong>Sentence:</strong> “{s.masked}”
                       </div>
                     )}
                   </div>

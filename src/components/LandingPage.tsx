@@ -4,6 +4,7 @@ import { type ThemePreference, useTheme } from '../context/ThemeContext';
 import { speakText, stopSpeaking } from '../utils/speechEngine';
 import {
   clearStickerGiveawayQueryParam,
+  getStickerGiveawayPackFromQuery,
   hasStickerGiveawayQueryParam,
 } from '../utils/stickerExport';
 import { MeadowBeeLogo } from './MeadowBeeLogo';
@@ -531,6 +532,7 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
   const [isSpeaking, setIsSpeaking] = useState(false);
   const isSpeakingRef = useRef(false);
   const [srAnnouncement, setSrAnnouncement] = useState('');
+  const [initialStickerPack] = useState(() => getStickerGiveawayPackFromQuery() ?? undefined);
   const [stickerModalOpen, setStickerModalOpen] = useState(() => hasStickerGiveawayQueryParam());
   const [tourModalOpen, setTourModalOpen] = useState(
     () => !hasStickerGiveawayQueryParam() && hasWebsiteTourQueryParam()
@@ -1888,6 +1890,7 @@ export function LandingPage({ onSignIn, authError, children }: LandingPageProps)
 
       {stickerModalOpen && (
         <StickerGiveawayModal
+          initialPack={initialStickerPack}
           onClose={() => {
             setStickerModalOpen(false);
             clearStickerGiveawayQueryParam();

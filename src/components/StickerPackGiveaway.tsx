@@ -8,20 +8,24 @@ import {
   Gift,
   Printer,
   Share2,
+  Snowflake,
   Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
 import {
-  GIVEAWAY_STICKERS,
+  getStickerPackById,
   STICKER_PACK_COUNTS,
+  STICKER_PACKS,
   type GiveawaySticker,
   type StickerCategory,
+  type StickerPackId,
 } from '../data/stickerPack';
 import {
   buildGiveawayShareUrl,
   downloadStickerPng,
   downloadStickerSheetPng,
+  getStickerGiveawayPackFromQuery,
   printStickerSheet,
   shareStickerPng,
 } from '../utils/stickerExport';
@@ -31,6 +35,8 @@ import { speakText } from '../utils/speechEngine';
 export interface StickerPackGiveawayProps {
   /** Pre-fills the personalized sheet header (e.g. active child's name). */
   defaultRecipientName?: string;
+  /** Optional initial pack to select (defaults to query param or Classic Meadow). */
+  initialPack?: StickerPackId;
   /** Compact header adjustment when rendered inside a full-screen modal. */
   variant?: 'embedded' | 'modal';
   onClose?: () => void;
@@ -88,6 +94,20 @@ const StickerVisual: React.FC<{
     );
   }
 
+  if (!sticker.hasPreCutContour && sticker.frameStyle === 'diecut') {
+    return (
+      <div className={`${sizeClass} flex items-center justify-center`}>
+        <img
+          src={sticker.imagePath}
+          alt={sticker.name}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-contain drop-shadow-[0_6px_14px_rgba(28,43,30,0.14)]"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className={`${sizeClass} rounded-2xl overflow-hidden shadow-[0_6px_18px_rgba(28,43,30,0.10)]`}>
       <img
@@ -103,12 +123,20 @@ const StickerVisual: React.FC<{
 
 export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
   defaultRecipientName = '',
+  initialPack,
   variant = 'embedded',
   onClose,
 }) => {
+  const [activePackId, setActivePackId] = useState<StickerPackId>(
+    () => initialPack ?? getStickerGiveawayPackFromQuery() ?? 'meadow'
+  );
+  const activePack = useMemo(() => getStickerPackById(activePackId), [activePackId]);
+  const packStickers = activePack.stickers;
+  const isChristmasPack = activePackId === 'christmas';
+
   const [category, setCategory] = useState<'all' | StickerCategory>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    GIVEAWAY_STICKERS.map((s) => s.id)
+    getStickerPackById(initialPack ?? getStickerGiveawayPackFromQuery() ?? 'meadow').stickers.map((s) => s.id)
   );
   const [recipientName, setRecipientName] = useState(defaultRecipientName);
   const [transparentPng, setTransparentPng] = useState(true);
@@ -120,6 +148,17 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
+
+  const handleSelectPack = (nextPackId: StickerPackId) => {
+    if (nextPackId === activePackId) return;
+    asmrAudio.playHoneyPlop();
+    const nextPack = getStickerPackById(nextPackId);
+    setActivePackId(nextPackId);
+    setCategory('all');
+    setSelectedIds(nextPack.stickers.map((s) => s.id));
+    setLinkCopied(false);
+    setStatusMessage(null);
+  };
 
   useEffect(() => {
     if (!statusMessage) return;
@@ -140,14 +179,14 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
   }, [inspected]);
 
   const visibleStickers = useMemo(() => {
-    if (category === 'all') return GIVEAWAY_STICKERS;
-    return GIVEAWAY_STICKERS.filter((s) => s.category === category);
-  }, [category]);
+    if (category === 'all' || isChristmasPack) return packStickers;
+    return packStickers.filter((s) => s.category === category);
+  }, [category, isChristmasPack, packStickers]);
 
   const selectedStickers = useMemo(() => {
     const idSet = new Set(selectedIds);
-    return GIVEAWAY_STICKERS.filter((s) => idSet.has(s.id));
-  }, [selectedIds]);
+    return packStickers.filter((s) => idSet.has(s.id));
+  }, [selectedIds, packStickers]);
 
   const toggleSelected = (id: string) => {
     asmrAudio.playWoodTap(1);
@@ -203,19 +242,27 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
     }
   };
 
+  const sheetOptions = {
+    recipientName,
+    showLabels: showLabelsOnSheet,
+    showCutGuides,
+    packId: activePack.id,
+    packTitle: activePack.sheetTitle,
+    packEyebrow: activePack.eyebrow,
+    packSubtitle: activePack.sheetSubtitle,
+    accentColor: activePack.accentColor,
+    filenameSlug: activePack.filenameSlug,
+  };
+
   const handlePrintSheet = async () => {
-    const target = selectedStickers.length > 0 ? selectedStickers : GIVEAWAY_STICKERS;
+    const target = selectedStickers.length > 0 ? selectedStickers : packStickers;
     setBusyKey('print-sheet');
     try {
       asmrAudio.playSuccessChime(2);
-      const ok = await printStickerSheet(target, {
-        recipientName,
-        showLabels: showLabelsOnSheet,
-        showCutGuides,
-      });
+      const ok = await printStickerSheet(target, sheetOptions);
       setStatusMessage(
         ok
-          ? `Opened print preview for ${target.length} MeadowBee stickers.`
+          ? `Opened print preview for ${target.length} ${activePack.shortLabel} stickers.`
           : 'Print preview was blocked — try Download Sheet PNG instead.'
       );
     } finally {
@@ -224,15 +271,11 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
   };
 
   const handleDownloadSheetPng = async () => {
-    const target = selectedStickers.length > 0 ? selectedStickers : GIVEAWAY_STICKERS;
+    const target = selectedStickers.length > 0 ? selectedStickers : packStickers;
     setBusyKey('sheet-png');
     try {
       asmrAudio.playSuccessChime(3);
-      const filename = await downloadStickerSheetPng(target, {
-        recipientName,
-        showLabels: showLabelsOnSheet,
-        showCutGuides,
-      });
+      const filename = await downloadStickerSheetPng(target, sheetOptions);
       setStatusMessage(`Saved full printable sheet (${filename}).`);
     } catch {
       setStatusMessage('Could not build the composite PNG sheet. Please try Print Sheet.');
@@ -242,13 +285,13 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
   };
 
   const handleCopyGiveawayLink = async () => {
-    const shareUrl = buildGiveawayShareUrl();
+    const shareUrl = buildGiveawayShareUrl(activePackId);
     asmrAudio.playWoodTap(2);
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(shareUrl);
         setLinkCopied(true);
-        setStatusMessage('Free Sticker Giveaway link copied to clipboard!');
+        setStatusMessage(`${activePack.shortLabel} giveaway link copied to clipboard!`);
         window.setTimeout(() => setLinkCopied(false), 2600);
         return;
       }
@@ -258,11 +301,11 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: 'MeadowBee Free Sticker Pack Giveaway',
-          text: 'Download or print 12 free MeadowBee character & meadow vinyl stickers from Beuk Studio!',
+          title: activePack.name,
+          text: `Download or print ${packStickers.length} free MeadowBee ${activePack.shortLabel} vinyl stickers from Beuk Studio!`,
           url: shareUrl,
         });
-        setStatusMessage('Shared the Free Sticker Pack Giveaway link!');
+        setStatusMessage(`Shared the ${activePack.shortLabel} giveaway link!`);
         return;
       } catch {
         // User dismissed
@@ -271,36 +314,87 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
     setStatusMessage(`Share link: ${shareUrl}`);
   };
 
-  const sheetCount = selectedStickers.length > 0 ? selectedStickers.length : GIVEAWAY_STICKERS.length;
+  const sheetCount = selectedStickers.length > 0 ? selectedStickers.length : packStickers.length;
   const allVisibleSelected =
     visibleStickers.length > 0 && visibleStickers.every((s) => selectedIds.includes(s.id));
 
   return (
     <div className="space-y-6">
       {/* Editorial Giveaway Studio Header */}
-      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-5 sm:p-7 space-y-5">
+      <section
+        className={`bg-white dark:bg-[#18251C] border rounded-3xl p-5 sm:p-7 space-y-5 transition-colors ${
+          isChristmasPack
+            ? 'border-[#E6B8B8] dark:border-[#5D2A2C]'
+            : 'border-[#DCE5D5] dark:border-[#2D4234]'
+        }`}
+      >
+        {/* Pack Switcher Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EDF3E7] dark:border-[#24362A]">
+          <div
+            role="group"
+            aria-label="Choose Sticker Giveaway Pack"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-xl"
+          >
+            {STICKER_PACKS.map((pack) => {
+              const active = pack.id === activePackId;
+              const isHoliday = pack.id === 'christmas';
+              return (
+                <button
+                  key={pack.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleSelectPack(pack.id)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg text-xs font-display font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    active
+                      ? isHoliday
+                        ? 'bg-[#B8252A] text-white shadow-xs'
+                        : 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs'
+                      : 'text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]'
+                  }`}
+                >
+                  {isHoliday ? (
+                    <Snowflake className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>
+                    {pack.shortLabel} ({pack.stickers.length})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {variant === 'modal' && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Sticker Pack Giveaway"
+              className="w-9 h-9 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
           <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center justify-between gap-3">
-              <div className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">
-                Free Collector&apos;s Giveaway · Beuk Studio · {STICKER_PACK_COUNTS.total} Vinyl-Style Stickers ({STICKER_PACK_COUNTS.characters} Characters · {STICKER_PACK_COUNTS.meadow} Meadow &amp; Badges)
-              </div>
-              {variant === 'modal' && onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Close Sticker Pack Giveaway"
-                  className="w-9 h-9 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center shrink-0 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
+            <div
+              className={`text-xs font-semibold ${
+                isChristmasPack
+                  ? 'text-[#B8252A] dark:text-[#F87171]'
+                  : 'text-[#2A7D4F] dark:text-[#4ADE80]'
+              }`}
+            >
+              {isChristmasPack
+                ? `Holiday Special Giveaway · Beuk Studio · ${STICKER_PACK_COUNTS.christmas} Festive Die-Cut Stickers`
+                : `Free Collector’s Giveaway · Beuk Studio · ${STICKER_PACK_COUNTS.total} Vinyl-Style Stickers (${STICKER_PACK_COUNTS.characters} Characters · ${STICKER_PACK_COUNTS.meadow} Meadow & Badges)`}
             </div>
             <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
-              MeadowBee Sticker Pack Giveaway
+              {activePack.name}
             </h2>
             <p className="text-sm text-[#516354] dark:text-[#A9BBA8] max-w-2xl leading-relaxed">
-              Save transparent die-cut PNGs for messages, notebooks, and Cricut cutters—or print a full US Letter sticker sheet for family, classmates, and spelling bee celebrations.
+              {activePack.description}
             </p>
           </div>
 
@@ -309,7 +403,11 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
               type="button"
               disabled={busyKey !== null}
               onClick={() => void handlePrintSheet()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#E09114] text-white font-display font-bold text-xs sm:text-sm hover:bg-[#C27A0A] disabled:opacity-55 transition-colors cursor-pointer whitespace-nowrap"
+              className={`inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-white font-display font-bold text-xs sm:text-sm disabled:opacity-55 transition-colors cursor-pointer whitespace-nowrap ${
+                isChristmasPack
+                  ? 'bg-[#B8252A] hover:bg-[#991B20]'
+                  : 'bg-[#E09114] hover:bg-[#C27A0A]'
+              }`}
             >
               <Printer className="w-4 h-4 shrink-0" />
               <span>
@@ -411,35 +509,42 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
 
       {/* Filter & Sheet Selection Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-xl">
-          {(
-            [
-              { id: 'all', label: `All Stickers (${STICKER_PACK_COUNTS.total})` },
-              { id: 'characters', label: `Meadow Characters (${STICKER_PACK_COUNTS.characters})` },
-              { id: 'meadow', label: `Meadow & Badges (${STICKER_PACK_COUNTS.meadow})` },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                asmrAudio.playWoodTap(1);
-                setCategory(tab.id);
-              }}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                category === tab.id
-                  ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs'
-                  : 'text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {isChristmasPack ? (
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#B8252A] dark:text-[#F87171]">
+            <Snowflake className="w-4 h-4 shrink-0" />
+            <span>Christmas Special Collection · {packStickers.length} Holiday Die-Cut Stickers</span>
+          </div>
+        ) : (
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-xl">
+            {(
+              [
+                { id: 'all', label: `All Stickers (${STICKER_PACK_COUNTS.total})` },
+                { id: 'characters', label: `Meadow Characters (${STICKER_PACK_COUNTS.characters})` },
+                { id: 'meadow', label: `Meadow & Badges (${STICKER_PACK_COUNTS.meadow})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  asmrAudio.playWoodTap(1);
+                  setCategory(tab.id);
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  category === tab.id
+                    ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs'
+                    : 'text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="flex items-center gap-3 text-xs text-[#516354] dark:text-[#A9BBA8]">
           <span className="font-mono font-semibold tabular-nums">
-            {selectedIds.length} / {GIVEAWAY_STICKERS.length} selected for sheet
+            {selectedIds.length} / {packStickers.length} selected for sheet
           </span>
           <button
             type="button"
@@ -507,7 +612,11 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
                       {sticker.name}
                     </h3>
                     <span className="text-[11px] font-medium text-[#516354] dark:text-[#A9BBA8] shrink-0">
-                      {sticker.category === 'characters' ? 'Character' : 'Meadow'}
+                      {sticker.category === 'holiday'
+                        ? 'Christmas'
+                        : sticker.category === 'characters'
+                        ? 'Character'
+                        : 'Meadow'}
                     </span>
                   </div>
                   <div
@@ -651,8 +760,9 @@ export const StickerPackGiveaway: React.FC<StickerPackGiveawayProps> = ({
 
 export const StickerGiveawayModal: React.FC<{
   defaultRecipientName?: string;
+  initialPack?: StickerPackId;
   onClose: () => void;
-}> = ({ defaultRecipientName = '', onClose }) => {
+}> = ({ defaultRecipientName = '', initialPack, onClose }) => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -675,6 +785,7 @@ export const StickerGiveawayModal: React.FC<{
       >
         <StickerPackGiveaway
           defaultRecipientName={defaultRecipientName}
+          initialPack={initialPack}
           variant="modal"
           onClose={onClose}
         />

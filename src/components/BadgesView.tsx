@@ -21,7 +21,7 @@ import type { GiftCategory, ParentRewardIcon } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { BADGE_DEFINITIONS, getMeadowRank, MEADOW_RANKS } from '../data/badgesAndRanks';
 import { DIGITAL_GIFTS } from '../data/stagesAndGifts';
-import { STICKER_PACK_COUNTS } from '../data/stickerPack';
+import { STICKER_PACK_COUNTS, type StickerPackId } from '../data/stickerPack';
 import { asmrAudio } from '../utils/asmrAudio';
 import { BadgeMedallion, CelebrationPetals } from './MeadowArtwork';
 import { GiftIconSvg, ZinniaGardenShowcase } from './GiftArtwork';
@@ -51,9 +51,10 @@ function renderParentRewardIcon(kind: ParentRewardIcon) {
   }
 }
 
-export const BadgesView: React.FC<{ initialSection?: VaultSection }> = ({
-  initialSection = 'treasure',
-}) => {
+export const BadgesView: React.FC<{
+  initialSection?: VaultSection;
+  initialStickerPack?: StickerPackId;
+}> = ({ initialSection = 'treasure', initialStickerPack }) => {
   const {
     activeChild,
     availablePoints,
@@ -178,7 +179,7 @@ export const BadgesView: React.FC<{ initialSection?: VaultSection }> = ({
                 { id: 'treasure', label: `Treasure Chest (${activeChild.ownedGiftIds.length}/${DIGITAL_GIFTS.length})`, icon: <Sparkles className="w-3.5 h-3.5" /> },
                 { id: 'family', label: `Family Rewards (${activeParentRewards.length})`, icon: <HeartHandshake className="w-3.5 h-3.5" /> },
                 { id: 'badges', label: `Badges & Ranks (${unlockedBadgeCount}/${BADGE_DEFINITIONS.length})`, icon: <Award className="w-3.5 h-3.5" /> },
-                { id: 'stickers', label: `Sticker Giveaway (${STICKER_PACK_COUNTS.total})`, icon: <Sticker className="w-3.5 h-3.5" /> },
+                { id: 'stickers', label: `Sticker Giveaway (${STICKER_PACK_COUNTS.allPacksTotal})`, icon: <Sticker className="w-3.5 h-3.5" /> },
               ] as const
             ).map((tab) => (
               <button
@@ -622,9 +623,13 @@ export const BadgesView: React.FC<{ initialSection?: VaultSection }> = ({
         </div>
       )}
 
-      {/* SECTION 4: FREE CHARACTER & MEADOW STICKER PACK GIVEAWAY */}
+      {/* SECTION 4: FREE CHARACTER, MEADOW & CHRISTMAS STICKER PACK GIVEAWAY */}
       {section === 'stickers' && (
-        <StickerPackGiveaway defaultRecipientName={activeChild.name} variant="embedded" />
+        <StickerPackGiveaway
+          defaultRecipientName={activeChild.name}
+          initialPack={initialStickerPack}
+          variant="embedded"
+        />
       )}
     </div>
   );

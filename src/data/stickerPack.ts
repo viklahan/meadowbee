@@ -1,7 +1,8 @@
 import { ASSETS } from './badgesAndRanks';
 
-export type StickerCategory = 'characters' | 'meadow';
+export type StickerCategory = 'characters' | 'meadow' | 'holiday';
 export type StickerFrameStyle = 'diecut' | 'circle' | 'rounded';
+export type StickerPackId = 'meadow' | 'christmas';
 
 export interface GiveawaySticker {
   id: string;
@@ -19,6 +20,19 @@ export interface GiveawaySticker {
   hasPreCutContour: boolean;
 }
 
+export interface StickerPackDefinition {
+  id: StickerPackId;
+  name: string;
+  shortLabel: string;
+  eyebrow: string;
+  sheetTitle: string;
+  sheetSubtitle: string;
+  description: string;
+  accentColor: string;
+  filenameSlug: string;
+  stickers: readonly GiveawaySticker[];
+}
+
 export const STICKER_ART_ASSETS = {
   cloverBunny: '/src/assets/images/sticker_clover_bunny_1797622740889.jpg',
   sunnyChick: '/src/assets/images/sticker_sunny_chick_1797622741096.jpg',
@@ -27,6 +41,15 @@ export const STICKER_ART_ASSETS = {
   daisyLamb: '/src/assets/images/sticker_daisy_lamb_1797622744709.jpg',
   sunnyMeadowHive: '/src/assets/images/sticker_sunny_meadow_hive_1797622744501.jpg',
   meadowBeeCrest: '/assets/aistudio/MeadowBee_ee884594.png',
+} as const;
+
+export const CHRISTMAS_STICKER_ART_ASSETS = {
+  zinniaSanta: '/src/assets/images/sticker_xmas_zinnia_santa_1797796212296.jpg',
+  pippinReindeer: '/src/assets/images/sticker_xmas_pippin_reindeer_1797796213688.jpg',
+  snowyHive: '/src/assets/images/sticker_xmas_snowy_hive_1797796214090.jpg',
+  gingerbreadBee: '/stickers/xmas-gingerbread-bee.svg',
+  snowglobeMeadow: '/stickers/xmas-snowglobe-meadow.svg',
+  peppermintCocoa: '/stickers/xmas-peppermint-cocoa.svg',
 } as const;
 
 export const GIVEAWAY_STICKERS: readonly GiveawaySticker[] = [
@@ -200,8 +223,131 @@ export const GIVEAWAY_STICKERS: readonly GiveawaySticker[] = [
   },
 ] as const;
 
+export const CHRISTMAS_GIVEAWAY_STICKERS: readonly GiveawaySticker[] = [
+  {
+    id: 'xmas-zinnia-santa',
+    name: 'Santa Zinnia Bee',
+    category: 'holiday',
+    spellingWord: 'holiday',
+    spelledOut: 'H-O-L-I-D-A-Y',
+    tagline: 'Festive Sleigh-Bell Speller',
+    blurb: 'Zinnia dons a cozy Santa cap and candy-cane scarf to sprinkle golden spelling cheer.',
+    imagePath: CHRISTMAS_STICKER_ART_ASSETS.zinniaSanta,
+    accentColor: '#B8252A',
+    softBg: '#FCECEC',
+    frameStyle: 'diecut',
+    hasPreCutContour: true,
+  },
+  {
+    id: 'xmas-pippin-reindeer',
+    name: 'Reindeer Pippin Fox',
+    category: 'holiday',
+    spellingWord: 'reindeer',
+    spelledOut: 'R-E-I-N-D-E-E-R',
+    tagline: 'Gift-Wrapped Storyteller',
+    blurb: 'Pippin wears holly reindeer antlers and delivers ribbon-tied spelling storybooks through the snow.',
+    imagePath: CHRISTMAS_STICKER_ART_ASSETS.pippinReindeer,
+    accentColor: '#B8252A',
+    softBg: '#FCECEC',
+    frameStyle: 'diecut',
+    hasPreCutContour: true,
+  },
+  {
+    id: 'xmas-snowy-hive',
+    name: 'Snowy Starlight Hive',
+    category: 'holiday',
+    spellingWord: 'evergreen',
+    spelledOut: 'E-V-E-R-G-R-E-E-N',
+    tagline: 'Twinkling Winter Skep',
+    blurb: 'The golden MeadowBee hive trimmed in fresh pine garland, fairy lights, and a glowing star topper.',
+    imagePath: CHRISTMAS_STICKER_ART_ASSETS.snowyHive,
+    accentColor: '#1E6B42',
+    softBg: '#E8F5EC',
+    frameStyle: 'diecut',
+    hasPreCutContour: true,
+  },
+  {
+    id: 'xmas-gingerbread-bee',
+    name: 'Gingerbread Bee',
+    category: 'holiday',
+    spellingWord: 'gingerbread',
+    spelledOut: 'G-I-N-G-E-R-B-R-E-A-D',
+    tagline: 'Spiced Icing Cookie',
+    blurb: 'Fresh from the meadow bakery with royal-icing bee stripes, peppermint buttons, and sugar wings.',
+    imagePath: CHRISTMAS_STICKER_ART_ASSETS.gingerbreadBee,
+    accentColor: '#B45B18',
+    softBg: '#FDF3E7',
+    frameStyle: 'diecut',
+    hasPreCutContour: false,
+  },
+  {
+    id: 'xmas-snowglobe-meadow',
+    name: 'Meadow Snowglobe',
+    category: 'holiday',
+    spellingWord: 'snowglobe',
+    spelledOut: 'S-N-O-W-G-L-O-B-E',
+    tagline: 'Shaking Winter Wonderland',
+    blurb: 'Give this crystal dome a gentle shake to watch snowflakes drift over the tiny golden hive.',
+    imagePath: CHRISTMAS_STICKER_ART_ASSETS.snowglobeMeadow,
+    accentColor: '#1F6899',
+    softBg: '#E9F4FB',
+    frameStyle: 'diecut',
+    hasPreCutContour: false,
+  },
+  {
+    id: 'xmas-peppermint-cocoa',
+    name: 'Peppermint Cocoa',
+    category: 'holiday',
+    spellingWord: 'peppermint',
+    spelledOut: 'P-E-P-P-E-R-M-I-N-T',
+    tagline: 'Fireside Study Treat',
+    blurb: 'A steaming evergreen mug topped with whipped cream, toasted marshmallows, and a candy-cane swirl.',
+    imagePath: CHRISTMAS_STICKER_ART_ASSETS.peppermintCocoa,
+    accentColor: '#1E6B42',
+    softBg: '#E8F5EC',
+    frameStyle: 'diecut',
+    hasPreCutContour: false,
+  },
+] as const;
+
 export const STICKER_PACK_COUNTS = {
   total: GIVEAWAY_STICKERS.length,
   characters: GIVEAWAY_STICKERS.filter((s) => s.category === 'characters').length,
   meadow: GIVEAWAY_STICKERS.filter((s) => s.category === 'meadow').length,
+  christmas: CHRISTMAS_GIVEAWAY_STICKERS.length,
+  allPacksTotal: GIVEAWAY_STICKERS.length + CHRISTMAS_GIVEAWAY_STICKERS.length,
 } as const;
+
+export const STICKER_PACKS: readonly StickerPackDefinition[] = [
+  {
+    id: 'meadow',
+    name: 'MeadowBee Sticker Pack Giveaway',
+    shortLabel: 'Classic Meadow',
+    eyebrow: 'FREE COLLECTOR’S GIVEAWAY · FROM BEUK STUDIO',
+    sheetTitle: 'MeadowBee Sticker Pack Giveaway',
+    sheetSubtitle: 'die-cut character & meadow stickers · Print on matte sticker paper or cut along the guides',
+    description:
+      'Save transparent die-cut PNGs for messages, notebooks, and Cricut cutters—or print a full US Letter sticker sheet for family, classmates, and spelling bee celebrations.',
+    accentColor: '#2A7D4F',
+    filenameSlug: 'meadowbee-sticker-pack-sheet',
+    stickers: GIVEAWAY_STICKERS,
+  },
+  {
+    id: 'christmas',
+    name: 'MeadowBee Christmas Special Sticker Pack',
+    shortLabel: 'Christmas Special',
+    eyebrow: 'HOLIDAY SPECIAL GIVEAWAY · FROM BEUK STUDIO',
+    sheetTitle: 'MeadowBee Christmas Special Sticker Pack',
+    sheetSubtitle: 'festive holiday die-cut stickers · Print for gift tags, stockings, notebooks, and winter bee parties',
+    description:
+      'Limited-edition holiday stickers starring Santa Zinnia Bee, Reindeer Pippin Fox, Snowy Starlight Hive, Gingerbread Bee, Meadow Snowglobe, and Peppermint Cocoa—free to print or download!',
+    accentColor: '#B8252A',
+    filenameSlug: 'meadowbee-christmas-sticker-pack-sheet',
+    stickers: CHRISTMAS_GIVEAWAY_STICKERS,
+  },
+] as const;
+
+export function getStickerPackById(packId: StickerPackId): StickerPackDefinition {
+  return STICKER_PACKS.find((p) => p.id === packId) || STICKER_PACKS[0];
+}
+

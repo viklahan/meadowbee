@@ -5,7 +5,6 @@ import { speakText, speakWord } from '../utils/speechEngine';
 import { Tooltip } from './Tooltip';
 import { spellingKey } from '../utils/spelling';
 import {
-  buildFallbackWordHistory,
   formatWordHistory,
   getExampleSentence,
   maskSpellingLeak,
@@ -54,6 +53,9 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   const [isFetchingLiveDef, setIsFetchingLiveDef] = useState<boolean>(() =>
     needsLiveDef && !getCachedLiveWordClues(entry.word)?.definition
   );
+  const [isFetchingLiveHistory, setIsFetchingLiveHistory] = useState<boolean>(() =>
+    needsLiveHistory && !getCachedLiveWordClues(entry.word)?.wordHistory
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -61,12 +63,14 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
       setLiveClues(null);
       setIsFetchingLiveSentence(false);
       setIsFetchingLiveDef(false);
+      setIsFetchingLiveHistory(false);
       return;
     }
     const cached = getCachedLiveWordClues(entry.word);
     setLiveClues(cached);
     setIsFetchingLiveSentence(needsLiveSentence && !cached?.sentence);
     setIsFetchingLiveDef(needsLiveDef && !cached?.definition);
+    setIsFetchingLiveHistory(needsLiveHistory && !cached?.wordHistory);
 
     void lookupLiveWordClues(entry.word, {
       sentence: needsLiveSentence,
@@ -82,6 +86,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
         if (!cancelled) {
           setIsFetchingLiveSentence(false);
           setIsFetchingLiveDef(false);
+          setIsFetchingLiveHistory(false);
         }
       });
 
@@ -106,23 +111,10 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     [effectiveEntry]
   );
 
-  const historyInfo = useMemo(() => {
-    const formatted = formatWordHistory(effectiveEntry, { quizMode });
-    if (formatted.hasHistory) {
-      return {
-        ...formatted,
-        isDerived: false,
-      };
-    }
-    const fallback = buildFallbackWordHistory(effectiveEntry, { quizMode });
-    return {
-      hasHistory: true,
-      heading: fallback.heading,
-      text: fallback.text,
-      spokenText: fallback.spokenText,
-      isDerived: true,
-    };
-  }, [effectiveEntry, quizMode]);
+  const historyInfo = useMemo(
+    () => formatWordHistory(effectiveEntry, { quizMode }),
+    [effectiveEntry, quizMode]
+  );
 
   const hasDefinition = effectiveEntry.definition.trim() !== '';
 
@@ -183,6 +175,12 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     : '';
   const waitingForSentence = isFetchingLiveSentence && needsLiveSentence && !liveClues?.sentence;
   const waitingForDef = isFetchingLiveDef && needsLiveDef && !liveClues?.definition;
+  const waitingForHistory = isFetchingLiveHistory && needsLiveHistory && !liveClues?.wordHistory;
+  const liveUsedWikipedia = Boolean(
+    (liveProvidedDef && liveClues?.definitionSource === 'Wikipedia') ||
+      (liveProvidedHistory && liveClues?.wordHistorySource === 'Wikipedia') ||
+      (liveProvidedSentence && liveClues?.sentenceSource === 'Wikipedia')
+  );
 
   const wikt = entry.wiktionary;
   const WIKT_FIELD_NAMES: Record<string, string> = {
@@ -302,10 +300,12 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
               <History className="w-3.5 h-3.5" />
               <span>
                 {historyInfo.heading}
-                {liveProvidedHistory ? ' · Wiktionary' : ''}
+                {!waitingForHistory && liveProvidedHistory && liveClues?.wordHistorySource
+                  ? ` · ${liveClues.wordHistorySource}`
+                  : ''}
               </span>
             </span>
-            {historyInfo.hasHistory && (
+            {!waitingForHistory && historyInfo.hasHistory && (
               <button
                 type="button"
                 onClick={() => handleSpeak('history', historyInfo.spokenText)}
@@ -315,9 +315,19 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
               </button>
             )}
           </div>
-          <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">
-            {historyInfo.text}
-          </p>
+          {waitingForHistory ? (
+            <p className="text-sm text-[#7B6B46] dark:text-[#D9C79E] italic leading-relaxed">
+              Finding word history…
+            </p>
+          ) : historyInfo.hasHistory ? (
+            <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">
+              {historyInfo.text}
+            </p>
+          ) : (
+            <p className="text-sm text-[#7B6B46] dark:text-[#D9C79E] italic leading-relaxed">
+              No word history listed in Wiktionary or Wikipedia yet — check Etymonline below.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#7B8B7D] dark:text-[#8CA38D]">
@@ -361,16 +371,33 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
                 (CC BY 2.0)
               </span>
             )}
+            {liveUsedWikipedia && (
+              <span className="block">
+                Background from{' '}
+                <a
+                  href={liveClues?.wikipediaUrl || `https://en.wikipedia.org/wiki/${encodeURIComponent(entry.word)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  Wikipedia
+                </a>{' '}
+                (CC BY-SA 4.0)
+              </span>
+            )}
             {!wikt &&
-              (liveProvidedHistory || (liveProvidedSentence && liveClues?.sentenceSource !== 'Tatoeba')) && (
+              ((liveProvidedHistory && liveClues?.wordHistorySource === 'Wiktionary') ||
+                (liveProvidedSentence && liveClues?.sentenceSource === 'Wiktionary') ||
+                (liveProvidedDef && liveClues?.definitionSource === 'Wiktionary')) && (
                 <span className="block">
                   Live{' '}
                   {[
-                    liveProvidedSentence && liveClues?.sentenceSource !== 'Tatoeba' && 'sentence',
-                    liveProvidedHistory && 'word history',
+                    liveProvidedDef && liveClues?.definitionSource === 'Wiktionary' && 'definition',
+                    liveProvidedSentence && liveClues?.sentenceSource === 'Wiktionary' && 'sentence',
+                    liveProvidedHistory && liveClues?.wordHistorySource === 'Wiktionary' && 'word history',
                   ]
                     .filter(Boolean)
-                    .join(' & ')}{' '}
+                    .join(', ')}{' '}
                   from{' '}
                   <a
                     href={liveClues?.wiktionaryUrl || `https://en.wiktionary.org/wiki/${encodeURIComponent(entry.word)}`}

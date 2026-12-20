@@ -30,7 +30,7 @@ import {
 import { preloadWordAudio } from '../utils/liveDictionary';
 import { useScrippsClock } from '../utils/scrippsClock';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
-import { buildFallbackWordHistory, formatWordHistory, getExampleSentence } from '../utils/clueSafety';
+import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
 import { getCachedLiveWordClues } from '../utils/liveDictionary';
 import {
   downloadCertificatePng,
@@ -941,10 +941,7 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
                       wordHistory: current.wordHistory.trim() || live.wordHistory || '',
                     }
                   : current;
-                const rawH = formatWordHistory(enriched, { quizMode: false });
-                const h = rawH.hasHistory
-                  ? rawH
-                  : { hasHistory: true, ...buildFallbackWordHistory(enriched, { quizMode: false }) };
+                const h = formatWordHistory(enriched, { quizMode: false });
                 const s = getExampleSentence(enriched, { allowFallback: true });
                 if (!h.hasHistory && !s.hasSentence) return null;
                 return (

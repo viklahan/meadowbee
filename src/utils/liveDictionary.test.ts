@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { maskSpellingLeak } from './clueSafety';
-import { extractWiktionaryDefinition, extractWiktionaryExamples } from './liveDictionary';
+import {
+  extractWiktionaryDefinition,
+  extractWiktionaryExamples,
+  parseWikipediaSummary,
+} from './liveDictionary';
 
 test('maskSpellingLeak hides inflected forms like silent-e drop, y-to-ies, and doubled consonants', () => {
   assert.equal(
@@ -52,6 +56,35 @@ wamble (third-person singular simple present wambles)
   const res = extractWiktionaryDefinition(wambleExtract, 'wamble');
   assert.equal(res.partOfSpeech, 'noun');
   assert.equal(res.definition, 'An unsteady walk; a staggering or wobbling.');
+});
+
+test('parseWikipediaSummary extracts meaning, factual history, and blankable sentence for proper nouns like Kutani', () => {
+  const kutani = parseWikipediaSummary(
+    {
+      type: 'standard',
+      title: 'Kutani ware',
+      description: 'Style of Japanese pottery',
+      extract:
+        'Kutani ware (九谷焼, Kutani-yaki) is a style of Japanese porcelain traditionally supposed to be from Kutani, now a part of Kaga, Ishikawa, in the former Kaga Province. It is divided into two phases: Ko-Kutani, from the 17th and early 18th centuries, and Saikō-Kutani from the revived production in the 19th century.',
+      content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Kutani_ware' } },
+    },
+    'Kutani'
+  );
+  assert.equal(kutani.partOfSpeech, 'proper noun');
+  assert.match(kutani.definition || '', /Japanese porcelain/i);
+  assert.match(kutani.wordHistory || '', /17th/i);
+  assert.ok(kutani.sentence && maskSpellingLeak(kutani.sentence, 'Kutani').includes('______'));
+
+  // Disambiguation pages must be rejected cleanly
+  const disambig = parseWikipediaSummary(
+    {
+      type: 'disambiguation',
+      title: 'Satsuma',
+      extract: 'Satsuma may refer to several topics.',
+    },
+    'Satsuma'
+  );
+  assert.equal(disambig.definition, undefined);
 });
 
 

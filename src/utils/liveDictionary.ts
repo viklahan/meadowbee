@@ -24,6 +24,7 @@ export interface LiveWordClues {
   definitionSource?: string;
   partOfSpeech?: string;
   wiktionaryUrl?: string;
+  wikipediaUrl?: string;
 }
 
 interface DictApiDefinition {
@@ -42,7 +43,7 @@ interface DictApiEntry {
 }
 
 const PERSIST_CACHE_KEY = 'meadowbee_audio_urls_v1';
-const PERSIST_CLUES_CACHE_KEY = 'meadowbee_live_clues_v3';
+const PERSIST_CLUES_CACHE_KEY = 'meadowbee_live_clues_v4';
 const MAX_PERSISTED_WORDS = 500;
 const MAX_PERSISTED_CLUES = 400;
 const MAX_WARMED_ELEMENTS = 16;
@@ -509,15 +510,26 @@ interface WiktRestEntry {
  */
 async function lookupWiktionaryRestClues(
   rawWord: string
-): Promise<{ sentence?: string; definition?: string; partOfSpeech?: string }> {
+): Promise<{ sentence?: string; definition?: string; partOfSpeech?: string; url?: string }> {
+  const exact = rawWord.trim();
   const key = normalizeKey(rawWord);
-  if (!key) return {};
+  if (!exact || !key) return {};
+  const candidates = exact !== key ? [exact, key] : [key];
   try {
-    const res = await fetch(
-      `https://en.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(key)}`
-    );
-    if (!res.ok) return {};
-    const data = (await res.json()) as { en?: WiktRestEntry[] };
+    let data: { en?: WiktRestEntry[] } | null = null;
+    let matchedTitle = exact;
+    for (const title of candidates) {
+      const res = await fetch(
+        `https://en.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(title)}`
+      );
+      if (res.ok) {
+        data = (await res.json()) as { en?: WiktRestEntry[] };
+        matchedTitle = title;
+        break;
+      }
+      if (res.status !== 404) break;
+    }
+    if (!data) return {};
     const entries = Array.isArray(data.en) ? data.en : [];
     const examples: string[] = [];
     let firstDef = '';
@@ -555,7 +567,180 @@ async function lookupWiktionaryRestClues(
       ...(sentence ? { sentence } : {}),
       ...(firstDef ? { definition: firstDef } : {}),
       ...(firstPos ? { partOfSpeech: firstPos } : {}),
+      url: `https://en.wiktionary.org/wiki/${encodeURIComponent(matchedTitle)}`,
     };
+  } catch {
+    return {};
+  }
+}
+
+const DATAMUSE_POS_MAP: Record<string, string> = {
+  n: 'noun',
+  v: 'verb',
+  adj: 'adjective',
+  adv: 'adverb',
+};
+
+/**
+ * Ultra-fast WordNet/Wiktionary definition backup via Datamuse (`ACAO: *`).
+ * Used only when DictionaryAPI and Wiktionary did not supply a definition.
+ */
+async function lookupDatamuseDefinition(
+  rawWord: string
+): Promise<{ definition?: string; partOfSpeech?: string }> {
+  const key = normalizeKey(rawWord);
+  if (!key) return {};
+  try {
+    const res = await fetch(
+      `https://api.datamuse.com/words?sp=${encodeURIComponent(key)}&md=dp&max=3`
+    );
+    if (!res.ok) return {};
+    const rows = (await res.json()) as Array<{ word?: string; defs?: string[] }>;
+    if (!Array.isArray(rows)) return {};
+    const exact = rows.find((r) => (r.word ?? '').trim().toLowerCase() === key);
+    const defs = exact?.defs ?? [];
+    let fallback: { definition: string; partOfSpeech: string } | null = null;
+    for (const rawDef of defs) {
+      const [posTag, ...rest] = rawDef.split('\t');
+      const body = rest.join(' ').trim();
+      if (!body || UNSUITABLE_DEF_LABELS.test(body)) continue;
+      const cleaned = stripLabels(body).replace(/\s+/g, ' ').trim();
+      if (cleaned.length < 8 || cleaned.length > 220 || formOfTarget(cleaned)) continue;
+      const pos = DATAMUSE_POS_MAP[posTag.trim().toLowerCase()] ?? '';
+      if (!ARCHAIC_DEF_LABELS.test(body)) {
+        return { definition: cleaned, ...(pos ? { partOfSpeech: pos } : {}) };
+      }
+      if (!fallback) {
+        fallback = { definition: cleaned, partOfSpeech: pos };
+      }
+    }
+    return fallback
+      ? {
+          definition: fallback.definition,
+          ...(fallback.partOfSpeech ? { partOfSpeech: fallback.partOfSpeech } : {}),
+        }
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+interface WikiSummaryResponse {
+  type?: string;
+  title?: string;
+  description?: string;
+  extract?: string;
+  content_urls?: { desktop?: { page?: string } };
+}
+
+function splitCleanSentences(text: string): string[] {
+  const cleaned = text
+    // Remove parenthetical foreign scripts / phonetic notation like "(九谷焼, Kutani-yaki)"
+    .replace(/\s*\([^)]{1,90}\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return [];
+  const parts = cleaned.match(/[^.!?]+[.!?]+/g) ?? [cleaned];
+  return parts.map((s) => s.trim()).filter((s) => s.length >= 16);
+}
+
+/**
+ * Extracts clean Meaning, Origin/Background, and backup Example Sentence from a
+ * standard English Wikipedia article summary (ideal for proper nouns, cultural loanwords,
+ * and geographic/historical spelling bee words like "Kutani", "Meissen", or "Pegasus").
+ */
+export function parseWikipediaSummary(
+  data: WikiSummaryResponse,
+  rawWord: string
+): {
+  definition?: string;
+  partOfSpeech?: string;
+  wordHistory?: string;
+  sentence?: string;
+  url?: string;
+} {
+  if (!data || data.type !== 'standard') return {};
+  const exact = rawWord.trim();
+  const extract = (data.extract ?? '').trim();
+  const title = (data.title ?? '').trim();
+  if (!exact || extract.length < 24) return {};
+  if (UNSUITABLE_DEF_LABELS.test(extract)) return {};
+
+  const escaped = exact.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wordRegex = new RegExp(`\\b${escaped}`, 'i');
+  // Ensure the article actually matches the spelling bee word rather than an unrelated redirect
+  if (!wordRegex.test(title) && !wordRegex.test(extract.slice(0, 180))) {
+    return {};
+  }
+
+  const sentences = splitCleanSentences(extract);
+  if (sentences.length === 0) return {};
+
+  const first = sentences[0];
+  let definition = '';
+  const predMatch = first.match(/\b(?:is|are|was|were)\s+(.+)$/i);
+  if (predMatch && predMatch[1].trim().length >= 12) {
+    const pred = predMatch[1].trim();
+    definition = pred.charAt(0).toUpperCase() + pred.slice(1);
+  } else if (data.description && data.description.trim().length >= 8) {
+    const desc = data.description.trim();
+    definition = desc.charAt(0).toUpperCase() + desc.slice(1) + (/[.!?]$/.test(desc) ? '' : '.');
+  } else {
+    definition = first;
+  }
+  if (definition.length > 220) {
+    definition = definition.slice(0, 217).replace(/[\s,;:-]+[^\s]*$/, '').trim() + '…';
+  }
+
+  // Build concise factual background/origin note (never generic boilerplate)
+  let wordHistory = '';
+  if (sentences.length >= 2) {
+    const combined = `${sentences[0]} ${sentences[1]}`;
+    wordHistory = combined.length <= 280 ? combined : sentences[1];
+  } else {
+    wordHistory = sentences[0];
+  }
+  if (wordHistory.length > 280) {
+    wordHistory = wordHistory.slice(0, 277).replace(/[\s,;:-]+[^\s]*$/, '').trim() + '…';
+  }
+
+  // Pick the best natural blankable sentence from the summary as backup if Tatoeba/Dictionary missed
+  let sentence = '';
+  const sentenceCandidates = sentences.slice(0, 3).filter((s) => s.length >= 24 && s.length <= 210);
+  // Prefer a non-definition follow-up sentence if it contains the word, else the opening sentence
+  for (const cand of [...sentenceCandidates.slice(1), sentenceCandidates[0]].filter(Boolean)) {
+    if (isVerifiedBlankableSentence(cand, exact)) {
+      sentence = cand;
+      break;
+    }
+  }
+
+  const isProper = /^[A-Z]/.test(exact);
+  return {
+    definition,
+    partOfSpeech: isProper ? 'proper noun' : 'noun',
+    ...(wordHistory ? { wordHistory } : {}),
+    ...(sentence ? { sentence } : {}),
+    url: data.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(title || exact)}`,
+  };
+}
+
+async function lookupWikipediaSummary(rawWord: string): Promise<{
+  definition?: string;
+  partOfSpeech?: string;
+  wordHistory?: string;
+  sentence?: string;
+  url?: string;
+}> {
+  const exact = rawWord.trim();
+  if (!exact) return {};
+  try {
+    const res = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(exact)}`
+    );
+    if (!res.ok) return {};
+    const data = (await res.json()) as WikiSummaryResponse;
+    return parseWikipediaSummary(data, exact);
   } catch {
     return {};
   }
@@ -641,15 +826,16 @@ export async function lookupLiveWordClues(
   }
 ): Promise<LiveWordClues | null> {
   hydrateCluesCache();
+  const exact = rawWord.trim();
   const key = normalizeKey(rawWord);
-  if (!key || /\s/.test(key)) return null;
+  if (!exact || !key || /\s/.test(key)) return null;
 
   const cached = cluesCache.get(key);
-  if (cached !== undefined) {
-    const missingSentence = needs.sentence && !cached?.sentence;
-    const missingHistory = needs.wordHistory && !cached?.wordHistory;
-    const missingDef = needs.definition && !cached?.definition;
-    if (cached === null || (!missingSentence && !missingHistory && !missingDef)) {
+  if (cached) {
+    const missingSentence = needs.sentence && !cached.sentence;
+    const missingHistory = needs.wordHistory && !cached.wordHistory;
+    const missingDef = needs.definition && !cached.definition;
+    if (!missingSentence && !missingHistory && !missingDef) {
       return cached;
     }
   }
@@ -659,30 +845,28 @@ export async function lookupLiveWordClues(
     pending = (async (): Promise<LiveWordClues | null> => {
       try {
         const result: LiveWordClues = { ...(cached ?? {}) };
-        const wiktUrl = `https://en.wiktionary.org/wiki/${encodeURIComponent(key)}`;
+        let wiktUrl = `https://en.wiktionary.org/wiki/${encodeURIComponent(exact)}`;
 
         let tatoebaSentence = '';
         let dictApiSentence = '';
-        let wiktRestSentence = '';
         let wiktExtractSentence = '';
         let dictApiDef: { definition?: string; partOfSpeech?: string } = {};
         let wiktExtractDef: { definition?: string; partOfSpeech?: string } = {};
-        let wiktRestDef: { definition?: string; partOfSpeech?: string } = {};
 
-        const tasks: Promise<void>[] = [];
+        const primaryTasks: Promise<void>[] = [];
 
         // 1. Tatoeba (1.9M real, human-written everyday English sentences — highest natural quality)
         if (needs.sentence && !result.sentence) {
-          tasks.push(
+          primaryTasks.push(
             (async () => {
-              tatoebaSentence = await lookupTatoebaExample(rawWord);
+              tatoebaSentence = await lookupTatoebaExample(exact);
             })()
           );
         }
 
         // 2. Free Dictionary API (usage examples + definitions + human audio)
         if ((needs.sentence && !result.sentence) || (needs.definition && !result.definition)) {
-          tasks.push(
+          primaryTasks.push(
             (async () => {
               try {
                 const res = await fetch(
@@ -696,7 +880,7 @@ export async function lookupLiveWordClues(
                   audioCache.set(key, audioUrls);
                   persistAudioCacheEntry(key, audioUrls);
                 }
-                const extracted = extractDictApiClues(data, rawWord);
+                const extracted = extractDictApiClues(data, exact);
                 if (extracted.sentence) {
                   dictApiSentence = extracted.sentence;
                 }
@@ -713,47 +897,39 @@ export async function lookupLiveWordClues(
           );
         }
 
-        // 3. English Wiktionary REST Definition API (structured examples + rare-word definitions)
-        if ((needs.sentence && !result.sentence) || (needs.definition && !result.definition)) {
-          tasks.push(
-            (async () => {
-              const restClues = await lookupWiktionaryRestClues(rawWord);
-              if (restClues.sentence) {
-                wiktRestSentence = restClues.sentence;
-              }
-              if (restClues.definition) {
-                wiktRestDef = {
-                  definition: restClues.definition,
-                  partOfSpeech: restClues.partOfSpeech,
-                };
-              }
-            })()
-          );
-        }
-
-        // 4. English Wiktionary MediaWiki API (authoritative Etymology + modern definitions + fallback examples)
+        // 3. English Wiktionary MediaWiki API (single batched call checks BOTH exact case and lowercase!)
         if (
           (needs.wordHistory && !result.wordHistory) ||
           (needs.sentence && !result.sentence) ||
           (needs.definition && !result.definition)
         ) {
-          tasks.push(
+          primaryTasks.push(
             (async () => {
               try {
+                const titleParam = exact !== key ? `${exact}|${key}` : key;
                 const url =
                   `https://en.wiktionary.org/w/api.php?action=query&prop=extracts&explaintext=1` +
-                  `&format=json&redirects=1&origin=*&titles=${encodeURIComponent(key)}`;
+                  `&format=json&redirects=1&origin=*&titles=${encodeURIComponent(titleParam)}`;
                 const res = await fetch(url);
                 if (!res.ok) return;
                 const data = (await res.json()) as {
                   query?: {
-                    pages?: Record<string, { missing?: string; extract?: string }>;
+                    pages?: Record<string, { title?: string; missing?: string; extract?: string }>;
                   };
                 };
-                const pages = Object.values(data.query?.pages ?? {});
-                const page = pages[0];
-                const extract = page && !('missing' in page) ? page.extract ?? '' : '';
+                const pages = Object.values(data.query?.pages ?? {}).filter(
+                  (p) => p && !('missing' in p) && (p.extract ?? '').trim().length > 0
+                );
+                // Prefer exact-case match first (critical for proper nouns like Meissen, Rorschach)
+                const page =
+                  pages.find((p) => p.title === exact) ??
+                  pages.find((p) => p.title?.toLowerCase() === key) ??
+                  pages[0];
+                const extract = page?.extract ?? '';
                 if (!extract) return;
+                if (page?.title) {
+                  wiktUrl = `https://en.wiktionary.org/wiki/${encodeURIComponent(page.title)}`;
+                }
 
                 const etym = extractEtymology(extract);
                 if (etym && !/^(?:unknown|uncertain)\.?$/i.test(etym) && !result.wordHistory) {
@@ -763,11 +939,11 @@ export async function lookupLiveWordClues(
                 }
 
                 if (needs.definition && !result.definition) {
-                  wiktExtractDef = extractWiktionaryDefinition(extract, rawWord);
+                  wiktExtractDef = extractWiktionaryDefinition(extract, exact);
                 }
 
                 if (needs.sentence && !result.sentence) {
-                  wiktExtractSentence = extractWiktionaryExamples(extract, rawWord);
+                  wiktExtractSentence = extractWiktionaryExamples(extract, exact);
                 }
               } catch {
                 // Offline or transient error
@@ -776,9 +952,9 @@ export async function lookupLiveWordClues(
           );
         }
 
-        await Promise.all(tasks);
+        await Promise.all(primaryTasks);
 
-        // Prefer Free Dictionary API definition, then Wiktionary extract (skips obsolete labels), then Wiktionary REST
+        // Apply primary definitions & sentences
         if (!result.definition) {
           if (dictApiDef.definition) {
             result.definition = dictApiDef.definition;
@@ -793,17 +969,9 @@ export async function lookupLiveWordClues(
             if (wiktExtractDef.partOfSpeech && !result.partOfSpeech) {
               result.partOfSpeech = wiktExtractDef.partOfSpeech;
             }
-          } else if (wiktRestDef.definition) {
-            result.definition = wiktRestDef.definition;
-            result.definitionSource = 'Wiktionary';
-            result.wiktionaryUrl = wiktUrl;
-            if (wiktRestDef.partOfSpeech && !result.partOfSpeech) {
-              result.partOfSpeech = wiktRestDef.partOfSpeech;
-            }
           }
         }
 
-        // Prefer Tatoeba's natural everyday sentences first, then DictionaryAPI, then Wiktionary REST, then Wiktionary extract
         if (!result.sentence) {
           if (tatoebaSentence) {
             result.sentence = tatoebaSentence;
@@ -811,10 +979,6 @@ export async function lookupLiveWordClues(
           } else if (dictApiSentence) {
             result.sentence = dictApiSentence;
             result.sentenceSource = 'Dictionary';
-          } else if (wiktRestSentence) {
-            result.sentence = wiktRestSentence;
-            result.sentenceSource = 'Wiktionary';
-            result.wiktionaryUrl = wiktUrl;
           } else if (wiktExtractSentence) {
             result.sentence = wiktExtractSentence;
             result.sentenceSource = 'Wiktionary';
@@ -822,13 +986,98 @@ export async function lookupLiveWordClues(
           }
         }
 
-        const hasAny = Boolean(result.sentence || result.wordHistory || result.definition);
-        const finalValue = hasAny ? result : null;
-        cluesCache.set(key, finalValue);
-        if (finalValue) {
-          persistCluesEntry(key, finalValue);
+        // Secondary backups (only called when something is STILL missing — keeps API usage light and avoids 429s)
+        const stillNeedsDef = Boolean(needs.definition && !result.definition);
+        const stillNeedsSent = Boolean(needs.sentence && !result.sentence);
+        const stillNeedsHist = Boolean(needs.wordHistory && !result.wordHistory);
+
+        if (stillNeedsDef || stillNeedsSent || stillNeedsHist) {
+          let wiktRest: { sentence?: string; definition?: string; partOfSpeech?: string; url?: string } = {};
+          let datamuse: { definition?: string; partOfSpeech?: string } = {};
+          let wiki: {
+            definition?: string;
+            partOfSpeech?: string;
+            wordHistory?: string;
+            sentence?: string;
+            url?: string;
+          } = {};
+
+          const backupTasks: Promise<void>[] = [];
+          if (stillNeedsDef || stillNeedsSent) {
+            backupTasks.push(
+              (async () => {
+                wiktRest = await lookupWiktionaryRestClues(exact);
+              })()
+            );
+          }
+          if (stillNeedsDef) {
+            backupTasks.push(
+              (async () => {
+                datamuse = await lookupDatamuseDefinition(exact);
+              })()
+            );
+          }
+          if (stillNeedsDef || stillNeedsHist || stillNeedsSent) {
+            backupTasks.push(
+              (async () => {
+                wiki = await lookupWikipediaSummary(exact);
+              })()
+            );
+          }
+
+          await Promise.all(backupTasks);
+
+          if (!result.definition) {
+            if (wiktRest.definition) {
+              result.definition = wiktRest.definition;
+              result.definitionSource = 'Wiktionary';
+              if (wiktRest.url) result.wiktionaryUrl = wiktRest.url;
+              if (wiktRest.partOfSpeech && !result.partOfSpeech) {
+                result.partOfSpeech = wiktRest.partOfSpeech;
+              }
+            } else if (datamuse.definition) {
+              result.definition = datamuse.definition;
+              result.definitionSource = 'Dictionary';
+              if (datamuse.partOfSpeech && !result.partOfSpeech) {
+                result.partOfSpeech = datamuse.partOfSpeech;
+              }
+            } else if (wiki.definition) {
+              result.definition = wiki.definition;
+              result.definitionSource = 'Wikipedia';
+              if (wiki.url) result.wikipediaUrl = wiki.url;
+              if (wiki.partOfSpeech && !result.partOfSpeech) {
+                result.partOfSpeech = wiki.partOfSpeech;
+              }
+            }
+          }
+
+          if (!result.wordHistory && wiki.wordHistory) {
+            result.wordHistory = wiki.wordHistory;
+            result.wordHistorySource = 'Wikipedia';
+            if (wiki.url) result.wikipediaUrl = wiki.url;
+          }
+
+          if (!result.sentence) {
+            if (wiktRest.sentence) {
+              result.sentence = wiktRest.sentence;
+              result.sentenceSource = 'Wiktionary';
+              if (wiktRest.url) result.wiktionaryUrl = wiktRest.url;
+            } else if (wiki.sentence) {
+              result.sentence = wiki.sentence;
+              result.sentenceSource = 'Wikipedia';
+              if (wiki.url) result.wikipediaUrl = wiki.url;
+            }
+          }
         }
-        return finalValue;
+
+        const hasAny = Boolean(result.sentence || result.wordHistory || result.definition);
+        if (hasAny) {
+          cluesCache.set(key, result);
+          persistCluesEntry(key, result);
+          return result;
+        }
+        // Do not cache empty misses so transient network/rate-limit hiccups retry cleanly next open
+        return null;
       } catch {
         return null;
       } finally {

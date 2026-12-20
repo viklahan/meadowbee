@@ -28,7 +28,6 @@ import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import {
-  buildFallbackWordHistory,
   formatWordHistory,
   getExampleSentence,
   maskSpellingLeak,
@@ -433,10 +432,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   const tierInfo = TIER_META[current.tier];
   const targetLen = spellingKey(current.word).length;
   const sentenceInfo = getExampleSentence(clueEntry, { allowFallback: true });
-  const rawHistoryInfo = formatWordHistory(clueEntry, { quizMode: true });
-  const historyInfo = rawHistoryInfo.hasHistory
-    ? rawHistoryInfo
-    : { hasHistory: true, ...buildFallbackWordHistory(clueEntry, { quizMode: true }) };
+  const historyInfo = formatWordHistory(clueEntry, { quizMode: true });
   const safeDefinition = maskSpellingLeak(clueEntry.definition, clueEntry.word, clueEntry.alternateSpellings);
 
   return (
@@ -767,9 +763,15 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                     Listen
                   </button>
                 </div>
-                <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">
-                  {historyInfo.text}
-                </p>
+                {historyInfo.hasHistory ? (
+                  <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">
+                    {historyInfo.text}
+                  </p>
+                ) : (
+                  <p className="text-sm text-[#8A6D3B] dark:text-[#C8B282] italic leading-relaxed">
+                    No word history listed yet.
+                  </p>
+                )}
               </div>
             </div>
 

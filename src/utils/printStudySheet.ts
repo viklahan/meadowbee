@@ -1,5 +1,5 @@
 import type { WordEntry } from '../types';
-import { buildFallbackWordHistory, formatWordHistory, getExampleSentence } from './clueSafety';
+import { formatWordHistory, getExampleSentence } from './clueSafety';
 import { getCachedLiveWordClues } from './liveDictionary';
 import { spellingKey } from './spelling';
 
@@ -29,10 +29,7 @@ export function buildPrintableRows(words: WordEntry[]): PrintableWordRow[] {
         }
       : raw;
     const sent = getExampleSentence(merged, { allowFallback: true });
-    const rawHist = formatWordHistory(merged, { quizMode: false });
-    const hist = rawHist.hasHistory
-      ? rawHist
-      : { hasHistory: true, ...buildFallbackWordHistory(merged, { quizMode: false }) };
+    const hist = formatWordHistory(merged, { quizMode: false });
     return {
       number: idx + 1,
       word: merged.word,

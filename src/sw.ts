@@ -1,6 +1,6 @@
 /// <reference lib="es2022" />
 
-export {};
+import { APP_BUILD_NUMBER } from './buildVersion';
 
 interface PrecacheEntry {
   url: string;
@@ -57,7 +57,7 @@ const sw = self as unknown as SwGlobalScope;
 const BUILD_NUMBER =
   typeof __MEADOWBEE_BUILD__ !== 'undefined' && typeof __MEADOWBEE_BUILD__.number === 'number'
     ? __MEADOWBEE_BUILD__.number
-    : 10;
+    : APP_BUILD_NUMBER;
 
 const APP_CACHE = `meadowbee-app-b${BUILD_NUMBER}`;
 const PAGES_CACHE = `meadowbee-pages-b${BUILD_NUMBER}`;
@@ -185,9 +185,17 @@ function isBypassedPath(url: URL): boolean {
   return (
     path === '/version.json' ||
     path === '/sw.js' ||
+    path === '/dev-sw.js' ||
     path === '/registerSW.js' ||
     path.startsWith('/__/auth/') ||
-    path.startsWith('/api/')
+    path.startsWith('/api/') ||
+    path.startsWith('/@vite/') ||
+    path.startsWith('/@vite-plugin-pwa/') ||
+    path.startsWith('/@react-refresh') ||
+    path.startsWith('/@fs/') ||
+    path.startsWith('/@id/') ||
+    path.startsWith('/src/') ||
+    path.startsWith('/node_modules/')
   );
 }
 

@@ -82,13 +82,20 @@ function setupProductionServiceWorker(): void {
     }
   });
 
-  // Register our custom self-healing SW immediately, bypassing browser HTTP cache on /sw.js.
-  void navigator.serviceWorker
-    .register('/sw.js', { scope: '/', updateViaCache: 'none' })
-    .then((reg) => reg.update())
-    .catch(() => {
-      // Registration may fail in restricted preview contexts; app still runs normally.
-    });
+  // Register our custom self-healing SW in production; in Vite dev preview, refresh any active dev-sw registration.
+  if (import.meta.env.DEV) {
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.allSettled(regs.map((reg) => reg.update())))
+      .catch(() => undefined);
+  } else {
+    void navigator.serviceWorker
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then((reg) => reg.update())
+      .catch(() => {
+        // Registration may fail in restricted preview contexts; app still runs normally.
+      });
+  }
 
   // Re-check for new releases when returning to a backgrounded browser tab or phone PWA.
   let lastResumeCheck = 0;
@@ -99,8 +106,8 @@ function setupProductionServiceWorker(): void {
     lastResumeCheck = now;
 
     void navigator.serviceWorker
-      .getRegistration()
-      .then((reg) => reg?.update())
+      .getRegistrations()
+      .then((regs) => Promise.allSettled(regs.map((reg) => reg.update())))
       .catch(() => undefined);
 
     void checkForPendingUpdate().then((live) => {

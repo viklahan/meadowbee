@@ -27,8 +27,54 @@ import { BadgeMedallion, CelebrationPetals } from './MeadowArtwork';
 import { GiftIconSvg, ZinniaGardenShowcase } from './GiftArtwork';
 import { StickerPackGiveaway } from './StickerPackGiveaway';
 import { HelpTip, Tooltip } from './Tooltip';
+import rewardsVaultBannerImg from '../assets/images/rewards_vault_banner_1797802871625.jpg';
+import rewardsFamilyMomentsImg from '../assets/images/rewards_family_moments_1797802872271.jpg';
+import rewardsBadgesHallImg from '../assets/images/rewards_badges_hall_1797802872336.jpg';
+import stickerMeadowHiveImg from '../assets/images/sticker_sunny_meadow_hive_1797622744501.jpg';
+import badgeOneBeeImg from '../assets/images/badge_one_bee_sprout_1797311376702.jpg';
+import badgeTwoBeeImg from '../assets/images/badge_two_bee_blossom_1797311374043.jpg';
+import badgeThreeBeeImg from '../assets/images/badge_three_bee_crown_1797311374541.jpg';
+import mascotZinniaImg from '../assets/images/mascot_barnaby_bee_1797311374723.jpg';
 
 export type VaultSection = 'treasure' | 'family' | 'badges' | 'stickers';
+
+const VAULT_SECTION_ART: Record<
+  VaultSection,
+  { src: string; alt: string; caption: string; fallbackGradient: string }
+> = {
+  treasure: {
+    src: rewardsVaultBannerImg,
+    alt: 'Open wooden meadow treasure chest filled with golden honeycomb coins, pastel slime jars, and starry microphones',
+    caption: 'Meadow Treasure Chest · Collectibles & Zinnia Locker',
+    fallbackGradient: 'from-[#E8F5EC] via-[#FEF5DF] to-[#F2F6EC]',
+  },
+  family: {
+    src: rewardsFamilyMomentsImg,
+    alt: 'Warm sunlit family meadow picnic with popcorn, storybooks, ice cream cones, watercolor paints, and golden stars',
+    caption: 'Family Rewards · Real-World Celebrations Together',
+    fallbackGradient: 'from-[#FEF5DF] via-[#FCECE8] to-[#E8F5EC]',
+  },
+  badges: {
+    src: rewardsBadgesHallImg,
+    alt: 'Sunlit wooden meadow pavilion displaying golden honeybee medallions, clover ribbons, and glowing firefly jars',
+    caption: 'Meadow Hall of Honor · Ranks & Collectible Medallions',
+    fallbackGradient: 'from-[#FEF5DF] via-[#E8F5EC] to-[#E9F4FB]',
+  },
+  stickers: {
+    src: stickerMeadowHiveImg,
+    alt: 'Sunny meadow hive surrounded by wildflowers and honeybees',
+    caption: 'Sticker Studio · Printable MeadowBee & Holiday Packs',
+    fallbackGradient: 'from-[#E9F4FB] via-[#E8F5EC] to-[#FEF5DF]',
+  },
+};
+
+const RANK_ARTWORK_BY_NAME: Record<string, { src: string; alt: string }> = {
+  'Clover Sprout': { src: badgeOneBeeImg, alt: 'Clover Sprout emblem' },
+  'Pollen Scout': { src: badgeTwoBeeImg, alt: 'Pollen Scout blossom emblem' },
+  'Honey Builder': { src: stickerMeadowHiveImg, alt: 'Honey Builder hive emblem' },
+  'Sunbeam Scholar': { src: mascotZinniaImg, alt: 'Sunbeam Scholar Zinnia Bee emblem' },
+  'Meadow Champion': { src: badgeThreeBeeImg, alt: 'Meadow Champion golden crown emblem' },
+};
 
 function renderParentRewardIcon(kind: ParentRewardIcon) {
   switch (kind) {
@@ -72,6 +118,11 @@ export const BadgesView: React.FC<{
   const [badgeFilter, setBadgeFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
   const [celebrateBurst, setCelebrateBurst] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  const markImageFailed = (key: string) => {
+    setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
 
   const triggerCelebration = (msg: string) => {
     setCelebrateBurst(true);
@@ -129,14 +180,39 @@ export const BadgesView: React.FC<{
     <div className="space-y-7">
       <CelebrationPetals active={celebrateBurst} />
 
-      {/* Top Rewards Vault Banner with Spendable vs Lifetime Points */}
-      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 sm:p-8 space-y-6">
+      {/* Top Rewards Vault Banner with Storybook Artwork & Spendable vs Lifetime Points */}
+      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl overflow-hidden">
+        {/* Panoramic Storybook Artwork Strip */}
+        <div
+          className={`relative h-36 sm:h-48 lg:h-52 w-full overflow-hidden bg-gradient-to-r ${VAULT_SECTION_ART[section].fallbackGradient} dark:from-[#1B2C20] dark:via-[#263525] dark:to-[#18251C]`}
+        >
+          {!failedImages[`banner_${section}`] && (
+            <img
+              src={VAULT_SECTION_ART[section].src}
+              alt={VAULT_SECTION_ART[section].alt}
+              referrerPolicy="no-referrer"
+              onError={() => markImageFailed(`banner_${section}`)}
+              className="w-full h-full object-cover object-center transition-opacity duration-300"
+            />
+          )}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent"
+          />
+          <div className="absolute bottom-3 left-5 sm:left-8 right-5 flex items-center justify-between gap-3">
+            <span className="text-xs sm:text-sm font-semibold text-white/95 drop-shadow-xs">
+              {VAULT_SECTION_ART[section].caption}
+            </span>
+          </div>
+        </div>
+
+        <div className="p-6 sm:p-8 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
             <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
               MeadowBee · Part of Beuk Studio · {activeChild.name}’s Rewards Vault · {activeChild.ownedGiftIds.length} Gifts Stored · {unlockedBadgeCount} of {BADGE_DEFINITIONS.length} Badges
             </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] text-balance">
               Treasure Chest, Family Gifts &amp; Badges
             </h1>
             <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mt-1 max-w-2xl">
@@ -206,6 +282,7 @@ export const BadgesView: React.FC<{
               {toastMsg}
             </div>
           )}
+        </div>
         </div>
       </section>
 
@@ -405,9 +482,20 @@ export const BadgesView: React.FC<{
                 return (
                   <div
                     key={reward.id}
-                    className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col justify-between gap-4"
+                    className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col justify-between gap-4"
                   >
-                    <div className="flex items-start gap-3.5">
+                    {!failedImages.familyCardBg && (
+                      <img
+                        src={rewardsFamilyMomentsImg}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        onError={() => markImageFailed('familyCardBg')}
+                        className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.07] dark:opacity-[0.05]"
+                      />
+                    )}
+                    <div className="relative z-10 flex items-start gap-3.5">
                       <div className="w-12 h-12 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] flex items-center justify-center shrink-0">
                         {renderParentRewardIcon(reward.iconKind)}
                       </div>
@@ -423,7 +511,7 @@ export const BadgesView: React.FC<{
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EDF3E7] dark:border-[#24362A]">
+                    <div className="relative z-10 flex items-center justify-between gap-3 pt-3 border-t border-[#EDF3E7] dark:border-[#24362A]">
                       <span className="font-mono text-sm font-bold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
                         {reward.costPoints.toLocaleString()} pts
                       </span>
@@ -506,10 +594,12 @@ export const BadgesView: React.FC<{
               {MEADOW_RANKS.map((rank) => {
                 const reached = activeChild.points >= rank.minPoints;
                 const isCurrent = rank.name === currentRank.name;
+                const rankArt = RANK_ARTWORK_BY_NAME[rank.name];
+                const rankKey = `rank_${rank.name}`;
                 return (
                   <div
                     key={rank.name}
-                    className={`p-4 rounded-2xl border transition-colors ${
+                    className={`p-4 rounded-2xl border transition-colors flex flex-col gap-2.5 ${
                       isCurrent
                         ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114]'
                         : reached
@@ -517,7 +607,7 @@ export const BadgesView: React.FC<{
                         : 'bg-[#FBFDF7] dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234]'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between">
                       <span className="font-mono text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                         {rank.minPoints}+ pts
                       </span>
@@ -527,8 +617,32 @@ export const BadgesView: React.FC<{
                         <Lock className="w-3.5 h-3.5 text-[#8A998C] dark:text-[#8CA38D]" />
                       )}
                     </div>
-                    <div className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">{rank.name}</div>
-                    <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 leading-snug">{rank.tagline}</p>
+                    {rankArt && !failedImages[rankKey] && (
+                      <div
+                        className={`w-14 h-14 rounded-2xl overflow-hidden border shrink-0 ${
+                          isCurrent
+                            ? 'border-[#E09114] ring-2 ring-[#E09114]/25'
+                            : reached
+                            ? 'border-[#A7D7B8] dark:border-[#2E6246]'
+                            : 'border-[#DCE5D5] dark:border-[#2D4234]'
+                        }`}
+                      >
+                        <img
+                          src={rankArt.src}
+                          alt={rankArt.alt}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() => markImageFailed(rankKey)}
+                          className={`w-full h-full object-cover transition-all ${
+                            reached ? '' : 'grayscale opacity-50'
+                          }`}
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <div className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">{rank.name}</div>
+                      <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 leading-snug">{rank.tagline}</p>
+                    </div>
                   </div>
                 );
               })}

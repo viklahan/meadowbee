@@ -27,8 +27,31 @@ import { speakWord } from '../utils/speechEngine';
 import { PersonalListImportModal } from './PersonalListImportModal';
 import { WordCardDetailModal } from './WordCardDetailModal';
 import { Tooltip } from './Tooltip';
+import wordbankLibraryBannerImg from '../assets/images/wordbank_library_banner_1797802873721.jpg';
+import wordbankCardBotanicalImg from '../assets/images/wordbank_card_botanical_1797802871436.jpg';
 
 const PAGE_SIZE = 36;
+
+/** Adaptive size for the stylish transparent word-print background so short & long words both look balanced. */
+function getCardWordPrintSizeClass(word: string): string {
+  const len = word.trim().length;
+  if (len <= 5) return 'text-[3.4rem]';
+  if (len <= 8) return 'text-[2.75rem]';
+  if (len <= 11) return 'text-[2.2rem]';
+  if (len <= 15) return 'text-[1.75rem]';
+  return 'text-[1.4rem]';
+}
+
+function getCardWordPrintTintClass(tier: BeeTier): string {
+  switch (tier) {
+    case 'one_bee':
+      return 'text-[#2A7D4F]/[0.075] dark:text-[#6EE7B7]/[0.065] group-hover:text-[#2A7D4F]/[0.11] dark:group-hover:text-[#6EE7B7]/[0.095]';
+    case 'two_bee':
+      return 'text-[#B86E08]/[0.08] dark:text-[#FBBF24]/[0.07] group-hover:text-[#B86E08]/[0.12] dark:group-hover:text-[#FBBF24]/[0.10]';
+    case 'three_bee':
+      return 'text-[#1F6899]/[0.08] dark:text-[#7DD3FC]/[0.07] group-hover:text-[#1F6899]/[0.12] dark:group-hover:text-[#7DD3FC]/[0.10]';
+  }
+}
 
 /** Deterministic seeded Fisher-Yates shuffle so clicking Randomize produces a fresh randomized order. */
 function shuffleWithSeed<T>(items: T[], seed: number): T[] {
@@ -58,6 +81,8 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
   const [page, setPage] = useState(1);
   const [selectedCard, setSelectedCard] = useState<{ wordId: string; startInEditMode: boolean } | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
+  const [cardBgImgFailed, setCardBgImgFailed] = useState(false);
 
   const editedCount = useMemo(() => Object.keys(wordOverrides).length, [wordOverrides]);
 
@@ -130,40 +155,56 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
-            MeadowBee · Part of Beuk Studio · {WORD_LIST_SUMMARY}
+      {/* Header with Airy Translucent Botanical Library Backdrop */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#DCE5D5] dark:border-[#2D4234] bg-[#FBFDF7] dark:bg-[#18251C] p-5 sm:p-7">
+        {!bannerImgFailed && (
+          <img
+            src={wordbankLibraryBannerImg}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setBannerImgFailed(true)}
+            className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-right opacity-[0.28] dark:opacity-[0.14]"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#FBFDF7]/95 via-[#FBFDF7]/80 to-[#FBFDF7]/35 dark:from-[#18251C]/96 dark:via-[#18251C]/86 dark:to-[#18251C]/50"
+        />
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
+              MeadowBee · Part of Beuk Studio · {WORD_LIST_SUMMARY}
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] text-balance">
+              Spelling Word Explorer
+            </h1>
+            <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 font-mono tabular-nums">
+              {coverageStats.total.toLocaleString()} loaded words · {coverageStats.withDefinition.toLocaleString()} definitions · {coverageStats.withSentence.toLocaleString()} real sentences · {coverageStats.withHistory.toLocaleString()} histories
+              {editedCount > 0 ? ` · ${editedCount} family edits` : ''}
+            </p>
           </div>
-          <h1 className="font-display text-3xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
-            Spelling Word Explorer
-          </h1>
-          <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 font-mono tabular-nums">
-            {coverageStats.total.toLocaleString()} loaded words · {coverageStats.withDefinition.toLocaleString()} definitions · {coverageStats.withSentence.toLocaleString()} real sentences · {coverageStats.withHistory.toLocaleString()} histories
-            {editedCount > 0 ? ` · ${editedCount} family edits` : ''}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums">
-            Showing {filtered.length.toLocaleString()} matching words
-            {shuffleSeed !== null ? ' · Randomized' : ''}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="text-xs text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums">
+              Showing {filtered.length.toLocaleString()} matching words
+              {shuffleSeed !== null ? ' · Randomized' : ''}
+            </div>
+            <Tooltip content="Upload a .CSV or .TXT file or paste up to 100 personal spelling words">
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playHoneyPlop();
+                  setShowImportModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Import Personal List</span>
+              </button>
+            </Tooltip>
           </div>
-          <Tooltip content="Upload a .CSV or .TXT file or paste up to 100 personal spelling words">
-            <button
-              type="button"
-              onClick={() => {
-                asmrAudio.playHoneyPlop();
-                setShowImportModal(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Import Personal List</span>
-            </button>
-          </Tooltip>
         </div>
-      </div>
+      </section>
 
       {/* Controls Bar */}
       <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3.5">
@@ -292,95 +333,128 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
                   asmrAudio.playPaperFlip();
                   setSelectedCard({ wordId: entry.id, startInEditMode: false });
                 }}
-                className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors cursor-pointer flex flex-col justify-between gap-3"
+                className="group relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors cursor-pointer"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
-                      {entry.word}
-                    </div>
-                    <div className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8]">
-                      {entry.contentSource === 'official' && !entry.pronunciation
-                        ? (OFFICIAL_LIST_INFO?.year ? `Official ${OFFICIAL_LIST_INFO.year} list` : 'Official list')
-                        : [entry.pronunciation && `/${entry.pronunciation}/`, entry.syllables].filter(Boolean).join(' · ')}
-                      {entry.alternateSpellings?.length ? ` · also ${entry.alternateSpellings.join(', ')}` : ''}
-                    </div>
-                  </div>
+                {/* Layer 1: Ultra-light botanical watercolor stationery wash */}
+                {!cardBgImgFailed && (
+                  <img
+                    src={wordbankCardBotanicalImg}
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    onError={() => setCardBgImgFailed(true)}
+                    className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.34] dark:opacity-[0.07] group-hover:opacity-[0.46] dark:group-hover:opacity-[0.11] transition-opacity duration-200"
+                  />
+                )}
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Tooltip content="Hear pronunciation">
-                      <button
-                        type="button"
-                        aria-label={`Pronounce ${entry.word}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void speakWord(entry.word, { audioUrl: entry.audioUrl });
-                        }}
-                        className="w-8 h-8 rounded-lg bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] flex items-center justify-center cursor-pointer"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                    </Tooltip>
-                    <Tooltip content="Edit definition, sentence, or word history">
-                      <button
-                        type="button"
-                        aria-label={`Edit ${entry.word} card`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          asmrAudio.playWoodTap(2);
-                          setSelectedCard({ wordId: entry.id, startInEditMode: true });
-                        }}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
-                          isEdited
-                            ? 'bg-[#E8F5EC] dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80]'
-                            : 'bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80]'
-                        }`}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                    </Tooltip>
-                    <Tooltip
-                      content={
-                        isStarred ? 'Remove from Daily Focus List' : 'Pin to Daily Focus List'
-                      }
+                {/* Layer 2: Stylish ultra-transparent editorial letterpress print of the word itself */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none select-none absolute inset-0 overflow-hidden flex items-end justify-end pr-2 pb-1.5"
+                >
+                  <div
+                    className={`-rotate-[7deg] translate-y-1 flex flex-col items-end transition-all duration-200 group-hover:scale-[1.03] ${getCardWordPrintTintClass(entry.tier)}`}
+                  >
+                    <span
+                      className={`font-serif italic font-bold tracking-[-0.03em] leading-none whitespace-nowrap ${getCardWordPrintSizeClass(entry.word)}`}
                     >
-                      <button
-                        type="button"
-                        aria-label={isStarred ? `Remove ${entry.word} from daily focus` : `Star ${entry.word} for daily list`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          asmrAudio.playWoodTap(4);
-                          void toggleFocusWord(activeChild.id, entry.id);
-                        }}
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
-                          isStarred
-                            ? 'bg-[#E09114] text-white'
-                            : 'bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#E09114]'
-                        }`}
-                      >
-                        <Star className="w-3.5 h-3.5" fill={isStarred ? 'currentColor' : 'none'} />
-                      </button>
-                    </Tooltip>
+                      {entry.word}
+                    </span>
+                    <span className="mt-1 h-[1.5px] w-16 bg-current opacity-55 rounded-full" />
                   </div>
                 </div>
 
-                <p className="text-xs text-[#516354] dark:text-[#A9BBA8] line-clamp-2 leading-relaxed">
-                  {entry.definition || (
-                    <span className="italic">
-                      Tap word to view clues, add a sentence, or edit details.
-                    </span>
-                  )}
-                </p>
+                {/* Foreground Crisp Card Content */}
+                <div className="relative z-10 flex flex-col justify-between gap-3 h-full">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
+                        {entry.word}
+                      </div>
+                      <div className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8]">
+                        {entry.contentSource === 'official' && !entry.pronunciation
+                          ? (OFFICIAL_LIST_INFO?.year ? `Official ${OFFICIAL_LIST_INFO.year} list` : 'Official list')
+                          : [entry.pronunciation && `/${entry.pronunciation}/`, entry.syllables].filter(Boolean).join(' · ')}
+                        {entry.alternateSpellings?.length ? ` · also ${entry.alternateSpellings.join(', ')}` : ''}
+                      </div>
+                    </div>
 
-                <div className="flex items-center justify-between gap-2 text-[11px] text-[#516354] dark:text-[#A9BBA8] pt-2 border-t border-[#EDF3E7] dark:border-[#24362A]">
-                  <span className="truncate">
-                    {[meta.shortLabel, `List #${entry.listNumber}`, entry.origin, isEdited ? 'Edited' : '']
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                  <span className="font-semibold text-[#2A7D4F] dark:text-[#4ADE80] shrink-0">
-                    {wp?.status === 'mastered' ? 'Mastered' : wp?.status === 'practicing' ? 'Practicing' : `+${meta.basePoints} pts`}
-                  </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Tooltip content="Hear pronunciation">
+                        <button
+                          type="button"
+                          aria-label={`Pronounce ${entry.word}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void speakWord(entry.word, { audioUrl: entry.audioUrl });
+                          }}
+                          className="w-8 h-8 rounded-lg bg-[#FEF5DF]/95 dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] flex items-center justify-center cursor-pointer"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Edit definition, sentence, or word history">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${entry.word} card`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            asmrAudio.playWoodTap(2);
+                            setSelectedCard({ wordId: entry.id, startInEditMode: true });
+                          }}
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                            isEdited
+                              ? 'bg-[#E8F5EC] dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80]'
+                              : 'bg-[#F2F6EC]/95 dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#2A7D4F] dark:hover:text-[#4ADE80]'
+                          }`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </Tooltip>
+                      <Tooltip
+                        content={
+                          isStarred ? 'Remove from Daily Focus List' : 'Pin to Daily Focus List'
+                        }
+                      >
+                        <button
+                          type="button"
+                          aria-label={isStarred ? `Remove ${entry.word} from daily focus` : `Star ${entry.word} for daily list`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            asmrAudio.playWoodTap(4);
+                            void toggleFocusWord(activeChild.id, entry.id);
+                          }}
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                            isStarred
+                              ? 'bg-[#E09114] text-white'
+                              : 'bg-[#F2F6EC]/95 dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#E09114]'
+                          }`}
+                        >
+                          <Star className="w-3.5 h-3.5" fill={isStarred ? 'currentColor' : 'none'} />
+                        </button>
+                      </Tooltip>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-[#3F5142] dark:text-[#B8C9B7] line-clamp-2 leading-relaxed">
+                    {entry.definition || (
+                      <span className="italic text-[#516354] dark:text-[#A9BBA8]">
+                        Tap word to view clues, add a sentence, or edit details.
+                      </span>
+                    )}
+                  </p>
+
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[#516354] dark:text-[#A9BBA8] pt-2 border-t border-[#EDF3E7]/90 dark:border-[#24362A]">
+                    <span className="truncate">
+                      {[meta.shortLabel, `List #${entry.listNumber}`, entry.origin, isEdited ? 'Edited' : '']
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    <span className="font-semibold text-[#2A7D4F] dark:text-[#4ADE80] shrink-0">
+                      {wp?.status === 'mastered' ? 'Mastered' : wp?.status === 'practicing' ? 'Practicing' : `+${meta.basePoints} pts`}
+                    </span>
+                  </div>
                 </div>
               </div>
             );

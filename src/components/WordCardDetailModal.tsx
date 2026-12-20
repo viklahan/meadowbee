@@ -9,6 +9,7 @@ import { asmrAudio } from '../utils/asmrAudio';
 import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { Tooltip } from './Tooltip';
+import wordbankCardBotanicalImg from '../assets/images/wordbank_card_botanical_1797802871436.jpg';
 
 interface WordEditDraft {
   partOfSpeech: string;
@@ -74,6 +75,7 @@ export const WordCardDetailModal: React.FC<WordCardDetailModalProps> = ({
   );
   const [savingEdit, setSavingEdit] = useState(false);
   const [editFeedback, setEditFeedback] = useState<string | null>(null);
+  const [headerBgFailed, setHeaderBgFailed] = useState(false);
 
   useEffect(() => {
     if (startInEditMode && entry) {
@@ -163,43 +165,69 @@ export const WordCardDetailModal: React.FC<WordCardDetailModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-xl max-h-[90vh] overflow-y-auto"
+        className="relative bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl max-w-2xl w-full shadow-xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-0.5">
-              {tierMeta.label} · List #{entry.listNumber} · +{tierMeta.basePoints} pts
-              {isEdited ? ' · Edited for your family' : ''}
-            </div>
-            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] break-words">
-              {entry.word}
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {!isEditing && (
-              <Tooltip content="Edit definition, sentence, word history, or pronunciation">
-                <button
-                  type="button"
-                  onClick={handleStartEdit}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>Edit Card</span>
-                </button>
-              </Tooltip>
-            )}
-            <button
-              type="button"
-              aria-label="Close word details"
-              onClick={onClose}
-              className="w-10 h-10 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center cursor-pointer"
+        {/* Soft botanical & transparent word-print header band */}
+        <div className="relative overflow-hidden rounded-t-3xl px-5 pt-5 pb-4 sm:px-7 sm:pt-7 sm:pb-5 border-b border-[#EDF3E7] dark:border-[#24362A]">
+          {!headerBgFailed && (
+            <img
+              src={wordbankCardBotanicalImg}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              onError={() => setHeaderBgFailed(true)}
+              className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.38] dark:opacity-[0.07]"
+            />
+          )}
+          {!isEditing && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute inset-0 overflow-hidden flex items-center justify-end pr-6"
             >
-              <X className="w-5 h-5" />
-            </button>
+              <span className="-rotate-[6deg] font-serif italic font-bold tracking-[-0.03em] leading-none whitespace-nowrap text-[3.5rem] sm:text-[4.5rem] text-[#2A7D4F]/[0.065] dark:text-[#6EE7B7]/[0.06]">
+                {entry.word}
+              </span>
+            </div>
+          )}
+
+          <div className="relative z-10 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-0.5">
+                {tierMeta.label} · List #{entry.listNumber} · +{tierMeta.basePoints} pts
+                {isEdited ? ' · Edited for your family' : ''}
+              </div>
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] break-words">
+                {entry.word}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {!isEditing && (
+                <Tooltip content="Edit definition, sentence, word history, or pronunciation">
+                  <button
+                    type="button"
+                    onClick={handleStartEdit}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit Card</span>
+                  </button>
+                </Tooltip>
+              )}
+              <button
+                type="button"
+                aria-label="Close word details"
+                onClick={onClose}
+                className="w-10 h-10 rounded-xl bg-[#F2F6EC]/95 dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8] hover:text-[#1C2B1E] dark:hover:text-[#F2F7F0] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
+
+        <div className="p-5 sm:p-7 pt-4 sm:pt-5">
 
         {editFeedback && (
           <div
@@ -443,6 +471,7 @@ export const WordCardDetailModal: React.FC<WordCardDetailModalProps> = ({
             </div>
           </>
         )}
+        </div>
       </div>
     </div>
   );

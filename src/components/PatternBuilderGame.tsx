@@ -17,6 +17,7 @@ import {
 import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
+import { drawFreshRandomWords } from '../utils/wordShuffle';
 
 interface PatternBuilderGameProps {
   /** Optional pre-selected deck (e.g. from Daily Meadow or Parent Hub drill). */
@@ -26,22 +27,13 @@ interface PatternBuilderGameProps {
   onSwitchMode?: (mode: 'flashcards' | 'scramble' | 'voice_bee') => void;
 }
 
-function shuffleWords(arr: WordEntry[]): WordEntry[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
 export const PatternBuilderGame: React.FC<PatternBuilderGameProps> = ({
   words: suppliedWords,
   initialPattern = 'all',
   onBack,
   onSwitchMode,
 }) => {
-  const { activeChild, recordWordAttempt, recordPracticeSession } = useFamily();
+  const { activeChild, progressMap, recordWordAttempt, recordPracticeSession } = useFamily();
   const { version: wordBankVersion } = useWordBank();
 
   const [selectedPattern, setSelectedPattern] = useState<PatternFamilyId | 'all'>(initialPattern);
@@ -82,8 +74,12 @@ export const PatternBuilderGame: React.FC<PatternBuilderGameProps> = ({
             : classifyWordPatterns(w).includes(selectedPattern)
         );
 
-    return shuffleWords(pool).slice(0, 10);
-  }, [activeChild?.activeTier, roundNonce, selectedPattern, suppliedWords, wordBankVersion]);
+    return drawFreshRandomWords(pool, 10, {
+      poolKey: `pattern:${activeChild?.id || 'default'}:${activeTier}:${selectedPattern}`,
+      progressMap,
+      preferUnmastered: true,
+    });
+  }, [activeChild?.activeTier, activeChild?.id, progressMap, roundNonce, selectedPattern, suppliedWords, wordBankVersion]);
 
   const current = deck[index];
 

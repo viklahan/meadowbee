@@ -21,9 +21,15 @@ import gameFlashcardsImg from '../assets/images/game_flashcards_1797799288185.jp
 import gamePatternBuilderImg from '../assets/images/game_pattern_builder_1797799287321.jpg';
 import gameMockBeeStageImg from '../assets/images/game_mock_bee_stage_1797799287703.jpg';
 import gameFamilyBeeNightImg from '../assets/images/game_family_bee_night_1797799288179.jpg';
+import { drawFreshRandomWords, shuffleWords } from '../utils/wordShuffle';
 
 interface MiniGamesHubViewProps {
-  onLaunchGame: (mode: PracticeMode, words: WordEntry[]) => void;
+  onLaunchGame: (
+    mode: PracticeMode,
+    words: WordEntry[],
+    returnTo?: 'daily' | 'review',
+    redrawDeck?: () => WordEntry[]
+  ) => void;
   onLaunchPatternBuilder: (words?: WordEntry[]) => void;
   onLaunchMockBee: () => void;
   onLaunchFamilyBee: () => void;
@@ -82,36 +88,40 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
     return buildMiniRounds(selectedSchoolListEntries, progressMap, MINI_ROUND_SIZE);
   }, [progressMap, selectedSchoolListEntries]);
 
-  const selectedWords = useMemo(() => {
-    if (deckSource === 'daily') return dailyWords;
+  /**
+   * Builds a freshly randomized deck at launch time (and on every Play Again click),
+   * never serving the same alphabetical slice twice in a row.
+   */
+  const drawDeckForCurrentSource = (): WordEntry[] => {
+    if (deckSource === 'daily') {
+      return shuffleWords(dailyWords);
+    }
     if (deckSource === 'honeycomb') {
       const pool = redRevisionItems.length > 0 ? redRevisionItems : revisionItems;
-      return pool.length > 0 ? pool.slice(0, 12).map((d) => d.entry) : dailyWords;
+      const entries = pool.length > 0 ? pool.map((d) => d.entry) : dailyWords;
+      return drawFreshRandomWords(entries, Math.min(12, entries.length), {
+        poolKey: `minigame:honeycomb:${activeChild.id}`,
+        progressMap,
+        preferUnmastered: false,
+      });
     }
     if (selectedSchoolListEntries) {
       if (selectedSchoolMiniRounds.length > 0) {
         const activeRound =
           selectedSchoolMiniRounds.find((r) => r.id === selectedMiniRoundId) ||
           selectedSchoolMiniRounds[0];
-        return activeRound.entries;
+        return shuffleWords(activeRound.entries);
       }
-      return selectedSchoolListEntries;
+      return shuffleWords(selectedSchoolListEntries);
     }
     const tierKey = deckSource as BeeTier;
     const pool = WORD_BANK_BY_TIER[tierKey] || WORD_BANK_BY_TIER.one_bee;
-    const unmastered = pool.filter((w) => progressMap[w.id]?.status !== 'mastered');
-    const source = unmastered.length >= 8 ? unmastered : pool;
-    return source.slice(0, 8);
-  }, [
-    dailyWords,
-    deckSource,
-    progressMap,
-    redRevisionItems,
-    revisionItems,
-    selectedMiniRoundId,
-    selectedSchoolListEntries,
-    selectedSchoolMiniRounds,
-  ]);
+    return drawFreshRandomWords(pool, 8, {
+      poolKey: `minigame:${activeChild.id}:${tierKey}`,
+      progressMap,
+      preferUnmastered: true,
+    });
+  };
 
   const activeTierMeta =
     TIER_META[
@@ -242,7 +252,9 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
             progressMap={progressMap}
             selectedRoundId={selectedMiniRoundId}
             onSelectRound={(roundId) => setSelectedMiniRoundId(roundId)}
-            onLaunch={(mode, words) => onLaunchGame(mode, words)}
+            onLaunch={(mode, words) =>
+              onLaunchGame(mode, shuffleWords(words), 'daily', () => shuffleWords(words))
+            }
           />
         </div>
       )}
@@ -329,7 +341,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
                 type="button"
                 onClick={() => {
                   asmrAudio.playHoneyPlop();
-                  onLaunchGame(g.mode, selectedWords);
+                  onLaunchGame(g.mode, drawDeckForCurrentSource(), 'daily', drawDeckForCurrentSource);
                 }}
                 className="w-full py-3.5 px-5 rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] font-display font-bold text-sm hover:bg-[#2A7D4F] dark:hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap"
               >
@@ -386,7 +398,13 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
               type="button"
               onClick={() => {
                 asmrAudio.playHoneyPlop();
-                onLaunchPatternBuilder(selectedWords);
+                // For tier selections, pass undefined so PatternBuilder draws fresh from the full tier pool
+                // across all 7 orthographic pattern families; for daily/school/honeycomb, pass the freshly shuffled set.
+                const wordsForPattern =
+                  deckSource === 'one_bee' || deckSource === 'two_bee' || deckSource === 'three_bee'
+                    ? WORD_BANK_BY_TIER[deckSource]
+                    : drawDeckForCurrentSource();
+                onLaunchPatternBuilder(wordsForPattern);
               }}
               className="w-full py-3.5 px-5 rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] font-display font-bold text-sm hover:bg-[#2A7D4F] dark:hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap"
             >

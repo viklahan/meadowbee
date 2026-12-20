@@ -9,6 +9,7 @@ import { asmrAudio } from '../utils/asmrAudio';
 import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { Tooltip } from './Tooltip';
+import { drawFreshRandomWords } from '../utils/wordShuffle';
 import wordbankCardBotanicalImg from '../assets/images/wordbank_card_botanical_1797802871436.jpg';
 
 interface WordEditDraft {
@@ -152,7 +153,10 @@ export const WordCardDetailModal: React.FC<WordCardDetailModalProps> = ({
 
   const buildPracticeBatch = () => {
     const pool = practiceNeighbors && practiceNeighbors.length > 0 ? practiceNeighbors : WORD_BANK;
-    const neighbors = pool.filter((w) => w.tier === entry.tier && w.id !== entry.id).slice(0, 4);
+    const candidates = pool.filter((w) => w.tier === entry.tier && w.id !== entry.id);
+    const neighbors = drawFreshRandomWords(candidates, 4, {
+      poolKey: `wordcard_neighbors:${entry.tier}`,
+    });
     return [entry, ...neighbors];
   };
 

@@ -13,6 +13,7 @@ import {
   Play,
   Printer,
   Puzzle,
+  Shuffle,
   Sparkles,
   Star,
   Trash2,
@@ -94,10 +95,12 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
     setMobileOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const [dailyShuffleNonce, setDailyShuffleNonce] = useState(0);
+
   const { version: wordBankVersion } = useWordBank();
   const dailyWords = useMemo(
-    () => buildDailyWordList(activeChild, progressMap),
-    [activeChild, progressMap, wordBankVersion]
+    () => buildDailyWordList(activeChild, progressMap, Date.now(), dailyShuffleNonce),
+    [activeChild, progressMap, wordBankVersion, dailyShuffleNonce]
   );
 
   const assignedSchoolLists = useMemo(
@@ -779,10 +782,23 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               Tap any word to hear pronunciation, read the history of the word, and see it in a sentence.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-              Showing {dailyWords.length} personalized {activeTierMeta.label} words
+              Showing {dailyWords.length} randomized {activeTierMeta.label} words
             </span>
+            <Tooltip content="Deal a fresh random mix of unseen words for today's list">
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playPaperFlip();
+                  setDailyShuffleNonce((n) => n + 1);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:bg-[#FCEBBF] dark:hover:bg-[#3F3119] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                <span>New Random Mix</span>
+              </button>
+            </Tooltip>
             <Tooltip content="Open printable Study Sheet or blank-line Quiz Sheet for offline practice">
               <button
                 type="button"
@@ -794,7 +810,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                     words: dailyWords,
                   });
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[36px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D] cursor-pointer whitespace-nowrap"
               >
                 <Printer className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 <span>Print Sheet</span>

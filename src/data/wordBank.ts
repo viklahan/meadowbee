@@ -5,6 +5,7 @@ import { buildRawTierLists } from './lexiconRaw';
 import { enrichWordEntry } from './wordEnricher';
 import { spellingKey } from '../utils/spelling';
 import { isWordDueForReview } from '../utils/spacedRepetition';
+import { seededShuffle } from '../utils/wordShuffle';
 
 const featuredMap = new Map<string, CuratedWordSeed>();
 const featuredOne: string[] = [];
@@ -284,20 +285,24 @@ export function getWordBankCoverageStats(): WordBankCoverageStats {
 }
 
 /**
- * Deterministically builds a child's personalized Daily Word List:
+ * Builds a child's personalized Daily Word List:
  * 1. Parent-assigned focus words (highest priority)
  * 1b. Words already completed today (so the daily checklist stays stable)
  * 2. Spaced-repetition words due for review today (overdue / missed first, active tier first)
- * 3. Fresh unseen words from the child's active Bee tier
+ * 3. Fresh unseen words randomly shuffled across the child's active Bee tier (keyed by
+ *    child + date + tier + optional shuffleNonce so words never march alphabetically A-Z)
  */
 export function buildDailyWordList(
   child: ChildProfile,
   progressMap: Record<string, WordProgress>,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  shuffleNonce: number = 0
 ): WordEntry[] {
   const goal = child.dailyGoal;
   const chosen: WordEntry[] = [];
   const chosenIds = new Set<string>();
+  const d = new Date(nowMs);
+  const dateSeed = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   const pushIfNew = (entry: WordEntry | undefined) => {
     if (!entry || chosenIds.has(entry.id) || chosen.length >= goal) return;
@@ -340,9 +345,13 @@ export function buildDailyWordList(
     pushIfNew(byId.get(p.wordId));
   }
 
-  // 3. Fresh unseen words from the child's active Bee tier
+  // 3. Fresh unseen words drawn randomly across the entire active Bee tier (never A->Z!)
   const tierWords = WORD_BANK_BY_TIER[child.activeTier];
-  for (const entry of tierWords) {
+  const randomizedTierWords = seededShuffle(
+    tierWords,
+    `${child.id}:${dateSeed}:${child.activeTier}:${shuffleNonce}`
+  );
+  for (const entry of randomizedTierWords) {
     if (chosen.length >= goal) break;
     const prog = progressMap[entry.id];
     if (!prog || prog.status !== 'mastered') {
@@ -351,7 +360,7 @@ export function buildDailyWordList(
   }
 
   // 4. Fallback if child mastered everything in tier
-  for (const entry of tierWords) {
+  for (const entry of randomizedTierWords) {
     if (chosen.length >= goal) break;
     pushIfNew(entry);
   }

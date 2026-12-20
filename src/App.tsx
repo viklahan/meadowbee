@@ -36,6 +36,7 @@ import { FamilyProvider, useFamily } from './context/FamilyContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { buildDailyWordList, WORD_LIST_SUMMARY } from './data/wordBank';
 import { getNextStageInTier, getStageWords } from './data/stagesAndGifts';
+import { shuffleRevisionWords, shuffleWords } from './utils/wordShuffle';
 import { asmrAudio } from './utils/asmrAudio';
 import { DailyMeadowView } from './components/DailyMeadowView';
 import { MeadowMapView } from './components/MeadowMapView';
@@ -131,6 +132,7 @@ const MeadowBeeShell: React.FC = () => {
   const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [speechPrefs, setSpeechPrefs] = useState(() => getSpeechPreferences());
   const badgeKeepSpellingBtnRef = useRef<HTMLButtonElement | null>(null);
+  const deckRedrawRef = useRef<(() => WordEntry[]) | null>(null);
 
   useEffect(() => subscribeSpeechPreferences(() => setSpeechPrefs(getSpeechPreferences())), []);
 
@@ -214,6 +216,8 @@ const MeadowBeeShell: React.FC = () => {
     rightCount: number;
   }) => {
     if (params.orderedWords.length === 0) return;
+    deckRedrawRef.current = null;
+    const round1Words = shuffleRevisionWords(params.orderedWords, params.wrongWordIds);
     setActiveStage(null);
     setShowHoneycombReview(false);
     setReturnAfterGame('review');
@@ -228,7 +232,7 @@ const MeadowBeeShell: React.FC = () => {
       completedRounds: [],
       flippedRedWordIds: [],
     });
-    setActiveGameWords(params.orderedWords);
+    setActiveGameWords(round1Words);
     setActiveGameMode(REVISION_ROUND_ORDER[0]);
     setGameRunKey((k) => k + 1);
     setActiveTab('games');
@@ -275,12 +279,13 @@ const MeadowBeeShell: React.FC = () => {
     if (nextIdx >= revisionRun.rounds.length) return;
     asmrAudio.playHoneyPlop();
     const nextMode = revisionRun.rounds[nextIdx];
+    const nextRoundWords = shuffleRevisionWords(revisionRun.words, revisionRun.wrongWordIds);
     setRevisionRun({
       ...revisionRun,
       currentRoundIndex: nextIdx,
       phase: 'playing',
     });
-    setActiveGameWords(revisionRun.words);
+    setActiveGameWords(nextRoundWords);
     setActiveGameMode(nextMode);
     setGameRunKey((k) => k + 1);
   };
@@ -288,20 +293,25 @@ const MeadowBeeShell: React.FC = () => {
   const handleStartGame = (
     mode: PracticeMode,
     customWords?: WordEntry[],
-    returnTo: 'daily' | 'review' = 'daily'
+    returnTo: 'daily' | 'review' = 'daily',
+    redrawDeck?: () => WordEntry[]
   ) => {
+    deckRedrawRef.current = redrawDeck ?? null;
+    const baseWords = customWords && customWords.length > 0 ? customWords : defaultDailyWords;
+    const randomizedWords = shuffleWords(baseWords);
     setActiveStage(null);
     setRevisionRun(null);
     setActiveSpecialMode(null);
     setShowHoneycombReview(false);
     setReturnAfterGame(returnTo);
-    setActiveGameWords(customWords && customWords.length > 0 ? customWords : defaultDailyWords);
+    setActiveGameWords(randomizedWords);
     setActiveGameMode(mode);
     setGameRunKey((k) => k + 1);
     setActiveTab('games');
   };
 
   const handleLaunchPatternBuilder = (words?: WordEntry[]) => {
+    deckRedrawRef.current = null;
     setActiveStage(null);
     setRevisionRun(null);
     setActiveGameMode(null);
@@ -333,13 +343,14 @@ const MeadowBeeShell: React.FC = () => {
   };
 
   const handleStartStage = (stage: StageDefinition, mode: PracticeMode, words: WordEntry[]) => {
+    deckRedrawRef.current = null;
     setSelectedMapTier(stage.tier);
     setActiveStage(stage);
     setRevisionRun(null);
     setActiveSpecialMode(null);
     setShowHoneycombReview(false);
     setReturnAfterGame('map');
-    setActiveGameWords(words);
+    setActiveGameWords(shuffleWords(words));
     setActiveGameMode(mode);
     setGameRunKey((k) => k + 1);
     setActiveTab('map');
@@ -359,7 +370,7 @@ const MeadowBeeShell: React.FC = () => {
     const nextWords = getStageWords(nextStage, { progressMap });
     const nextMode: PracticeMode = nextStage.isBoss ? 'voice_bee' : activeGameMode || 'scramble';
     setActiveStage(nextStage);
-    setActiveGameWords(nextWords);
+    setActiveGameWords(shuffleWords(nextWords));
     setActiveGameMode(nextMode);
     setGameRunKey((k) => k + 1);
   };
@@ -367,6 +378,7 @@ const MeadowBeeShell: React.FC = () => {
   const handleExitGame = () => {
     const returnTab: NavTab = activeStage ? 'map' : activeSpecialMode ? 'games' : 'daily';
     const wasRevision = Boolean(revisionRun);
+    deckRedrawRef.current = null;
     setActiveGameMode(null);
     setActiveSpecialMode(null);
     setActiveStage(null);
@@ -382,10 +394,26 @@ const MeadowBeeShell: React.FC = () => {
     setRevisionRun(null);
     setActiveSpecialMode(null);
     setActiveGameMode(mode);
-    setGameRunKey((k) => k + 1);
-    if (!activeGameWords.length) {
-      setActiveGameWords(defaultDailyWords);
+    if (activeStage) {
+      setActiveGameWords(shuffleWords(getStageWords(activeStage, { progressMap })));
+    } else if (deckRedrawRef.current) {
+      setActiveGameWords(shuffleWords(deckRedrawRef.current()));
+    } else {
+      setActiveGameWords((prev) => shuffleWords(prev.length ? prev : defaultDailyWords));
     }
+    setGameRunKey((k) => k + 1);
+  };
+
+  const handlePlayAgainActiveGame = () => {
+    asmrAudio.playHoneyPlop();
+    if (activeStage) {
+      setActiveGameWords(shuffleWords(getStageWords(activeStage, { progressMap })));
+    } else if (deckRedrawRef.current) {
+      setActiveGameWords(shuffleWords(deckRedrawRef.current()));
+    } else {
+      setActiveGameWords((prev) => shuffleWords(prev.length ? prev : defaultDailyWords));
+    }
+    setGameRunKey((k) => k + 1);
   };
 
   const activeRevisionContext: ActiveRevisionContext | null =
@@ -523,6 +551,7 @@ const MeadowBeeShell: React.FC = () => {
             onBack={handleExitGame}
             onSwitchMode={handleSwitchActiveGame}
             onNextStage={hasNextStage ? handleNextStage : undefined}
+            onPlayAgain={handlePlayAgainActiveGame}
           />
         )}
 
@@ -535,6 +564,7 @@ const MeadowBeeShell: React.FC = () => {
             onBack={handleExitGame}
             onSwitchMode={handleSwitchActiveGame}
             onNextStage={hasNextStage ? handleNextStage : undefined}
+            onPlayAgain={handlePlayAgainActiveGame}
           />
         )}
 
@@ -547,6 +577,7 @@ const MeadowBeeShell: React.FC = () => {
             onBack={handleExitGame}
             onSwitchMode={handleSwitchActiveGame}
             onNextStage={hasNextStage ? handleNextStage : undefined}
+            onPlayAgain={handlePlayAgainActiveGame}
           />
         )}
 

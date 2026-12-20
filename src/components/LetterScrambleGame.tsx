@@ -54,6 +54,7 @@ interface LetterScrambleGameProps {
   onBack: () => void;
   onSwitchMode: (mode: 'voice_bee' | 'flashcards') => void;
   onNextStage?: () => void;
+  onPlayAgain?: () => void;
 }
 
 export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
@@ -63,6 +64,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   onBack,
   onSwitchMode,
   onNextStage,
+  onPlayAgain,
 }) => {
   const { recordWordAttempt, recordPracticeSession, recordStageCompletion, recentBadgeUnlock } = useFamily();
   const [index, setIndex] = useState(0);
@@ -337,6 +339,10 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
   };
 
   const handleRestart = () => {
+    if (onPlayAgain) {
+      onPlayAgain();
+      return;
+    }
     asmrAudio.playHoneyPlop();
     startedAtRef.current = Date.now();
     setIndex(0);

@@ -41,6 +41,7 @@ interface FlashcardsGameProps {
   onBack: () => void;
   onSwitchMode: (mode: 'scramble' | 'voice_bee') => void;
   onNextStage?: () => void;
+  onPlayAgain?: () => void;
 }
 
 export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
@@ -50,6 +51,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   onBack,
   onSwitchMode,
   onNextStage,
+  onPlayAgain,
 }) => {
   const { recordWordAttempt, recordPracticeSession, recordStageCompletion, recentBadgeUnlock } = useFamily();
   const [index, setIndex] = useState(0);
@@ -331,6 +333,10 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   };
 
   const handleRestart = () => {
+    if (onPlayAgain) {
+      onPlayAgain();
+      return;
+    }
     asmrAudio.playHoneyPlop();
     startedAtRef.current = Date.now();
     setIndex(0);

@@ -43,6 +43,7 @@ import { MemoryTrickCard } from './MemoryTrickCard';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
 import { getCustomListEntries } from '../utils/memoryTricks';
+import { drawFreshRandomWords, shuffleWords } from '../utils/wordShuffle';
 
 type MockFormat = 'survival' | 'ten_word';
 type StrikeRule = 'three_hearts' | 'one_strike';
@@ -92,15 +93,6 @@ function saveMockBest(childId: string, next: MockBestRecord): void {
   }
 }
 
-function shufflePool<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
-
 function buildMockDeck(
   source: WordSource,
   format: MockFormat,
@@ -108,24 +100,35 @@ function buildMockDeck(
 ): WordEntry[] {
   if (source.startsWith('list:')) {
     const listWords = customEntriesMap.get(source.slice(5)) || [];
-    const shuffled = shufflePool(listWords);
+    const shuffled = shuffleWords(listWords);
     return format === 'ten_word' ? shuffled.slice(0, Math.min(10, shuffled.length)) : shuffled;
   }
 
   if (source === 'one_bee' || source === 'two_bee' || source === 'three_bee') {
-    const pool = shufflePool(WORD_BANK.filter((w) => w.tier === source));
-    return format === 'ten_word' ? pool.slice(0, 10) : pool.slice(0, 40);
+    const tierPool = WORD_BANK.filter((w) => w.tier === source);
+    return drawFreshRandomWords(tierPool, format === 'ten_word' ? 10 : 40, {
+      poolKey: `mock_bee:${source}`,
+      preferUnmastered: false,
+    });
   }
 
   // Escalating Official Competition Tiers: Rounds 1-3 One Bee, 4-7 Two Bee, 8+ Three Bee
-  const one = shufflePool(WORD_BANK.filter((w) => w.tier === 'one_bee'));
-  const two = shufflePool(WORD_BANK.filter((w) => w.tier === 'two_bee'));
-  const three = shufflePool(WORD_BANK.filter((w) => w.tier === 'three_bee'));
+  const onePool = WORD_BANK.filter((w) => w.tier === 'one_bee');
+  const twoPool = WORD_BANK.filter((w) => w.tier === 'two_bee');
+  const threePool = WORD_BANK.filter((w) => w.tier === 'three_bee');
 
   if (format === 'ten_word') {
-    return [...one.slice(0, 3), ...two.slice(0, 4), ...three.slice(0, 3)];
+    return [
+      ...drawFreshRandomWords(onePool, 3, { poolKey: 'mock_bee:esc:one_bee', preferUnmastered: false }),
+      ...drawFreshRandomWords(twoPool, 4, { poolKey: 'mock_bee:esc:two_bee', preferUnmastered: false }),
+      ...drawFreshRandomWords(threePool, 3, { poolKey: 'mock_bee:esc:three_bee', preferUnmastered: false }),
+    ];
   }
-  return [...one.slice(0, 4), ...two.slice(0, 6), ...three.slice(0, 30)];
+  return [
+    ...drawFreshRandomWords(onePool, 4, { poolKey: 'mock_bee:esc:one_bee', preferUnmastered: false }),
+    ...drawFreshRandomWords(twoPool, 6, { poolKey: 'mock_bee:esc:two_bee', preferUnmastered: false }),
+    ...drawFreshRandomWords(threePool, 30, { poolKey: 'mock_bee:esc:three_bee', preferUnmastered: false }),
+  ];
 }
 
 interface MockBeeStageProps {

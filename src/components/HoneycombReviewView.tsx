@@ -28,6 +28,7 @@ import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { PrintSheetModal } from './PrintSheetModal';
 import { WordCardDetailModal } from './WordCardDetailModal';
 import { WordCardBackdrop } from './WordCardBackdrop';
+import { SoftCardBackdrop } from './SoftCardBackdrop';
 import { HelpTip, Tooltip } from './Tooltip';
 
 interface HoneycombReviewViewProps {
@@ -106,8 +107,9 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Top Navigation & Header Banner */}
-      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-3 max-w-2xl">
+      <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <SoftCardBackdrop variant="botanical" intensity="subtle" />
+        <div className="relative z-10 space-y-3 max-w-2xl">
           <button
             type="button"
             onClick={onBack}
@@ -141,10 +143,11 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-4 shrink-0 self-start lg:self-center">
-          <div className="bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] rounded-2xl px-4 py-3 text-left">
-            <div className="text-[11px] font-semibold text-[#8A5A0A] dark:text-[#FDE68A]">Red → Green Comeback</div>
-            <div className="font-mono text-xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
+        <div className="relative z-10 flex items-center gap-4 shrink-0 self-start lg:self-center">
+          <div className="relative overflow-hidden bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C] rounded-2xl px-4 py-3 text-left">
+            <SoftCardBackdrop variant="honey" intensity="vivid" />
+            <div className="relative z-10 text-[11px] font-semibold text-[#8A5A0A] dark:text-[#FDE68A]">Red → Green Comeback</div>
+            <div className="relative z-10 font-mono text-xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
               +{COMEBACK_MASTERY_BONUS} pts / word
             </div>
           </div>
@@ -167,49 +170,59 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
 
       {/* 3 Glanceable Kid Answer Status Metrics */}
       <section className="grid grid-cols-3 gap-3 sm:gap-4">
-        <div className="bg-white dark:bg-[#18251C] border border-[#F2C3B7] dark:border-[#66332B] rounded-2xl p-4">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#A63A24] dark:text-[#FCA5A5]">
-            <Flame className="w-3.5 h-3.5 text-[#D95B43] dark:text-[#F27E66]" />
-            <span>Red · Wrong</span>
+        <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#F2C3B7] dark:border-[#66332B] rounded-2xl p-4">
+          <SoftCardBackdrop variant="sunbeam" intensity="vivid" />
+          <div className="relative z-10">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#A63A24] dark:text-[#FCA5A5]">
+              <Flame className="w-3.5 h-3.5 text-[#D95B43] dark:text-[#F27E66]" />
+              <span>Red · Wrong</span>
+            </div>
+            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A63A24] dark:text-[#FCA5A5] tabular-nums mt-1">
+              {counts.red}
+            </div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-0.5">Revised first in Start Revision</div>
           </div>
-          <div className="font-mono text-2xl sm:text-3xl font-bold text-[#A63A24] dark:text-[#FCA5A5] tabular-nums mt-1">
-            {counts.red}
-          </div>
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-0.5">Revised first in Start Revision</div>
         </div>
 
-        <div className="bg-white dark:bg-[#18251C] border border-[#C6E5D0] dark:border-[#28543C] rounded-2xl p-4">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
-            <span>Green · Right</span>
+        <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#C6E5D0] dark:border-[#28543C] rounded-2xl p-4">
+          <SoftCardBackdrop variant="bouquet" intensity="vivid" />
+          <div className="relative z-10">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+              <span>Green · Right</span>
+            </div>
+            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums mt-1">
+              {counts.green}
+            </div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-0.5">Confirmed after Red words</div>
           </div>
-          <div className="font-mono text-2xl sm:text-3xl font-bold text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums mt-1">
-            {counts.green}
-          </div>
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-0.5">Confirmed after Red words</div>
         </div>
 
-        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
-            <RotateCw className="w-3.5 h-3.5 text-[#E09114]" />
-            <span>Due Today</span>
-          </div>
-          <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
-            {counts.dueToday}
-          </div>
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-0.5">
-            Of {counts.total} total answered
+        <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
+          <SoftCardBackdrop variant="honey" intensity="vivid" />
+          <div className="relative z-10">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+              <RotateCw className="w-3.5 h-3.5 text-[#E09114]" />
+              <span>Due Today</span>
+            </div>
+            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-1">
+              {counts.dueToday}
+            </div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] mt-0.5">
+              Of {counts.total} total answered
+            </div>
           </div>
         </div>
       </section>
 
       {revisionItems.length === 0 ? (
         /* Cheerful Empty State */
-        <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-8 sm:p-10 text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-[#2A7D4F] dark:text-[#4ADE80] flex items-center justify-center mx-auto">
+        <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-8 sm:p-10 text-center space-y-4">
+          <SoftCardBackdrop variant="bouquet" intensity="medium" />
+          <div className="relative z-10 w-14 h-14 rounded-2xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-[#2A7D4F] dark:text-[#4ADE80] flex items-center justify-center mx-auto">
             <Sparkles className="w-7 h-7" />
           </div>
-          <div className="space-y-1.5 max-w-md mx-auto">
+          <div className="relative z-10 space-y-1.5 max-w-md mx-auto">
             <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0]">
               No Answers Logged Yet!
             </h2>
@@ -220,7 +233,7 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-2xl bg-[#E09114] text-white font-display font-bold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer"
+            className="relative z-10 inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-2xl bg-[#E09114] text-white font-display font-bold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer"
           >
             <span>Practice Today’s Words</span>
           </button>
@@ -228,8 +241,9 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
       ) : (
         <>
           {/* Guided 3-Bee-Round "Start Revision" Banner */}
-          <section className="bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border-2 border-[#E09114] rounded-3xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-            <div className="space-y-2 max-w-2xl">
+          <section className="relative overflow-hidden bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border-2 border-[#E09114] rounded-3xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <SoftCardBackdrop variant="honey" intensity="medium" />
+            <div className="relative z-10 space-y-2 max-w-2xl">
               <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#8A5A0A] dark:text-[#FDE68A]">
                 <RotateCw className="w-4 h-4 text-[#E09114]" />
                 <span>3-Round Guided Revision · Wrong First, Then Right</span>
@@ -285,7 +299,7 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
             <button
               type="button"
               onClick={handleStartFullRevision}
-              className="inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[52px] rounded-2xl bg-[#E09114] text-white font-display font-extrabold text-base hover:bg-[#C27A0A] transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-[0_6px_18px_rgba(224,145,20,0.25)]"
+              className="relative z-10 inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[52px] rounded-2xl bg-[#E09114] text-white font-display font-extrabold text-base hover:bg-[#C27A0A] transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-[0_6px_18px_rgba(224,145,20,0.25)]"
             >
               <Play className="w-5 h-5" fill="currentColor" />
               <span>Start Revision ({revisionQueue.orderedWords.length} words)</span>

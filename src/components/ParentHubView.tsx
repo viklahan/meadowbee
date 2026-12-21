@@ -52,6 +52,7 @@ import { PrintSheetModal } from './PrintSheetModal';
 import { PWAInstallButton } from './PWAControls';
 import { HelpTip, Tooltip } from './Tooltip';
 import { WordCardBackdrop } from './WordCardBackdrop';
+import { SoftCardBackdrop } from './SoftCardBackdrop';
 
 type ParentHubTab = 'overview' | 'lists' | 'rewards' | 'settings';
 
@@ -363,8 +364,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   return (
     <div className="space-y-4">
       {/* Compact Command Header */}
-      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="min-w-0">
+      <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <SoftCardBackdrop variant="botanical" intensity="subtle" />
+        <div className="relative z-10 min-w-0">
           <div className="text-[11px] font-medium text-[#516354] dark:text-[#A9BBA8]">
             MeadowBee · Parent Hub · Viewing {activeChild.name}
           </div>
@@ -373,7 +375,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative z-10 flex flex-wrap items-center gap-2.5">
           {user ? (
             <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
               <Cloud className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80] shrink-0" />
@@ -465,21 +467,23 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {childrenList.map((child) => {
+          {childrenList.map((child, idx) => {
             const isSelected = child.id === activeChild.id;
             const cRank = getMeadowRank(child.points);
             const hasPin = Boolean(child.kidPin && /^\d{4}$/.test(child.kidPin));
+            const kidCardVariant = idx % 3 === 0 ? 'bouquet' : idx % 3 === 1 ? 'honey' : 'sky';
             return (
               <div
                 key={child.id}
                 onClick={() => selectChild(child.id)}
-                className={`px-3.5 py-2.5 rounded-xl border bg-white dark:bg-[#18251C] cursor-pointer transition-colors flex items-center justify-between gap-2.5 ${
+                className={`group relative overflow-hidden px-3.5 py-2.5 rounded-xl border bg-white dark:bg-[#18251C] cursor-pointer transition-colors flex items-center justify-between gap-2.5 ${
                   isSelected
                     ? 'border-2 border-[#2A7D4F]'
                     : 'border-[#DCE5D5] dark:border-[#2D4234] hover:border-[#B6C7AC] dark:hover:border-[#496953]'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <SoftCardBackdrop variant={kidCardVariant} intensity="medium" interactive />
+                <div className="relative z-10 flex items-center gap-2.5 min-w-0">
                   <ChildAvatarIcon avatarId={child.avatarId} size="sm" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -499,7 +503,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-0.5 shrink-0">
+                <div className="relative z-10 flex items-center gap-0.5 shrink-0">
                   <Tooltip content={`Edit ${child.name}`} align="right">
                     <button
                       type="button"
@@ -876,52 +880,55 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       </section>
 
       {/* Unified Compact 5-Metric KPI Bar (Hairline Dividers, Zero Floating Bloat) */}
-      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#EDF3E7] dark:divide-[#24362A]">
-        <div className="px-4 py-3">
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Spelling Points</div>
-          <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-            {activeChild.points.toLocaleString()}
+      <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl">
+        <SoftCardBackdrop variant="honey" intensity="subtle" />
+        <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#EDF3E7] dark:divide-[#24362A]">
+          <div className="px-4 py-3">
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Spelling Points</div>
+            <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
+              {activeChild.points.toLocaleString()}
+            </div>
+            <div className="text-[11px] text-[#C27A0A] dark:text-[#F5B82E] truncate">{rank.name}</div>
           </div>
-          <div className="text-[11px] text-[#C27A0A] dark:text-[#F5B82E] truncate">{rank.name}</div>
-        </div>
 
-        <div className="px-4 py-3">
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Words Mastered</div>
-          <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-            {analytics.masteredTotal}
+          <div className="px-4 py-3">
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Words Mastered</div>
+            <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
+              {analytics.masteredTotal}
+            </div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+              of {TOTAL_WORD_COUNT.toLocaleString()} words
+            </div>
           </div>
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-            of {TOTAL_WORD_COUNT.toLocaleString()} words
-          </div>
-        </div>
 
-        <div className="px-4 py-3">
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Accuracy</div>
-          <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-            {analytics.accuracyPct !== null ? `${analytics.accuracyPct}%` : '—'}
+          <div className="px-4 py-3">
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Accuracy</div>
+            <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
+              {analytics.accuracyPct !== null ? `${analytics.accuracyPct}%` : '—'}
+            </div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+              {analytics.totalAttempts} attempts
+            </div>
           </div>
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-            {analytics.totalAttempts} attempts
-          </div>
-        </div>
 
-        <div className="px-4 py-3">
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Review Due</div>
-          <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-            {dueReviewCount}
+          <div className="px-4 py-3">
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Review Due</div>
+            <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
+              {dueReviewCount}
+            </div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+              {activeChild.streakDays}d streak · {activeChild.unlockedBadgeIds.length} badges
+            </div>
           </div>
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-            {activeChild.streakDays}d streak · {activeChild.unlockedBadgeIds.length} badges
-          </div>
-        </div>
 
-        <div className="px-4 py-3 col-span-2 sm:col-span-1">
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Weekly Practice</div>
-          <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-            {analytics.weeklyMinutes} min
-          </div>
-          <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-            {selectedSessions.length} logged rounds
+          <div className="px-4 py-3 col-span-2 sm:col-span-1">
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Weekly Practice</div>
+            <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
+              {analytics.weeklyMinutes} min
+            </div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+              {selectedSessions.length} logged rounds
+            </div>
           </div>
         </div>
       </section>
@@ -982,8 +989,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Left Column: 7-Day Activity + Words to Practice Together */}
             <div className="lg:col-span-7 space-y-4">
-              <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
-                <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
+                <SoftCardBackdrop variant="sunbeam" intensity="subtle" />
+                <div className="relative z-10 flex items-center justify-between gap-2 mb-3">
                   <div>
                     <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                       7-Day Spelling Activity
@@ -997,7 +1005,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-7 gap-2.5 items-end h-28 pt-2">
+                <div className="relative z-10 grid grid-cols-7 gap-2.5 items-end h-28 pt-2">
                   {analytics.weeklySeries.map((day) => {
                     const heightPct =
                       day.points > 0 ? Math.max(14, Math.round((day.points / maxDayPoints) * 100)) : 8;
@@ -1024,8 +1032,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 </div>
               </div>
 
-              <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
-                <div className="flex items-center justify-between gap-2 mb-2.5">
+              <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
+                <SoftCardBackdrop variant="botanical" intensity="subtle" />
+                <div className="relative z-10 flex items-center justify-between gap-2 mb-2.5">
                   <div>
                     <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                       Words to Practice Together
@@ -1037,11 +1046,11 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 </div>
 
                 {analytics.trickyWords.length === 0 ? (
-                  <p className="py-3 px-3.5 text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7] dark:bg-[#131E16] rounded-xl border border-[#EDF3E7] dark:border-[#24362A]">
+                  <p className="relative z-10 py-3 px-3.5 text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 rounded-xl border border-[#EDF3E7] dark:border-[#24362A]">
                     No tricky words logged yet. Words {activeChild.name} misses or is still practicing appear here automatically.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {analytics.trickyWords.map((wp) => {
                       const acc = Math.round((wp.correctCount / Math.max(1, wp.attempts)) * 100);
                       const isPinned = activeChild.focusWordIds.includes(wp.wordId);
@@ -1091,8 +1100,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
 
             {/* Right Column: Tier Progress + Compact Word Bank Coverage */}
             <div className="lg:col-span-5 space-y-4">
-              <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+              <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
+                <SoftCardBackdrop variant="bouquet" intensity="subtle" />
+                <div className="relative z-10 flex items-center justify-between gap-2">
                   <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                     Tier Progress
                   </h3>
@@ -1101,7 +1111,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   </span>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="relative z-10 space-y-2.5">
                   {(['one_bee', 'two_bee', 'three_bee'] as BeeTier[]).map((tier) => {
                     const count = analytics.tierMastered[tier];
                     const total = tierCounts[tier];
@@ -1131,7 +1141,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   })}
                 </div>
 
-                <div className="pt-3 border-t border-[#EDF3E7] dark:border-[#24362A] flex items-center justify-between gap-2">
+                <div className="relative z-10 pt-3 border-t border-[#EDF3E7] dark:border-[#24362A] flex items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
                       Daily Word Goal
@@ -1159,8 +1169,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 </div>
               </div>
 
-              <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+              <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
+                <SoftCardBackdrop variant="sky" intensity="subtle" />
+                <div className="relative z-10 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <BookOpen className="w-4 h-4 text-[#C27A0A] dark:text-[#F5B82E]" />
                     <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
@@ -1174,38 +1185,38 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#EDF3E7] dark:border-[#24362A]">
+                <div className="relative z-10 grid grid-cols-2 gap-2 text-xs">
+                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 border border-[#EDF3E7] dark:border-[#24362A]">
                     <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">Total Words</div>
                     <div className="font-mono font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
                       {coverageStats.total.toLocaleString()}
                     </div>
                   </div>
-                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#EDF3E7] dark:border-[#24362A]">
+                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 border border-[#EDF3E7] dark:border-[#24362A]">
                     <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">1 · 2 · 3 Bee</div>
                     <div className="font-mono font-bold text-xs text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
                       {coverageStats.byTier.one_bee} · {coverageStats.byTier.two_bee} · {coverageStats.byTier.three_bee}
                     </div>
                   </div>
-                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#EDF3E7] dark:border-[#24362A]">
+                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 border border-[#EDF3E7] dark:border-[#24362A]">
                     <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">Definitions</div>
                     <div className="font-mono font-bold text-sm text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums">
                       {coverageStats.withDefinition.toLocaleString()}
                     </div>
                   </div>
-                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#EDF3E7] dark:border-[#24362A]">
+                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 border border-[#EDF3E7] dark:border-[#24362A]">
                     <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">Real Sentences</div>
                     <div className="font-mono font-bold text-sm text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums">
                       {coverageStats.withSentence.toLocaleString()}
                     </div>
                   </div>
-                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#EDF3E7] dark:border-[#24362A]">
+                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 border border-[#EDF3E7] dark:border-[#24362A]">
                     <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">Word Histories</div>
                     <div className="font-mono font-bold text-sm text-[#2A7D4F] dark:text-[#4ADE80] tabular-nums">
                       {coverageStats.withHistory.toLocaleString()}
                     </div>
                   </div>
-                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#EDF3E7] dark:border-[#24362A]">
+                  <div className="px-3 py-2 rounded-xl bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 border border-[#EDF3E7] dark:border-[#24362A]">
                     <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">Studio Audio</div>
                     <div className="font-mono font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
                       {coverageStats.withAudioUrl.toLocaleString()}
@@ -1213,7 +1224,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   </div>
                 </div>
 
-                <p className="text-[11px] text-[#516354] dark:text-[#A9BBA8] leading-snug">
+                <p className="relative z-10 text-[11px] text-[#516354] dark:text-[#A9BBA8] leading-snug">
                   {coverageStats.officialCount > 0
                     ? `Official ${OFFICIAL_LIST_INFO?.year || ''} Words of the Champions (${coverageStats.officialCount.toLocaleString()} words) is loaded. Missing clues are never fabricated.`
                     : 'Sign in with Google above to unlock the 4,075-word Official Words of the Champions list.'}
@@ -1223,8 +1234,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           </div>
 
           {/* Compact 2-Column Spelling Pattern Insights */}
-          <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
+            <SoftCardBackdrop variant="sky" intensity="subtle" />
+            <div className="relative z-10 flex flex-wrap items-baseline justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <Shapes className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
@@ -1237,12 +1249,12 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
             </div>
 
             {patternActionNote && (
-              <div className="px-3 py-2 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">
+              <div className="relative z-10 px-3 py-2 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C] text-xs font-medium text-[#2A7D4F] dark:text-[#4ADE80]">
                 {patternActionNote}
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {patternInsights.map((item) => {
                 const statusStyle =
                   item.status === 'needs_focus'
@@ -1337,8 +1349,10 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <form
             onSubmit={(e) => void handleSaveSchoolList(e)}
-            className="lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3.5"
+            className="relative overflow-hidden lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4"
           >
+            <SoftCardBackdrop variant="botanical" intensity="subtle" />
+            <div className="relative z-10 space-y-3.5">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="flex items-center gap-1.5 text-[#1C2B1E] dark:text-[#F2F7F0]">
@@ -1504,10 +1518,12 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 {listSavedBanner}
               </div>
             )}
+            </div>
           </form>
 
-          <div className="lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
-            <div>
+          <div className="relative overflow-hidden lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
+            <SoftCardBackdrop variant="sky" intensity="subtle" />
+            <div className="relative z-10">
               <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Active Lists ({customWordLists.length})
               </h3>
@@ -1517,11 +1533,11 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
             </div>
 
             {customWordLists.length === 0 ? (
-              <p className="py-4 px-3.5 text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7] dark:bg-[#131E16] rounded-xl border border-[#EDF3E7] dark:border-[#24362A]">
+              <p className="relative z-10 py-4 px-3.5 text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 rounded-xl border border-[#EDF3E7] dark:border-[#24362A]">
                 No school or personal lists yet. Import a CSV/TXT file or try a sample list on the left.
               </p>
             ) : (
-              <div className="space-y-2.5 max-h-[440px] overflow-y-auto pr-0.5">
+              <div className="relative z-10 space-y-2.5 max-h-[440px] overflow-y-auto pr-0.5">
                 {customWordLists.map((list) => {
                   const assignedLabel =
                     list.childId === 'all'
@@ -1620,7 +1636,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       {/* TAB 3: REWARDS STORE & APPROVALS */}
       {activeTab === 'rewards' && (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3.5">
+          <div className="relative overflow-hidden lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
+            <SoftCardBackdrop variant="honey" intensity="subtle" />
+            <div className="relative z-10 space-y-3.5">
             <div>
               <div className="flex items-center gap-1.5 text-[#1C2B1E] dark:text-[#F2F7F0]">
                 <Gift className="w-4 h-4 text-[#E09114]" />
@@ -1768,10 +1786,12 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 </div>
               ))}
             </div>
+            </div>
           </div>
 
-          <div className="lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
-            <div>
+          <div className="relative overflow-hidden lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
+            <SoftCardBackdrop variant="bouquet" intensity="subtle" />
+            <div className="relative z-10">
               <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 Pending Requests ({pendingClaims.length})
               </h3>
@@ -1781,11 +1801,11 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
             </div>
 
             {pendingClaims.length === 0 ? (
-              <p className="py-4 px-3.5 text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7] dark:bg-[#131E16] rounded-xl border border-[#EDF3E7] dark:border-[#24362A]">
+              <p className="relative z-10 py-4 px-3.5 text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 rounded-xl border border-[#EDF3E7] dark:border-[#24362A]">
                 No pending requests right now. Redeemed family rewards appear here for approval.
               </p>
             ) : (
-              <div className="space-y-2.5">
+              <div className="relative z-10 space-y-2.5">
                 {pendingClaims.map((claim) => (
                   <div
                     key={claim.id}
@@ -1829,7 +1849,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       {activeTab === 'settings' && (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Unified Account & Security Card */}
-          <div className="lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 divide-y divide-[#EDF3E7] dark:divide-[#24362A]">
+          <div className="relative overflow-hidden lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4">
+            <SoftCardBackdrop variant="botanical" intensity="subtle" />
+            <div className="relative z-10 divide-y divide-[#EDF3E7] dark:divide-[#24362A]">
             <form onSubmit={(e) => void handleSaveParentName(e)} className="pb-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
@@ -1898,14 +1920,16 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                 </div>
               )}
             </form>
+            </div>
           </div>
 
           <div className="lg:col-span-7 space-y-4">
-            <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-2">
-              <h3 className="font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+            <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-2">
+              <SoftCardBackdrop variant="sky" intensity="subtle" />
+              <h3 className="relative z-10 font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                 About the Word List &amp; Official Sources
               </h3>
-              <p className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+              <p className="relative z-10 text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
                 {OFFICIAL_LIST_INFO ? (
                   <>
                     MeadowBee includes the official {OFFICIAL_LIST_INFO.year}{' '}
@@ -1921,7 +1945,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   </>
                 )}
               </p>
-              <div className="flex flex-wrap items-center gap-4 pt-1">
+              <div className="relative z-10 flex flex-wrap items-center gap-4 pt-1">
                 <a
                   href="https://spellingbee.com/resources"
                   target="_blank"

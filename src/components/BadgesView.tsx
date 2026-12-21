@@ -26,6 +26,7 @@ import { asmrAudio } from '../utils/asmrAudio';
 import { BadgeMedallion, CelebrationPetals } from './MeadowArtwork';
 import { GiftIconSvg, ZinniaGardenShowcase } from './GiftArtwork';
 import { StickerPackGiveaway } from './StickerPackGiveaway';
+import { SoftCardBackdrop } from './SoftCardBackdrop';
 import { HelpTip, Tooltip } from './Tooltip';
 import rewardsVaultBannerImg from '../assets/images/rewards_vault_banner_1797802871625.jpg';
 import rewardsFamilyMomentsImg from '../assets/images/rewards_family_moments_1797802872271.jpg';
@@ -206,8 +207,9 @@ export const BadgesView: React.FC<{
           </div>
         </div>
 
-        <div className="p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="relative overflow-hidden p-6 sm:p-8 space-y-6">
+        <SoftCardBackdrop variant="botanical" intensity="subtle" />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
             <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
               MeadowBee · Part of Beuk Studio · {activeChild.name}’s Rewards Vault · {activeChild.ownedGiftIds.length} Gifts Stored · {unlockedBadgeCount} of {BADGE_DEFINITIONS.length} Badges
@@ -222,9 +224,10 @@ export const BadgesView: React.FC<{
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Tooltip content="Points ready to spend on Zinnia gifts or parent real-world rewards">
-              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
-                <Gift className="w-5 h-5 text-[#E09114]" />
-                <div>
+              <div className="relative overflow-hidden flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
+                <SoftCardBackdrop variant="honey" intensity="vivid" />
+                <Gift className="relative z-10 w-5 h-5 text-[#E09114]" />
+                <div className="relative z-10">
                   <div className="text-[11px] font-medium text-[#8A5A0A] dark:text-[#FDE68A]">Spendable Points</div>
                   <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums leading-tight">
                     {availablePoints.toLocaleString()} pts
@@ -234,9 +237,10 @@ export const BadgesView: React.FC<{
             </Tooltip>
 
             <Tooltip content="Your lifetime score determines your Meadow Rank and never drops when you shop">
-              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
-                <Star className="w-5 h-5 text-[#2A7D4F] dark:text-[#4ADE80]" />
-                <div>
+              <div className="relative overflow-hidden flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#E8F5EC] dark:bg-[#152E21] border border-[#C6E5D0] dark:border-[#28543C]">
+                <SoftCardBackdrop variant="bouquet" intensity="vivid" />
+                <Star className="relative z-10 w-5 h-5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                <div className="relative z-10">
                   <div className="text-[11px] font-medium text-[#2A7D4F] dark:text-[#4ADE80]">Lifetime · {currentRank.name}</div>
                   <div className="font-mono text-2xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums leading-tight">
                     {activeChild.points.toLocaleString()} pts
@@ -248,7 +252,7 @@ export const BadgesView: React.FC<{
         </div>
 
         {/* Vault Section Segmented Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EDF3E7] dark:border-[#24362A]">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EDF3E7] dark:border-[#24362A]">
           <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-xl">
             {(
               [
@@ -338,8 +342,11 @@ export const BadgesView: React.FC<{
           </div>
 
           {visibleGifts.length === 0 ? (
-            <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center text-sm text-[#516354] dark:text-[#A9BBA8]">
-              Your Treasure Chest locker is waiting for its first gift! Earn Spelling Points or clear a Boss Stage on the Meadow Map to collect treasures.
+            <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center text-sm text-[#516354] dark:text-[#A9BBA8]">
+              <SoftCardBackdrop variant="honey" intensity="subtle" />
+              <span className="relative z-10">
+                Your Treasure Chest locker is waiting for its first gift! Earn Spelling Points or clear a Boss Stage on the Meadow Map to collect treasures.
+              </span>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -355,11 +362,19 @@ export const BadgesView: React.FC<{
                   ? activeChild.equippedGardenIds.includes(gift.id)
                   : false;
                 const canAfford = availablePoints >= gift.costPoints;
+                const giftVariant =
+                  gift.category === 'garden'
+                    ? 'bouquet'
+                    : gift.category === 'slime'
+                    ? 'sky'
+                    : gift.category === 'kpop'
+                    ? 'sunbeam'
+                    : 'honey';
 
                 return (
                   <div
                     key={gift.id}
-                    className={`bg-white dark:bg-[#18251C] rounded-2xl p-5 border flex flex-col justify-between gap-4 transition-colors ${
+                    className={`group relative overflow-hidden bg-white dark:bg-[#18251C] rounded-2xl p-5 border flex flex-col justify-between gap-4 transition-colors ${
                       isEquipped
                         ? 'border-2 border-[#2A7D4F]'
                         : isOwned
@@ -367,7 +382,8 @@ export const BadgesView: React.FC<{
                         : 'border-[#DCE5D5] dark:border-[#2D4234]'
                     }`}
                   >
-                    <div className="flex items-start gap-4">
+                    <SoftCardBackdrop variant={giftVariant} intensity="medium" interactive />
+                    <div className="relative z-10 flex items-start gap-4">
                       <div
                         className="w-16 h-16 rounded-2xl flex items-center justify-center shrink-0"
                         style={{ backgroundColor: gift.softBg }}
@@ -398,7 +414,7 @@ export const BadgesView: React.FC<{
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#EDF3E7] dark:border-[#24362A]">
+                    <div className="relative z-10 flex items-center justify-between gap-3 pt-3 border-t border-[#EDF3E7] dark:border-[#24362A]">
                       <span className="font-mono text-xs font-bold text-[#C27A0A] dark:text-[#F5B82E] tabular-nums">
                         {isOwned ? 'Stored in Locker' : `${gift.costPoints} pts`}
                       </span>
@@ -472,29 +488,23 @@ export const BadgesView: React.FC<{
           </div>
 
           {activeParentRewards.length === 0 ? (
-            <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center text-sm text-[#516354] dark:text-[#A9BBA8]">
-              No family rewards are listed yet. Parents can add custom real-world rewards in the Parent Hub!
+            <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center text-sm text-[#516354] dark:text-[#A9BBA8]">
+              <SoftCardBackdrop variant="bouquet" intensity="subtle" />
+              <span className="relative z-10">
+                No family rewards are listed yet. Parents can add custom real-world rewards in the Parent Hub!
+              </span>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {activeParentRewards.map((reward) => {
+              {activeParentRewards.map((reward, idx) => {
                 const canAfford = availablePoints >= reward.costPoints;
+                const rewardVariant = idx % 3 === 0 ? 'honey' : idx % 3 === 1 ? 'bouquet' : 'sunbeam';
                 return (
                   <div
                     key={reward.id}
-                    className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col justify-between gap-4"
+                    className="group relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col justify-between gap-4"
                   >
-                    {!failedImages.familyCardBg && (
-                      <img
-                        src={rewardsFamilyMomentsImg}
-                        alt=""
-                        aria-hidden="true"
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        onError={() => markImageFailed('familyCardBg')}
-                        className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.07] dark:opacity-[0.05]"
-                      />
-                    )}
+                    <SoftCardBackdrop variant={rewardVariant} intensity="medium" interactive />
                     <div className="relative z-10 flex items-start gap-3.5">
                       <div className="w-12 h-12 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] flex items-center justify-center shrink-0">
                         {renderParentRewardIcon(reward.iconKind)}
@@ -531,16 +541,17 @@ export const BadgesView: React.FC<{
           )}
 
           {/* Child's Claimed & Pending Family Rewards Locker */}
-          <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-4">
-            <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+          <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 space-y-4">
+            <SoftCardBackdrop variant="botanical" intensity="subtle" />
+            <h3 className="relative z-10 font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
               {activeChild.name}’s Family Reward Tickets &amp; History
             </h3>
             {childClaims.length === 0 ? (
-              <p className="text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7] dark:bg-[#131E16] border border-[#EDF3E7] dark:border-[#24362A] rounded-xl p-5 text-center">
+              <p className="relative z-10 text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 border border-[#EDF3E7] dark:border-[#24362A] rounded-xl p-5 text-center">
                 No family rewards requested yet. When {activeChild.name} redeems a reward above, the ticket will appear right here!
               </p>
             ) : (
-              <div className="divide-y divide-[#EDF3E7] dark:divide-[#24362A]">
+              <div className="relative z-10 divide-y divide-[#EDF3E7] dark:divide-[#24362A]">
                 {childClaims.map((claim) => (
                   <div
                     key={claim.id}
@@ -586,11 +597,12 @@ export const BadgesView: React.FC<{
       {section === 'badges' && (
         <div className="space-y-6">
           {/* Meadow Rank Journey */}
-          <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6">
-            <h2 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-4">
+          <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6">
+            <SoftCardBackdrop variant="sky" intensity="subtle" />
+            <h2 className="relative z-10 font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-4">
               Meadow Rank Ladder
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <div className="relative z-10 grid grid-cols-1 sm:grid-cols-5 gap-3">
               {MEADOW_RANKS.map((rank) => {
                 const reached = activeChild.points >= rank.minPoints;
                 const isCurrent = rank.name === currentRank.name;
@@ -599,7 +611,7 @@ export const BadgesView: React.FC<{
                 return (
                   <div
                     key={rank.name}
-                    className={`p-4 rounded-2xl border transition-colors flex flex-col gap-2.5 ${
+                    className={`relative overflow-hidden p-4 rounded-2xl border transition-colors flex flex-col gap-2.5 ${
                       isCurrent
                         ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114]'
                         : reached
@@ -607,7 +619,11 @@ export const BadgesView: React.FC<{
                         : 'bg-[#FBFDF7] dark:bg-[#131E16] border-[#DCE5D5] dark:border-[#2D4234]'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <SoftCardBackdrop
+                      variant={isCurrent ? 'honey' : reached ? 'bouquet' : 'sky'}
+                      intensity="medium"
+                    />
+                    <div className="relative z-10 flex items-center justify-between">
                       <span className="font-mono text-xs font-semibold text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                         {rank.minPoints}+ pts
                       </span>
@@ -619,7 +635,7 @@ export const BadgesView: React.FC<{
                     </div>
                     {rankArt && !failedImages[rankKey] && (
                       <div
-                        className={`w-14 h-14 rounded-2xl overflow-hidden border shrink-0 ${
+                        className={`relative z-10 w-14 h-14 rounded-2xl overflow-hidden border shrink-0 ${
                           isCurrent
                             ? 'border-[#E09114] ring-2 ring-[#E09114]/25'
                             : reached
@@ -639,7 +655,7 @@ export const BadgesView: React.FC<{
                         />
                       </div>
                     )}
-                    <div>
+                    <div className="relative z-10">
                       <div className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">{rank.name}</div>
                       <p className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 leading-snug">{rank.tagline}</p>
                     </div>
@@ -686,8 +702,9 @@ export const BadgesView: React.FC<{
           </div>
 
           {visibleBadges.length === 0 ? (
-            <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center">
-              <p className="text-sm text-[#516354] dark:text-[#A9BBA8]">
+            <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center">
+              <SoftCardBackdrop variant="sky" intensity="subtle" />
+              <p className="relative z-10 text-sm text-[#516354] dark:text-[#A9BBA8]">
                 Spell a few words in the Voice Spelling Bee or advance on the Meadow Map to unlock your first badge!
               </p>
             </div>
@@ -697,12 +714,15 @@ export const BadgesView: React.FC<{
                 <div
                   key={badge.id}
                   onClick={() => asmrAudio.playHoneyPlop()}
-                  className={`p-5 rounded-2xl border bg-white dark:bg-[#18251C] flex items-start gap-4 transition-colors cursor-pointer ${
+                  className={`group relative overflow-hidden p-5 rounded-2xl border bg-white dark:bg-[#18251C] flex items-start gap-4 transition-colors cursor-pointer ${
                     unlocked ? 'border-[#E5C97B] dark:border-[#7A5D24]' : 'border-[#DCE5D5] dark:border-[#2D4234]'
                   }`}
                 >
-                  <BadgeMedallion badge={badge} unlocked={unlocked} size="md" />
-                  <div className="min-w-0 flex-1">
+                  <SoftCardBackdrop variant={unlocked ? 'honey' : 'sky'} intensity="medium" interactive />
+                  <div className="relative z-10 shrink-0">
+                    <BadgeMedallion badge={badge} unlocked={unlocked} size="md" />
+                  </div>
+                  <div className="relative z-10 min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
                         {badge.title}

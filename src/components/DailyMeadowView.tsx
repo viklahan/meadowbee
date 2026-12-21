@@ -44,6 +44,7 @@ import { PrintSheetModal } from './PrintSheetModal';
 import { FamilyWordOfDayCard } from './FamilyWordOfDayCard';
 import { MiniRoundPicker } from './MiniRoundPicker';
 import { WordCardBackdrop } from './WordCardBackdrop';
+import { SoftCardBackdrop } from './SoftCardBackdrop';
 import { HelpTip, Tooltip } from './Tooltip';
 import { isWordDueForReview } from '../utils/spacedRepetition';
 
@@ -150,8 +151,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
       <section className="relative overflow-hidden rounded-3xl border border-[#DCE5D5] dark:border-[#2D4234] bg-white dark:bg-[#18251C]">
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* Left Content */}
-          <div className="lg:col-span-7 p-7 sm:p-10 flex flex-col justify-between gap-6">
-            <div>
+          <div className="relative overflow-hidden lg:col-span-7 p-7 sm:p-10 flex flex-col justify-between gap-6">
+            <SoftCardBackdrop variant="botanical" intensity="subtle" />
+            <div className="relative z-10">
               {/* Title Page Brand Lockup */}
               <div className="mb-5 pb-4 border-b border-[#EDF3E7] dark:border-[#24362A]">
                 <MeadowBeeLogo variant="title" as="h1" subtitle="— from Beuk Studio" />
@@ -199,7 +201,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
             </div>
 
             {/* Primary CTA + Secondary Mini-Game Shortcuts */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="relative z-10 flex flex-wrap items-center gap-3">
               <Tooltip content="Spell aloud using your microphone or letter pad (+5 Voice Bee bonus)">
                 <button
                   type="button"
@@ -285,70 +287,82 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
       {/* Full-Width 4-Column Kid Progress & Points Strip */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Tooltip content="Earn +10 to +30 points for every correct spelling, plus streak multipliers!" className="w-full">
-          <div className="w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
-            <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
-              <span>Spelling Points</span>
-              <Star className="w-4 h-4 text-[#E09114]" />
-            </div>
-            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
-              {activeChild.points.toLocaleString()}
-            </div>
-            <div className="text-xs text-[#2A7D4F] dark:text-[#4ADE80] font-medium mt-1 tabular-nums">
-              +{activeChild.todayPoints} earned today
+          <div className="relative overflow-hidden w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+            <SoftCardBackdrop variant="honey" intensity="vivid" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
+                <span>Spelling Points</span>
+                <Star className="w-4 h-4 text-[#E09114]" />
+              </div>
+              <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                {activeChild.points.toLocaleString()}
+              </div>
+              <div className="text-xs text-[#2A7D4F] dark:text-[#4ADE80] font-medium mt-1 tabular-nums">
+                +{activeChild.todayPoints} earned today
+              </div>
             </div>
           </div>
         </Tooltip>
 
         <Tooltip content="Complete all daily words to unlock a +50 pt Daily Bouquet Bonus!" className="w-full">
-          <div className="w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
-            <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
-              <span>Today’s Bouquet</span>
-              <Sparkles className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
-            </div>
-            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
-              {Math.min(completedTodayCount, activeChild.dailyGoal)} / {activeChild.dailyGoal}
-            </div>
-            <div className="w-full h-2 bg-[#EDF3E7] dark:bg-[#24362A] rounded-full overflow-hidden mt-2">
-              <div
-                className="h-full bg-[#2A7D4F] rounded-full transition-all duration-300"
-                style={{ width: `${dailyPct}%` }}
-              />
+          <div className="relative overflow-hidden w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+            <SoftCardBackdrop variant="bouquet" intensity="vivid" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
+                <span>Today’s Bouquet</span>
+                <Sparkles className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
+              </div>
+              <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                {Math.min(completedTodayCount, activeChild.dailyGoal)} / {activeChild.dailyGoal}
+              </div>
+              <div className="w-full h-2 bg-[#EDF3E7] dark:bg-[#24362A] rounded-full overflow-hidden mt-2">
+                <div
+                  className="h-full bg-[#2A7D4F] rounded-full transition-all duration-300"
+                  style={{ width: `${dailyPct}%` }}
+                />
+              </div>
             </div>
           </div>
         </Tooltip>
 
         <Tooltip content="Practice at least one word each day to keep your sunny streak growing" className="w-full">
-          <div className="w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
-            <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
-              <span>Meadow Streak</span>
-              <Flame className="w-4 h-4 text-[#D95B43] dark:text-[#F27E66]" />
-            </div>
-            <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
-              {activeChild.streakDays} {activeChild.streakDays === 1 ? 'day' : 'days'}
-            </div>
-            <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
-              Best combo: {activeChild.bestCombo} in a row
+          <div className="relative overflow-hidden w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+            <SoftCardBackdrop variant="sunbeam" intensity="vivid" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
+                <span>Meadow Streak</span>
+                <Flame className="w-4 h-4 text-[#D95B43] dark:text-[#F27E66]" />
+              </div>
+              <div className="font-mono text-2xl sm:text-3xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums">
+                {activeChild.streakDays} {activeChild.streakDays === 1 ? 'day' : 'days'}
+              </div>
+              <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
+                Best combo: {activeChild.bestCombo} in a row
+              </div>
             </div>
           </div>
         </Tooltip>
 
         <Tooltip content="Level up your Meadow Rank from Clover Sprout to Meadow Champion as points grow" className="w-full">
-          <div className="w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
-            <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
-              <span>Meadow Rank</span>
-              <Award className="w-4 h-4 text-[#1F6899] dark:text-[#7DD3FC]" />
-            </div>
-            <div className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
-              {rank.name}
-            </div>
-            <div className="w-full h-2 bg-[#FEF5DF] dark:bg-[#2E2514] rounded-full overflow-hidden mt-2">
-              <div
-                className="h-full bg-[#E09114] rounded-full transition-all duration-300"
-                style={{ width: `${rankProgressPct}%` }}
-              />
-            </div>
-            <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
-              {rank.nextPoints ? `${rank.nextPoints - activeChild.points} pts to next rank` : 'Top Meadow Rank!'}
+          <div className="relative overflow-hidden w-full p-5 rounded-2xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+            <SoftCardBackdrop variant="sky" intensity="vivid" />
+            <div className="relative z-10">
+              <div className="flex items-center justify-between text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-1">
+                <span>Meadow Rank</span>
+                <Award className="w-4 h-4 text-[#1F6899] dark:text-[#7DD3FC]" />
+              </div>
+              <div className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
+                {rank.name}
+              </div>
+              <div className="w-full h-2 bg-[#FEF5DF] dark:bg-[#2E2514] rounded-full overflow-hidden mt-2">
+                <div
+                  className="h-full bg-[#E09114] rounded-full transition-all duration-300"
+                  style={{ width: `${rankProgressPct}%` }}
+                />
+              </div>
+              <div className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-1 tabular-nums">
+                {rank.nextPoints ? `${rank.nextPoints - activeChild.points} pts to next rank` : 'Top Meadow Rank!'}
+              </div>
             </div>
           </div>
         </Tooltip>
@@ -391,8 +405,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
         </button>
         <div className={`grid gap-4 lg:grid-cols-12 ${mobileOpenSections.lists ? '' : 'hidden md:grid'}`}>
           {/* Kid Answer Revision List & 3-Round Start Revision Card */}
-          <div className="lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col justify-between gap-4">
-            <div className="space-y-2">
+          <div className="relative overflow-hidden lg:col-span-5 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <SoftCardBackdrop variant="sunbeam" intensity="medium" />
+            <div className="relative z-10 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#E09114]" />
@@ -427,7 +442,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative z-10 flex flex-wrap items-center gap-2.5">
               {quickRevisionQueue.orderedWords.length > 0 && (
                 <button
                   type="button"
@@ -463,8 +478,9 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
           </div>
 
           {/* My Personal & School Spelling Lists (CSV / TXT Import up to 1,000 words) */}
-          <div className="lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative overflow-hidden lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 space-y-3.5">
+            <SoftCardBackdrop variant="sky" intensity="subtle" />
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <BookOpen className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 <h2 className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
@@ -490,7 +506,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
             </div>
 
             {assignedSchoolLists.length === 0 ? (
-              <div className="p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-dashed border-[#C9D8C0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative z-10 p-4 rounded-xl bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 border border-dashed border-[#C9D8C0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
                   <strong className="text-[#1C2B1E] dark:text-[#F2F7F0]">Bring your own word list!</strong> Upload a{' '}
                   <code className="font-mono">.csv</code> or <code className="font-mono">.txt</code> file—or paste up to 1,000 words—and MeadowBee auto-splits them into 10-word Mini Rounds offline.
@@ -508,7 +524,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="relative z-10 grid sm:grid-cols-2 gap-3">
                 {assignedSchoolLists.map((list) => {
                   const entries = getCustomListEntries(list, activeChild.activeTier);
                   const masteredCount = entries.filter(
@@ -525,11 +541,12 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                   return (
                     <div
                       key={list.id}
-                      className={`p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] flex flex-col justify-between gap-3 ${
+                      className={`relative overflow-hidden p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] flex flex-col justify-between gap-3 ${
                         isExpanded ? 'sm:col-span-2' : ''
                       }`}
                     >
-                      <div className="space-y-1.5">
+                      <SoftCardBackdrop variant="botanical" intensity="subtle" />
+                      <div className="relative z-10 space-y-1.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="font-display font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-snug truncate">
@@ -625,7 +642,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                       </div>
 
                       {isLargeList ? (
-                        <div className="space-y-2">
+                        <div className="relative z-10 space-y-2">
                           <button
                             type="button"
                             onClick={() => {
@@ -656,7 +673,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                           )}
                         </div>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="relative z-10 flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
@@ -733,25 +750,27 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
           {(['one_bee', 'two_bee', 'three_bee'] as BeeTier[]).map((tier) => {
             const meta = TIER_META[tier];
             const isSelected = activeChild.activeTier === tier;
+            const tierVariant = tier === 'one_bee' ? 'bouquet' : tier === 'two_bee' ? 'honey' : 'sky';
             return (
               <button
                 key={tier}
                 type="button"
                 onClick={() => handleTierSwitch(tier)}
-                className={`text-left p-5 rounded-2xl border transition-all cursor-pointer flex items-center gap-4 ${
+                className={`group relative overflow-hidden text-left p-5 rounded-2xl border transition-all cursor-pointer flex items-center gap-4 ${
                   isSelected
                     ? 'bg-white dark:bg-[#18251C] border-2 border-[#E09114] shadow-[0_6px_20px_rgba(224,145,20,0.12)]'
                     : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] hover:border-[#B6C7AC] dark:hover:border-[#496953]'
                 }`}
               >
-                <div className="w-14 h-14 rounded-full overflow-hidden border border-[#E5CFA0] bg-[#FEF5DF] dark:bg-[#2E2514] shrink-0">
+                <SoftCardBackdrop variant={tierVariant} intensity="medium" interactive />
+                <div className="relative z-10 w-14 h-14 rounded-full overflow-hidden border border-[#E5CFA0] bg-[#FEF5DF] dark:bg-[#2E2514] shrink-0">
                   <StorybookImage
                     src={meta.badgeImage}
                     alt={meta.label}
                     className="w-full h-full object-cover scale-105"
                   />
                 </div>
-                <div className="min-w-0">
+                <div className="relative z-10 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
                       {meta.label}

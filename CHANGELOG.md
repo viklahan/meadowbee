@@ -4,6 +4,10 @@ All notable changes to **MeadowBee (by Beuk Studio)** are documented here. Build
 
 ---
 
+## Build #25 — Soft Watercolor Stationery Backgrounds Across All Cards
+- **Painted** 4 bespoke, whisper-light watercolor stationery washes (Honey Gold, Wildflower Bouquet, Sunbeam Streak, and Sky Starlight) plus the neutral Botanical wash inside a shared `SoftCardBackdrop` component tuned for high-contrast readability in both Sunlit Day and Starlit Night modes.
+- **Applied** thematic light card backgrounds across **Spelling Points**, **Today's Bouquet**, **Meadow Streak**, **Meadow Rank**, **Revision List**, **Personal & School Lists**, **Bee Level cards**, **Rewards Vault** (points cards, Treasure Chest gifts, Family Rewards, Rank Ladder, and Medallions), **Mini-Games Hub**, **Answer Revision List**, **Meadow Map** expeditions & stage cards, **Word Bank** controls, and **Parent Hub** dashboards.
+
 ## Build #24 — Unified Botanical Word Card Backdrops Across Every Page
 - **Created** a shared `WordCardBackdrop` component combining the whisper-light watercolor botanical wash with an ultra-transparent diagonal italic serif letterpress print of the word itself.
 - **Applied** the signature word-card backdrop across **Today's Daily Word List**, **Answer Revision List**, **Word Bank**, **Word Story Modal**, **Parent Hub**, **Family Word of the Day**, **Flash Cards**, **Voice Spelling Bee**, **Letter Scramble**, **Pattern Builder**, **Mock Bee Stage** (and post-stage scorecard), and **Family Bee Night** — strictly keeping the transparent word print hidden during active spelling prompts until solved or revealed.

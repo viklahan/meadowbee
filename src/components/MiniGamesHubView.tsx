@@ -13,6 +13,7 @@ import {
   MINI_ROUND_SIZE,
 } from '../utils/memoryTricks';
 import { MiniRoundPicker } from './MiniRoundPicker';
+import { SoftCardBackdrop, type SoftCardVariant } from './SoftCardBackdrop';
 import { Tooltip } from './Tooltip';
 import { useWordBank } from '../hooks/useWordBank';
 import gameVoiceBeeImg from '../assets/images/game_voice_bee_1797799286105.jpg';
@@ -141,6 +142,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
     cta: string;
     imageSrc: string;
     imageAlt: string;
+    cardVariant: SoftCardVariant;
   }> = [
     {
       mode: 'voice_bee',
@@ -154,6 +156,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
       cta: 'Play Voice Bee',
       imageSrc: gameVoiceBeeImg,
       imageAlt: 'Zinnia Bee smiling beside a vintage brass microphone on a sunlit clover meadow stage',
+      cardVariant: 'honey',
     },
     {
       mode: 'scramble',
@@ -167,6 +170,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
       cta: 'Play Letter Scramble',
       imageSrc: gameLetterScrambleImg,
       imageAlt: 'Carved honey-oak wooden puzzle tiles and acorns arranged on a sage picnic cloth in a sunny meadow',
+      cardVariant: 'bouquet',
     },
     {
       mode: 'flashcards',
@@ -180,6 +184,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
       cta: 'Play Flash Cards',
       imageSrc: gameFlashcardsImg,
       imageAlt: 'Illustrated botanical flash cards floating above a sunlit wooden desk beside an open meadow window',
+      cardVariant: 'sky',
     },
   ];
 
@@ -246,22 +251,26 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
 
       {/* Auto-Split 10-Word Mini-Round Selector when a large Personal/School List is picked */}
       {selectedSchoolListEntries && selectedSchoolListEntries.length > MINI_ROUND_SIZE && (
-        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 sm:p-5">
-          <MiniRoundPicker
-            entries={selectedSchoolListEntries}
-            progressMap={progressMap}
-            selectedRoundId={selectedMiniRoundId}
-            onSelectRound={(roundId) => setSelectedMiniRoundId(roundId)}
-            onLaunch={(mode, words) =>
-              onLaunchGame(mode, shuffleWords(words), 'daily', () => shuffleWords(words))
-            }
-          />
+        <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 sm:p-5">
+          <SoftCardBackdrop variant="botanical" intensity="subtle" />
+          <div className="relative z-10">
+            <MiniRoundPicker
+              entries={selectedSchoolListEntries}
+              progressMap={progressMap}
+              selectedRoundId={selectedMiniRoundId}
+              onSelectRound={(roundId) => setSelectedMiniRoundId(roundId)}
+              onLaunch={(mode, words) =>
+                onLaunchGame(mode, shuffleWords(words), 'daily', () => shuffleWords(words))
+              }
+            />
+          </div>
         </div>
       )}
 
       {/* Kid Revision List & 3-Round Revision Callout */}
-      <div className="bg-[#FEF5DF]/70 dark:bg-[#2E2514]/80 border border-[#EFE0B8] dark:border-[#5A461C] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-0.5">
+      <div className="relative overflow-hidden bg-[#FEF5DF]/70 dark:bg-[#2E2514]/80 border border-[#EFE0B8] dark:border-[#5A461C] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <SoftCardBackdrop variant="honey" intensity="medium" />
+        <div className="relative z-10 space-y-0.5">
           <div className="flex items-center gap-1.5 font-display text-sm font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
             <Sparkles className="w-4 h-4 text-[#E09114]" />
             <span>{activeChild.name}’s Answer Revision List &amp; 3-Round Mode</span>
@@ -275,7 +284,7 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
         <button
           type="button"
           onClick={onOpenHoneycombReview}
-          className="px-4 py-2.5 min-h-[40px] rounded-xl bg-white dark:bg-[#18251C] border border-[#EFE0B8] dark:border-[#5A461C] text-[#8A5A0A] dark:text-[#FDE68A] text-xs font-bold hover:bg-[#FFF9E8] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="relative z-10 px-4 py-2.5 min-h-[40px] rounded-xl bg-white dark:bg-[#18251C] border border-[#EFE0B8] dark:border-[#5A461C] text-[#8A5A0A] dark:text-[#FDE68A] text-xs font-bold hover:bg-[#FFF9E8] transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           Open Revision List
         </button>
@@ -286,38 +295,39 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
         {games.map((g) => (
           <div
             key={g.mode}
-            className="group bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl overflow-hidden flex flex-col justify-between hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors"
+            className="group bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl overflow-hidden flex flex-col hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors"
           >
-            <div>
-              {/* Storybook 16:9 Illustration Header */}
-              <div
-                className="relative aspect-[16/9] w-full overflow-hidden border-b border-[#EDF3E7] dark:border-[#24362A]"
-                style={{ backgroundColor: g.accentBg }}
-              >
-                {!failedImages[g.mode] ? (
-                  <img
-                    src={g.imageSrc}
-                    alt={g.imageAlt}
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    onError={() => markImageFailed(g.mode)}
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
-                  />
-                ) : (
-                  <div
-                    className="w-full h-full flex items-center justify-center"
-                    style={{ color: g.accentText }}
-                  >
-                    {g.icon}
-                  </div>
-                )}
-                <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/20 to-transparent"
-                  aria-hidden="true"
+            {/* Storybook 16:9 Illustration Header */}
+            <div
+              className="relative aspect-[16/9] w-full overflow-hidden border-b border-[#EDF3E7] dark:border-[#24362A]"
+              style={{ backgroundColor: g.accentBg }}
+            >
+              {!failedImages[g.mode] ? (
+                <img
+                  src={g.imageSrc}
+                  alt={g.imageAlt}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onError={() => markImageFailed(g.mode)}
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
                 />
-              </div>
+              ) : (
+                <div
+                  className="w-full h-full flex items-center justify-center"
+                  style={{ color: g.accentText }}
+                >
+                  {g.icon}
+                </div>
+              )}
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/20 to-transparent"
+                aria-hidden="true"
+              />
+            </div>
 
-              <div className="p-6 pb-4 space-y-3">
+            <div className="relative overflow-hidden flex-1 flex flex-col justify-between">
+              <SoftCardBackdrop variant={g.cardVariant} intensity="medium" />
+              <div className="relative z-10 p-6 pb-4 space-y-3">
                 <div className="flex items-center gap-3">
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -331,51 +341,52 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
                 </div>
                 <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed">{g.subtitle}</p>
               </div>
-            </div>
 
-            <div className="px-6 pb-6 pt-2 space-y-4">
-              <div className="pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] text-xs font-mono tabular-nums text-[#516354] dark:text-[#A9BBA8]">
-                {g.pointsLine}
+              <div className="relative z-10 px-6 pb-6 pt-2 space-y-4">
+                <div className="pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] text-xs font-mono tabular-nums text-[#516354] dark:text-[#A9BBA8]">
+                  {g.pointsLine}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    asmrAudio.playHoneyPlop();
+                    onLaunchGame(g.mode, drawDeckForCurrentSource(), 'daily', drawDeckForCurrentSource);
+                  }}
+                  className="w-full py-3.5 px-5 rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] font-display font-bold text-sm hover:bg-[#2A7D4F] dark:hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {g.cta}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  asmrAudio.playHoneyPlop();
-                  onLaunchGame(g.mode, drawDeckForCurrentSource(), 'daily', drawDeckForCurrentSource);
-                }}
-                className="w-full py-3.5 px-5 rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] font-display font-bold text-sm hover:bg-[#2A7D4F] dark:hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {g.cta}
-              </button>
             </div>
           </div>
         ))}
 
         {/* 4th Core Mini-Game: Pattern Builder (Tricky Spots) */}
-        <div className="group bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl overflow-hidden flex flex-col justify-between hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors">
-          <div>
-            <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[#EDF3E7] dark:border-[#24362A] bg-[#F3EDFB] dark:bg-[#231C30]">
-              {!failedImages['pattern_builder'] ? (
-                <img
-                  src={gamePatternBuilderImg}
-                  alt="Bluebell Owl inspecting geometric lavender and wood mosaic tiles with a brass magnifying glass"
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  onError={() => markImageFailed('pattern_builder')}
-                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-[#6D3FB8]">
-                  <Shapes className="w-8 h-8" />
-                </div>
-              )}
-              <div
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/20 to-transparent"
-                aria-hidden="true"
+        <div className="group bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl overflow-hidden flex flex-col hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors">
+          <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[#EDF3E7] dark:border-[#24362A] bg-[#F3EDFB] dark:bg-[#231C30]">
+            {!failedImages['pattern_builder'] ? (
+              <img
+                src={gamePatternBuilderImg}
+                alt="Bluebell Owl inspecting geometric lavender and wood mosaic tiles with a brass magnifying glass"
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                onError={() => markImageFailed('pattern_builder')}
+                className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
               />
-            </div>
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-[#6D3FB8]">
+                <Shapes className="w-8 h-8" />
+              </div>
+            )}
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/20 to-transparent"
+              aria-hidden="true"
+            />
+          </div>
 
-            <div className="p-6 pb-4 space-y-3">
+          <div className="relative overflow-hidden flex-1 flex flex-col justify-between">
+            <SoftCardBackdrop variant="sunbeam" intensity="medium" />
+            <div className="relative z-10 p-6 pb-4 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-[#F3EDFB] text-[#6D3FB8]">
                   <Shapes className="w-5 h-5" />
@@ -388,28 +399,28 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
                 Train your spelling eye on tricky spots — double letters, silent letters, vowel teams, soft C/G, and classical endings.
               </p>
             </div>
-          </div>
 
-          <div className="px-6 pb-6 pt-2 space-y-4">
-            <div className="pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] text-xs font-mono tabular-nums text-[#516354] dark:text-[#A9BBA8]">
-              7 orthographic pattern filters · +{activeTierMeta.basePoints} pts/word · first-try streaks
+            <div className="relative z-10 px-6 pb-6 pt-2 space-y-4">
+              <div className="pt-4 border-t border-[#EDF3E7] dark:border-[#24362A] text-xs font-mono tabular-nums text-[#516354] dark:text-[#A9BBA8]">
+                7 orthographic pattern filters · +{activeTierMeta.basePoints} pts/word · first-try streaks
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  asmrAudio.playHoneyPlop();
+                  // For tier selections, pass undefined so PatternBuilder draws fresh from the full tier pool
+                  // across all 7 orthographic pattern families; for daily/school/honeycomb, pass the freshly shuffled set.
+                  const wordsForPattern =
+                    deckSource === 'one_bee' || deckSource === 'two_bee' || deckSource === 'three_bee'
+                      ? WORD_BANK_BY_TIER[deckSource]
+                      : drawDeckForCurrentSource();
+                  onLaunchPatternBuilder(wordsForPattern);
+                }}
+                className="w-full py-3.5 px-5 rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] font-display font-bold text-sm hover:bg-[#2A7D4F] dark:hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Play Pattern Builder
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                asmrAudio.playHoneyPlop();
-                // For tier selections, pass undefined so PatternBuilder draws fresh from the full tier pool
-                // across all 7 orthographic pattern families; for daily/school/honeycomb, pass the freshly shuffled set.
-                const wordsForPattern =
-                  deckSource === 'one_bee' || deckSource === 'two_bee' || deckSource === 'three_bee'
-                    ? WORD_BANK_BY_TIER[deckSource]
-                    : drawDeckForCurrentSource();
-                onLaunchPatternBuilder(wordsForPattern);
-              }}
-              className="w-full py-3.5 px-5 rounded-xl bg-[#1C2B1E] text-white dark:bg-[#F5B82E] dark:text-[#1C2B1E] font-display font-bold text-sm hover:bg-[#2A7D4F] dark:hover:bg-[#FBBF24] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Play Pattern Builder
-            </button>
           </div>
         </div>
       </div>
@@ -426,30 +437,31 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="group bg-[#FEF5DF]/65 dark:bg-[#2E2514]/70 border border-[#EFE0B8] dark:border-[#5A461C] rounded-3xl overflow-hidden flex flex-col justify-between">
-            <div>
-              <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[#EFE0B8] dark:border-[#5A461C] bg-[#FEF5DF] dark:bg-[#2E2514]">
-                {!failedImages['mock_bee'] ? (
-                  <img
-                    src={gameMockBeeStageImg}
-                    alt="Golden honeybee trophy cup and brass hourglass on a sunlit garden spelling bee stage with cheering woodland friends"
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    onError={() => markImageFailed('mock_bee')}
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-[#C27A0A] dark:text-[#F5B82E]">
-                    <Trophy className="w-8 h-8" />
-                  </div>
-                )}
-                <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/20 to-transparent"
-                  aria-hidden="true"
+          <div className="group bg-[#FEF5DF]/65 dark:bg-[#2E2514]/70 border border-[#EFE0B8] dark:border-[#5A461C] rounded-3xl overflow-hidden flex flex-col">
+            <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[#EFE0B8] dark:border-[#5A461C] bg-[#FEF5DF] dark:bg-[#2E2514]">
+              {!failedImages['mock_bee'] ? (
+                <img
+                  src={gameMockBeeStageImg}
+                  alt="Golden honeybee trophy cup and brass hourglass on a sunlit garden spelling bee stage with cheering woodland friends"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onError={() => markImageFailed('mock_bee')}
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
                 />
-              </div>
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[#C27A0A] dark:text-[#F5B82E]">
+                  <Trophy className="w-8 h-8" />
+                </div>
+              )}
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/20 to-transparent"
+                aria-hidden="true"
+              />
+            </div>
 
-              <div className="p-6 pb-4 space-y-2.5">
+            <div className="relative overflow-hidden flex-1 flex flex-col justify-between">
+              <SoftCardBackdrop variant="honey" intensity="medium" />
+              <div className="relative z-10 p-6 pb-4 space-y-2.5">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#18251C] border border-[#EFE0B8] dark:border-[#5A461C] flex items-center justify-center text-[#C27A0A] dark:text-[#F5B82E] shrink-0">
                     <Trophy className="w-5 h-5" />
@@ -462,45 +474,46 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
                   Survival or 10-Word Stage Mock with official Scripps 2:00 + 0:30 clock, hidden letter counts, and a downloadable Champion Certificate PNG.
                 </p>
               </div>
-            </div>
-            <div className="px-6 pb-6 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  asmrAudio.playHoneyPlop();
-                  onLaunchMockBee();
-                }}
-                className="w-full py-3.5 px-5 rounded-xl bg-[#E09114] text-white font-display font-bold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Enter Mock Bee Stage
-              </button>
+              <div className="relative z-10 px-6 pb-6 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    asmrAudio.playHoneyPlop();
+                    onLaunchMockBee();
+                  }}
+                  className="w-full py-3.5 px-5 rounded-xl bg-[#E09114] text-white font-display font-bold text-sm hover:bg-[#C27A0A] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Enter Mock Bee Stage
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="group bg-[#E8F5EC]/75 dark:bg-[#152E21]/75 border border-[#C6E5D0] dark:border-[#28543C] rounded-3xl overflow-hidden flex flex-col justify-between">
-            <div>
-              <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[#C6E5D0] dark:border-[#28543C] bg-[#E8F5EC] dark:bg-[#152E21]">
-                {!failedImages['family_bee'] ? (
-                  <img
-                    src={gameFamilyBeeNightImg}
-                    alt="Woodland friends gathered around a cozy cottage wooden table playing a family spelling board game with warm mugs"
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    onError={() => markImageFailed('family_bee')}
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-[#2A7D4F] dark:text-[#4ADE80]">
-                    <Users className="w-8 h-8" />
-                  </div>
-                )}
-                <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/20 to-transparent"
-                  aria-hidden="true"
+          <div className="group bg-[#E8F5EC]/75 dark:bg-[#152E21]/75 border border-[#C6E5D0] dark:border-[#28543C] rounded-3xl overflow-hidden flex flex-col">
+            <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-[#C6E5D0] dark:border-[#28543C] bg-[#E8F5EC] dark:bg-[#152E21]">
+              {!failedImages['family_bee'] ? (
+                <img
+                  src={gameFamilyBeeNightImg}
+                  alt="Woodland friends gathered around a cozy cottage wooden table playing a family spelling board game with warm mugs"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onError={() => markImageFailed('family_bee')}
+                  className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
                 />
-              </div>
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[#2A7D4F] dark:text-[#4ADE80]">
+                  <Users className="w-8 h-8" />
+                </div>
+              )}
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/20 to-transparent"
+                aria-hidden="true"
+              />
+            </div>
 
-              <div className="p-6 pb-4 space-y-2.5">
+            <div className="relative overflow-hidden flex-1 flex flex-col justify-between">
+              <SoftCardBackdrop variant="bouquet" intensity="medium" />
+              <div className="relative z-10 p-6 pb-4 space-y-2.5">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#18251C] border border-[#C6E5D0] dark:border-[#28543C] flex items-center justify-center text-[#2A7D4F] dark:text-[#4ADE80] shrink-0">
                     <Users className="w-5 h-5" />
@@ -513,32 +526,33 @@ export const MiniGamesHubView: React.FC<MiniGamesHubViewProps> = ({
                   2–4 players share one screen with privacy handoffs, fair per-player Bee Tier handicaps (kids vs. parents), and a Winner Certificate!
                 </p>
               </div>
-            </div>
-            <div className="px-6 pb-6 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  asmrAudio.playHoneyPlop();
-                  onLaunchFamilyBee();
-                }}
-                className="w-full py-3.5 px-5 rounded-xl bg-[#2A7D4F] text-white font-display font-bold text-sm hover:bg-[#226640] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                Host Family Bee Night
-              </button>
+              <div className="relative z-10 px-6 pb-6 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    asmrAudio.playHoneyPlop();
+                    onLaunchFamilyBee();
+                  }}
+                  className="w-full py-3.5 px-5 rounded-xl bg-[#2A7D4F] text-white font-display font-bold text-sm hover:bg-[#226640] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Host Family Bee Night
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* Points System Guide */}
-      <section className="bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6">
-        <div className="flex items-center gap-2 mb-3">
+      <section className="relative overflow-hidden bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6">
+        <SoftCardBackdrop variant="honey" intensity="subtle" />
+        <div className="relative z-10 flex items-center gap-2 mb-3">
           <Sparkles className="w-4 h-4 text-[#E09114]" />
           <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
             How Spelling Points Work
           </h3>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs text-[#516354] dark:text-[#A9BBA8]">
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs text-[#516354] dark:text-[#A9BBA8]">
           <div>
             <div className="font-mono font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mb-0.5">One / Two / Three Bee</div>
             <p>Earn +10, +20, or +30 base points for every word spelled accurately.</p>

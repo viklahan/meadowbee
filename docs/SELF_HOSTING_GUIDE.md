@@ -19,14 +19,14 @@
 
 ```bash
 # Clone & install
-git clone https://github.com/your-org/meadowbee.git
+git clone https://github.com/viklahan/meadowbee.git
 cd meadowbee
 npm install
 
 # Run local dev server (http://localhost:3001)
 npm run dev
 
-# Run type-check + 73+ unit tests + Firestore rules verifier
+# Run type-check + 120+ unit tests + Firestore rules verifier
 npm run lint
 npm test
 npm run check:rules

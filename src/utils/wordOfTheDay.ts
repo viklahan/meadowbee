@@ -38,13 +38,26 @@ function stableHash(str: string): number {
 export function pickWordOfTheDay(dateKey: string = getTodayDateKey()): WordEntry | null {
   if (!WORD_BANK.length) return null;
 
+  const preferredWithClues = WORD_BANK.filter(
+    (w) =>
+      w.word.length >= 5 &&
+      w.word.length <= 12 &&
+      (w.tier === 'two_bee' || w.contentSource === 'curated') &&
+      Boolean(w.definition.trim()) &&
+      Boolean(w.sentence.trim())
+  );
   const preferred = WORD_BANK.filter(
     (w) =>
       w.word.length >= 5 &&
       w.word.length <= 12 &&
       (w.tier === 'two_bee' || w.contentSource === 'curated')
   );
-  const pool = preferred.length >= 10 ? preferred : WORD_BANK;
+  const pool =
+    preferredWithClues.length >= 10
+      ? preferredWithClues
+      : preferred.length >= 10
+      ? preferred
+      : WORD_BANK;
   const idx = stableHash(`meadowbee-wotd-${dateKey}`) % pool.length;
   return pool[idx] ?? WORD_BANK[0];
 }

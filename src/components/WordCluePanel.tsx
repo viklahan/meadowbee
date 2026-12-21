@@ -132,6 +132,11 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   );
   const [speakingKind, setSpeakingKind] = useState<string | null>(null);
 
+  useEffect(() => {
+    setOpenClue(defaultHasContent ? defaultOpenClue : 'none');
+    setSpeakingKind(null);
+  }, [entry.word, defaultOpenClue, defaultHasContent]);
+
   const handleSpeak = (kind: string, text: string, slow = false) => {
     if (!text.trim()) return;
     // Play pronunciation cleanly without an overlapping UI plop SFX that clips the opening consonant.
@@ -440,6 +445,13 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
     );
   }
 
+  const anyQuizCluePending = waitingForSentence || waitingForHistory || waitingForDef;
+  const anyQuizClueAvailable = sentenceInfo.hasSentence || historyInfo.hasHistory || hasDefinition;
+  const activeClueHasContent =
+    (openClue === 'sentence' && (waitingForSentence || sentenceInfo.hasSentence)) ||
+    (openClue === 'history' && historyInfo.hasHistory) ||
+    (openClue === 'definition' && hasDefinition);
+
   // Official Spelling Bee Pronouncer Clue Bar for active testing
   return (
     <div className="space-y-3">
@@ -468,93 +480,105 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           </button>
         </Tooltip>
 
-        <Tooltip
-          content={
-            cluesLocked
-              ? cluesLockedReason
-              : sentenceInfo.hasSentence
-              ? 'Hear & read a real dictionary sentence (target word stays hidden)'
-              : NOT_YET
-          }
-        >
-          <button
-            type="button"
-            disabled={cluesLocked || !sentenceInfo.hasSentence}
-            onClick={() => {
-              setOpenClue('sentence');
-              handleSpeak('sentence', sentenceInfo.raw);
-            }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
-              openClue === 'sentence' && sentenceInfo.hasSentence
-                ? 'bg-[#E9F4FB] dark:bg-[#152836] border-[#9ECAE6] dark:border-[#326A91] text-[#1F6899] dark:text-[#7DD3FC]'
-                : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D]'
-            }`}
+        {(waitingForSentence || sentenceInfo.hasSentence) && (
+          <Tooltip
+            content={
+              cluesLocked
+                ? cluesLockedReason
+                : waitingForSentence
+                ? 'Checking dictionaries for a real example sentence…'
+                : 'Hear & read a real dictionary sentence (target word stays hidden)'
+            }
           >
-            <MessageSquareQuote className="w-4 h-4" />
-            <span>{speakingKind === 'sentence' ? 'Speaking...' : 'Use in Sentence'}</span>
-          </button>
-        </Tooltip>
+            <button
+              type="button"
+              disabled={cluesLocked || waitingForSentence || !sentenceInfo.hasSentence}
+              onClick={() => {
+                setOpenClue('sentence');
+                handleSpeak('sentence', sentenceInfo.raw);
+              }}
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55 disabled:cursor-not-allowed ${
+                openClue === 'sentence' && sentenceInfo.hasSentence
+                  ? 'bg-[#E9F4FB] dark:bg-[#152836] border-[#9ECAE6] dark:border-[#326A91] text-[#1F6899] dark:text-[#7DD3FC]'
+                  : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D]'
+              }`}
+            >
+              <MessageSquareQuote className="w-4 h-4" />
+              <span>
+                {waitingForSentence
+                  ? 'Checking Sentence…'
+                  : speakingKind === 'sentence'
+                  ? 'Speaking...'
+                  : 'Use in Sentence'}
+              </span>
+            </button>
+          </Tooltip>
+        )}
 
-        <Tooltip
-          content={
-            cluesLocked
-              ? cluesLockedReason
-              : historyInfo.hasHistory
-              ? 'Discover where this word came from in history'
-              : NOT_YET
-          }
-        >
-          <button
-            type="button"
-            disabled={cluesLocked || !historyInfo.hasHistory}
-            onClick={() => {
-              const next = openClue === 'history' ? 'none' : 'history';
-              setOpenClue(next);
-              if (next === 'history') handleSpeak('history', historyInfo.spokenText);
-            }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
-              openClue === 'history'
-                ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E5C97B] dark:border-[#7A5D24] text-[#8A5A0A] dark:text-[#FDE68A]'
-                : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D]'
-            }`}
+        {(waitingForHistory || historyInfo.hasHistory) && (
+          <Tooltip
+            content={
+              cluesLocked
+                ? cluesLockedReason
+                : waitingForHistory
+                ? 'Checking dictionaries for word history…'
+                : 'Discover where this word came from in history'
+            }
           >
-            <History className="w-4 h-4" />
-            <span>Word History</span>
-          </button>
-        </Tooltip>
+            <button
+              type="button"
+              disabled={cluesLocked || waitingForHistory || !historyInfo.hasHistory}
+              onClick={() => {
+                const next = openClue === 'history' ? 'none' : 'history';
+                setOpenClue(next);
+                if (next === 'history') handleSpeak('history', historyInfo.spokenText);
+              }}
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55 disabled:cursor-not-allowed ${
+                openClue === 'history'
+                  ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E5C97B] dark:border-[#7A5D24] text-[#8A5A0A] dark:text-[#FDE68A]'
+                  : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D]'
+              }`}
+            >
+              <History className="w-4 h-4" />
+              <span>{waitingForHistory ? 'Checking History…' : 'Word History'}</span>
+            </button>
+          </Tooltip>
+        )}
 
-        <Tooltip
-          content={
-            cluesLocked
-              ? cluesLockedReason
-              : hasDefinition
-              ? 'Hear & read what the word means'
-              : NOT_YET
-          }
-        >
-          <button
-            type="button"
-            disabled={cluesLocked || !hasDefinition}
-            onClick={() => {
-              const next = openClue === 'definition' ? 'none' : 'definition';
-              setOpenClue(next);
-              if (next === 'definition') {
-                handleSpeak(
-                  'definition',
-                  [effectiveEntry.partOfSpeech, effectiveEntry.definition].filter(Boolean).join('. ')
-                );
-              }
-            }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${
-              openClue === 'definition'
-                ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-[#A7D7B8] dark:border-[#2E6246] text-[#2A7D4F] dark:text-[#4ADE80]'
-                : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D]'
-            }`}
+        {(waitingForDef || hasDefinition) && (
+          <Tooltip
+            content={
+              cluesLocked
+                ? cluesLockedReason
+                : waitingForDef
+                ? 'Checking dictionaries for definition…'
+                : 'Hear & read what the word means'
+            }
           >
-            <BookOpen className="w-4 h-4" />
-            <span>Definition</span>
-          </button>
-        </Tooltip>
+            <button
+              type="button"
+              disabled={cluesLocked || waitingForDef || !hasDefinition}
+              onClick={() => {
+                const next = openClue === 'definition' ? 'none' : 'definition';
+                setOpenClue(next);
+                if (next === 'definition') {
+                  handleSpeak(
+                    'definition',
+                    [effectiveEntry.partOfSpeech, effectiveEntry.definition].filter(Boolean).join('. ')
+                  );
+                }
+              }}
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-55 disabled:cursor-not-allowed ${
+                openClue === 'definition'
+                  ? 'bg-[#E8F5EC] dark:bg-[#152E21] border-[#A7D7B8] dark:border-[#2E6246] text-[#2A7D4F] dark:text-[#4ADE80]'
+                  : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#F2F6EC] dark:hover:bg-[#273B2D]'
+              }`}
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>{waitingForDef ? 'Checking Meaning…' : 'Definition'}</span>
+            </button>
+          </Tooltip>
+        )}
       </div>
 
       {cluesLocked && (
@@ -569,7 +593,13 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
         {quizMetaParts.join(' · ')}
       </p>
 
-      {openClue !== 'none' && (
+      {!anyQuizCluePending && !anyQuizClueAvailable && (
+        <p className="text-center text-xs text-[#516354] dark:text-[#A9BBA8] italic max-w-md mx-auto">
+          Listen closely to Pronunciation &amp; Slow — extra dictionary clues aren’t listed for this word yet.
+        </p>
+      )}
+
+      {activeClueHasContent && (
         <div className="max-w-xl mx-auto p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-left">
           {openClue === 'sentence' && (waitingForSentence || sentenceInfo.hasSentence) && (
             <div>

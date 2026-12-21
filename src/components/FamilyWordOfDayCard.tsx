@@ -52,7 +52,12 @@ export const FamilyWordOfDayCard: React.FC = () => {
   }>({ kind: 'idle', message: '' });
 
   const [liveClues, setLiveClues] = useState<LiveWordClues | null>(() =>
-    entry && !entry.sentence.trim() ? getCachedLiveWordClues(entry.word) : null
+    entry && (!entry.sentence.trim() || !entry.definition.trim())
+      ? getCachedLiveWordClues(entry.word)
+      : null
+  );
+  const [isFetchingSentence, setIsFetchingSentence] = useState<boolean>(() =>
+    Boolean(entry && !entry.sentence.trim() && !getCachedLiveWordClues(entry.word)?.sentence)
   );
 
   useEffect(() => {
@@ -63,13 +68,22 @@ export const FamilyWordOfDayCard: React.FC = () => {
     setShowSentence(false);
     setFeedback({ kind: 'idle', message: '' });
     preloadWordAudio([entry], getSpeechPreferences().accent);
-    if (!entry.sentence.trim()) {
-      setLiveClues(getCachedLiveWordClues(entry.word));
-      void lookupLiveWordClues(entry.word, { sentence: true, wordHistory: false }).then((res) => {
-        if (!cancelled && res) setLiveClues(res);
-      });
+    const needSent = !entry.sentence.trim();
+    const needDef = !entry.definition.trim();
+    if (needSent || needDef) {
+      const cached = getCachedLiveWordClues(entry.word);
+      setLiveClues(cached);
+      setIsFetchingSentence(Boolean(needSent && !cached?.sentence));
+      void lookupLiveWordClues(entry.word, { sentence: needSent, definition: needDef, wordHistory: false })
+        .then((res) => {
+          if (!cancelled && res) setLiveClues(res);
+        })
+        .finally(() => {
+          if (!cancelled) setIsFetchingSentence(false);
+        });
     } else {
       setLiveClues(null);
+      setIsFetchingSentence(false);
     }
     return () => {
       cancelled = true;
@@ -98,8 +112,13 @@ export const FamilyWordOfDayCard: React.FC = () => {
   const myResult = wotdState.results[activeChild.id];
   const alreadySolved = Boolean(myResult?.solved);
   const targetLen = spellingKey(entry.word).length;
-  const effectiveEntry = liveClues?.sentence && !entry.sentence.trim()
-    ? { ...entry, sentence: liveClues.sentence }
+  const effectiveEntry = liveClues
+    ? {
+        ...entry,
+        sentence: entry.sentence.trim() || liveClues.sentence || '',
+        definition: entry.definition.trim() || liveClues.definition || '',
+        partOfSpeech: entry.partOfSpeech.trim() || liveClues.partOfSpeech || '',
+      }
     : entry;
   const sentenceInfo = getExampleSentence(effectiveEntry);
   const safeDefinition = maskSpellingLeak(effectiveEntry.definition, entry.word, entry.alternateSpellings);
@@ -281,18 +300,24 @@ export const FamilyWordOfDayCard: React.FC = () => {
               <Turtle className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
               <span>Slow</span>
             </button>
-            <button
-              type="button"
-              disabled={!sentenceInfo.hasSentence}
-              title={sentenceInfo.hasSentence ? 'Hear and read a real dictionary sentence' : 'No dictionary sentence available yet.'}
-              onClick={() => {
-                setShowSentence((s) => !s);
-                speakText(sentenceInfo.raw);
-              }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:bg-[#E9F4FB] dark:hover:bg-[#152836] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-            >
-              <span>Use in Sentence</span>
-            </button>
+            {(isFetchingSentence || sentenceInfo.hasSentence) && (
+              <button
+                type="button"
+                disabled={isFetchingSentence || !sentenceInfo.hasSentence}
+                title={
+                  isFetchingSentence
+                    ? 'Checking dictionaries for a real example sentence…'
+                    : 'Hear and read a real dictionary sentence'
+                }
+                onClick={() => {
+                  setShowSentence((s) => !s);
+                  speakText(sentenceInfo.raw);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:bg-[#E9F4FB] dark:hover:bg-[#152836] cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+              >
+                <span>{isFetchingSentence ? 'Checking Sentence…' : 'Use in Sentence'}</span>
+              </button>
+            )}
           </div>
 
           {(safeDefinition || (showSentence && sentenceInfo.hasSentence)) && (

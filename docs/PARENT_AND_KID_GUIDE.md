@@ -88,7 +88,7 @@ Inside **Parent Hub → Family Wishes**, parents can add real-life rewards tailo
 Have a weekly school spelling list or classroom bee list?
 
 1. Open **Parent Hub → Custom Word Lists**.
-2. Paste words directly (one word per line, or comma-separated) OR upload a `.txt` or `.csv` file (up to **100 words per list**).
+2. Paste words directly (one word per line, or comma-separated) OR upload a `.txt` or `.csv` file (up to **1,000 words per list**).
    - Optional CSV columns supported: `word,definition,sentence,origin,partOfSpeech`
    - Even a plain list of words works immediately—MeadowBee cleans whitespace, deduplicates entries, and lets you assign the list to one or all kids!
 3. **Printable Study Sheets**: Tap **Print Study Sheet** on any custom list or weak-word set to generate a clean, ink-friendly study sheet for refrigerator review or classroom binders.

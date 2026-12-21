@@ -4,6 +4,25 @@ All notable changes to **MeadowBee (by Beuk Studio)** are documented here. Build
 
 ---
 
+## Build #23 — Doc Sync & Graceful Missing-Clue UX
+- **Synced** `README.md`, `CHANGELOG.md`, `docs/PARENT_AND_KID_GUIDE.md`, and `docs/SELF_HOSTING_GUIDE.md` with current repository details (`viklahan/meadowbee.git`, 1,000-word custom list limit, 75-stage Meadow Map, and 120+ unit tests).
+- **Improved** young-speller clue UX across `WordCluePanel.tsx`, `FlashcardsGame.tsx`, `FamilyWordOfDayCard.tsx`, and `wordOfTheDay.ts`: while live dictionary lookups run, buttons show calm loading text; unavailable clues are omitted cleanly instead of leaving dead disabled buttons or blank boxes; and **Family Word of the Day** prioritizes words with verified pre-filled definitions and sentences.
+
+## Build #22 — Unique Chapter Stage Thumbnails & Strict Zero-Fabrication Audit
+- **Assigned** 25 completely unique storybook illustrations per Bee expedition (zero duplicate thumbnails inside any chapter or across a Bee's 25 stages) with 6 new custom watercolor stage landscapes and dedicated chapter landmark banners, keeping uncleared stages muted in grayscale until completed.
+- **Removed** all remaining synthetic sentence and origin fallbacks from `clueSafety.ts` and all game/print callers, backed by `wordIntegrity.test.ts` verifying zero lost words and zero fabricated clues.
+
+## Build #21 — True Word Randomization Everywhere
+- **Added** high-entropy Fisher-Yates shuffling and rolling session anti-repeat history (`wordShuffle.ts`) across Daily Meadow, Mini-Games, Voice Bee, Letter Scramble, Flash Cards, Pattern Builder, Mock Bee Stage, and Revision rounds so word sequences never repeat predictably.
+
+## Build #19–#20 — Proper-Noun Live Lookups & Storybook Library / Rewards Art
+- **Upgraded** `liveDictionary.ts` with case-preserving Wiktionary, Tatoeba, Datamuse, and English Wikipedia summary lookups for proper nouns and cultural loanwords (such as *Kutani*, *Meissen*, and *Rorschach*), eliminating generic *"English Lexicon"* boilerplate.
+- **Added** watercolor banners to the Rewards Vault and Word Bank Explorer, plus whisper-light botanical washes and transparent letterpress word prints on Word Bank cards.
+
+## Build #12–#18 — 1,000-Word Custom Lists, Illustrated Meadow Maps, Holiday Stickers & Mini-Games Art
+- **Raised** Custom Word List capacity to **1,000 words per list** across `firestore.rules`, `firebase-blueprint.json`, and the CSV/TXT importer.
+- **Expanded** the Meadow Map to **75 illustrated stages** (3 Bee expeditions × 5 chapters × 5 stages) with custom storybook panoramas, added the **Christmas Holiday Sticker Pack** giveaway, and added illustrated cards across the Mini-Games Hub.
+
 ## Build #11 — Crystal-Clear Audio, Zero-Fabrication Clues, Scripps 2:00 + 0:30 Clock & Competition Modes
 - **Upgraded** pronunciation audio (`speechEngine.ts`, `liveDictionary.ts`, `mwClues.ts`) with multi-source human studio audio preloading (official Merriam-Webster CDN audio → cached `dictionaryapi.dev` → Wikimedia Commons → Neural/Enhanced TTS fallback), pitch-preserved `0.78×` studio human audio in Slow & Clear mode, zero overlapping SFX before speech, and a clean post-cancel TTS settle gap.
 - **Enforced** strict zero-fabrication across all clues and stats: removed synthetic fallback sentences from `clueSafety.ts`, removed custom-word fabrication in `memoryTricks.ts`, upgraded MW & Wiktionary sentence selectors to reject short fragments, and display `—` for unpracticed accuracy metrics.

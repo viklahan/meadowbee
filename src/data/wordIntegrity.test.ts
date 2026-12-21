@@ -17,6 +17,9 @@ test('zero lost words: every curated featured word is present in WORD_BANK with 
       bankKeys.has(spellingKey(seed.word)),
       `Missing curated word in WORD_BANK: ${seed.word}`
     );
+    assert.ok(seed.definition.trim().length > 0, `Curated word missing definition: ${seed.word}`);
+    assert.ok(seed.sentence.trim().length > 0, `Curated word missing sentence: ${seed.word}`);
+    assert.ok(seed.wordHistory.trim().length > 0, `Curated word missing wordHistory: ${seed.word}`);
   }
   assert.equal(WORD_BANK.length, FEATURED_WORDS.length);
   assert.equal(

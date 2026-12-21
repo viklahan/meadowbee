@@ -14,7 +14,7 @@
 [![Interactive Tour](https://img.shields.io/badge/Interactive_Tour-7_Chapters-C27A0A?style=for-the-badge&logo=compass&logoColor=white)](https://meadowbee.amplify.app/?tour=1)
 [![Free Sticker Pack](https://img.shields.io/badge/Free_Stickers-12_Die--Cut_PNGs-D95B43?style=for-the-badge&logo=sparkles&logoColor=white)](https://meadowbee.amplify.app/?stickers=free)
 
-[![Build](https://img.shields.io/badge/Build-%2310-E8B931?style=flat-square&labelColor=233827)](CHANGELOG.md)
+[![Build](https://img.shields.io/badge/Build-%2323-E8B931?style=flat-square&labelColor=233827)](CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-1F6899?style=flat-square&logo=react&logoColor=white)](docs/ARCHITECTURE.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](docs/ARCHITECTURE.md)
 [![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](docs/ARCHITECTURE.md)
@@ -50,9 +50,9 @@ Most spelling apps feel like loud arcade casinos or sterile worksheets. **Meadow
 | For Kids & Young Spellers | For Parents & Teachers | For Open-Source Builders |
 | :--- | :--- | :--- |
 | 🎙️ **Voice Spelling Bee** with spoken pronunciations, parts of speech, language of origin, definitions & example sentences | 👨‍👩‍👧 **Multi-Kid Family Accounts** under one Google sign-in with an account picker and a **4-digit Parent PIN** | ⚡ **Modern Stack:** React 19, TypeScript, Vite 8, Tailwind CSS v4, Motion & Lucide |
-| ⌨️ **Phone-Native + Letter Pad Input** — tap the answer box to use your phone's real keyboard, or toggle the tactile A–Z Letter Pad anytime | 📥 **Custom Word Lists** — paste or upload `.txt`/`.csv` lists (up to 100 words), or print clean study sheets | 📱 **Self-Healing Offline PWA** — `injectManifest` Service Worker + pre-boot `/version.json` auto-updater |
-| 🗺️ **12-Stage Meadow Map** across 3 Bee Tiers with gentle Boss Milestones & **Red → Green** 3-round guided revision | 📊 **Parent Hub & Analytics** — spot tricky words, review mastery timelines, and celebrate streaks | 🔒 **Privacy-First Firestore Rules** — strict family-scoped data isolation verified by automated security checks |
-| 🎁 **Meadow Rewards Vault** — spend earned points on cozy collectibles & real family wishes without ever shrinking Lifetime Rank! | 🖨️ **Free 12-Sticker Pack** — one-click transparent die-cut PNGs and ready-to-print 8.5×11" US Letter sheets | 🧪 **Tested & Maintainable** — 73+ unit tests covering scoring, revision loops, CSV imports & sticker exports |
+| ⌨️ **Phone-Native + Letter Pad Input** — tap the answer box to use your phone's real keyboard, or toggle the tactile A–Z Letter Pad anytime | 📥 **Custom Word Lists** — paste or upload `.txt`/`.csv` lists (up to 1,000 words), or print clean study sheets | 📱 **Self-Healing Offline PWA** — `injectManifest` Service Worker + pre-boot `/version.json` auto-updater |
+| 🗺️ **75-Stage Meadow Map** across 3 Bee Tiers (5 chapters × 5 stages) with unique illustrated landmarks & **Red → Green** 3-round guided revision | 📊 **Parent Hub & Analytics** — spot tricky words, review mastery timelines, and celebrate streaks | 🔒 **Privacy-First Firestore Rules** — strict family-scoped data isolation verified by automated security checks |
+| 🎁 **Meadow Rewards Vault** — spend earned points on cozy collectibles & real family wishes without ever shrinking Lifetime Rank! | 🖨️ **Free Sticker Packs** — Classic Meadow & Christmas Holiday transparent die-cut PNGs and 8.5×11" US Letter sheets | 🧪 **Tested & Maintainable** — 120+ unit tests covering scoring, randomization, zero-fabrication clues, CSV imports & sticker exports |
 
 ---
 
@@ -230,7 +230,7 @@ flowchart TD
 | **Auth & Cloud Sync** | Firebase `13` (Auth + Cloud Firestore) | Seamless multi-device family sync with explicit Google Account Picker (`prompt: 'select_account'`) |
 | **Sticker & Print Studio** | Browser HTML5 Canvas API | Zero-backend `1024×1024` transparent die-cut PNG & `2550×3300` US Letter sheet export |
 | **Hosting & Delivery** | AWS Amplify + `customHttp.yml` | Global HTTPS CDN with immutable hashed assets and `no-store` headers on `index.html`, `sw.js`, and `version.json` |
-| **Quality & Testing** | Node Test Runner (`tsx --test`), `tsc --noEmit`, Firestore Rules Checker | Fast 73+ unit test suite and automated security-rule verification |
+| **Quality & Testing** | Node Test Runner (`tsx --test`), `tsc --noEmit`, Firestore Rules Checker | Fast 120+ unit test suite and automated security-rule verification |
 
 > 📐 **Want the deep dive?** Read **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** for all **4 Mermaid diagrams** (System Architecture, Pre-Boot Self-Healing PWA Updater Sequence, Dual-Layer Sync & Security Rules, and Red→Green Mastery State Machine).
 
@@ -242,7 +242,7 @@ Get MeadowBee running locally in under a minute:
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-org/meadowbee.git
+git clone https://github.com/viklahan/meadowbee.git
 cd meadowbee
 
 # 2. Install dependencies
@@ -259,7 +259,7 @@ npm run dev
 | `npm run dev` | Starts Vite development server (`http://localhost:3001`) |
 | `npm run build` | Compiles production bundle, custom Service Worker & `dist/version.json` |
 | `npm run lint` | Runs strict TypeScript type-checking (`tsc --noEmit`) |
-| `npm test` | Runs all 73+ unit tests (`tsx --test src/**/*.test.ts`) |
+| `npm test` | Runs all 120+ unit tests (`tsx --test src/**/*.test.ts`) |
 | `npm run check:rules` | Validates `firestore.rules` syntax and security invariants |
 | `node scripts/capture-screenshots.mjs` | Regenerates all 10 desktop & mobile tour screenshots into `public/tour/` |
 
@@ -280,7 +280,7 @@ Everything families, teachers, and contributors need is organized right here in 
 | **[🏗️ Architecture & Tech Stack](docs/ARCHITECTURE.md)** | Builders | 4 Mermaid diagrams, data flow, PWA cache architecture & mastery state machine |
 | **[☁️ Self-Hosting, Firebase & Amplify Guide](docs/SELF_HOSTING_GUIDE.md)** | Builders | Local setup, Google Auth domains, Firestore rules, Amplify `customHttp.yml` & word scripts |
 | **[📖 Word Sources & Dictionary Workflow](docs/WORD_SOURCES.md)** | Builders | Optional Merriam-Webster API enrichment & ethical word-list sourcing |
-| **[📜 Changelog](CHANGELOG.md)** | Everyone | Full history from Build #1 through Build #9 |
+| **[📜 Changelog](CHANGELOG.md)** | Everyone | Full history from Build #1 through Build #23 |
 | **[🤝 Contributing Guide](CONTRIBUTING.md)** | Contributors | Dev workflow, testing standards, Beuk Studio design principles & family privacy guidelines |
 
 ---

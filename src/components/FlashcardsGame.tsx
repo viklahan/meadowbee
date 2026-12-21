@@ -89,14 +89,19 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       ? getCachedLiveWordClues(current.word)
       : null
   );
-  const [isFetchingLiveSentence, setIsFetchingLiveSentence] = useState<boolean>(() =>
-    Boolean(current && !current.sentence.trim() && !getCachedLiveWordClues(current.word)?.sentence)
+  const [isFetchingLiveClues, setIsFetchingLiveClues] = useState<boolean>(() =>
+    Boolean(
+      current &&
+        ((!current.sentence.trim() && !getCachedLiveWordClues(current.word)?.sentence) ||
+          (!current.definition.trim() && !getCachedLiveWordClues(current.word)?.definition) ||
+          (!current.wordHistory.trim() && !getCachedLiveWordClues(current.word)?.wordHistory))
+    )
   );
 
   useEffect(() => {
     if (!current) {
       setLiveClues(null);
-      setIsFetchingLiveSentence(false);
+      setIsFetchingLiveClues(false);
       return;
     }
     let cancelled = false;
@@ -105,23 +110,29 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
     const needDef = !current.definition.trim();
     if (!needSent && !needHist && !needDef) {
       setLiveClues(null);
-      setIsFetchingLiveSentence(false);
+      setIsFetchingLiveClues(false);
       return;
     }
     const cached = getCachedLiveWordClues(current.word);
     setLiveClues(cached);
-    setIsFetchingLiveSentence(needSent && !cached?.sentence);
+    setIsFetchingLiveClues(
+      Boolean(
+        (needSent && !cached?.sentence) ||
+          (needDef && !cached?.definition) ||
+          (needHist && !cached?.wordHistory)
+      )
+    );
     void lookupLiveWordClues(current.word, { sentence: needSent, wordHistory: needHist, definition: needDef })
       .then((res) => {
         if (!cancelled && res) setLiveClues(res);
       })
       .finally(() => {
-        if (!cancelled) setIsFetchingLiveSentence(false);
+        if (!cancelled) setIsFetchingLiveClues(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [current?.word, current?.sentence, current?.wordHistory]);
+  }, [current?.word, current?.sentence, current?.wordHistory, current?.definition]);
 
   useEffect(() => {
     if (advanceTimerRef.current) {
@@ -651,7 +662,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
             </div>
 
             <div className="flex items-center justify-between text-xs text-[#516354] dark:text-[#A9BBA8] pt-2 border-t border-[#EDF3E7] dark:border-[#24362A]">
-              <span>Need a hint? Flip card for Definition, Sentence & Word History.</span>
+              <span>Need a hint? Flip card for clues, or listen at Slow &amp; Clear speed.</span>
               {attemptsOnWord >= 2 && status !== 'correct' && (
                 <Tooltip content="Skip this word. No points for it, and your combo resets. It will come back for practice.">
                   <button
@@ -689,96 +700,116 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
             </div>
 
             <div className="space-y-3 my-4">
-              <div className="p-3.5 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">Definition</span>
-                  <button
-                    type="button"
-                    disabled={!clueEntry.definition}
-                    onClick={() => {
-                      speakText(clueEntry.definition);
-                    }}
-                    className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] hover:underline cursor-pointer disabled:hidden"
-                  >
-                    Listen
-                  </button>
-                </div>
-                <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">
-                  {safeDefinition || (
-                    <span className="italic text-[#7B8B7D] dark:text-[#8CA38D]">
-                      Not in the dictionaries yet.
-                    </span>
-                  )}
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] flex items-center gap-1.5">
-                    <MessageSquareQuote className="w-3.5 h-3.5" />
-                    <span>
-                      Word in a Sentence
-                      {!isFetchingLiveSentence && !current.sentence.trim() && liveClues?.sentence
-                        ? ` · ${liveClues.sentenceSource || 'Dictionary'}`
-                        : !isFetchingLiveSentence && sentenceInfo.isFallback
-                        ? ' · Practice'
-                        : ''}
-                    </span>
-                  </span>
-                  {!isFetchingLiveSentence && sentenceInfo.hasSentence && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        speakText(sentenceInfo.raw);
-                      }}
-                      className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer"
-                    >
-                      Listen
-                    </button>
+              {(safeDefinition || (isFetchingLiveClues && !current.definition.trim())) && (
+                <div className="p-3.5 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80]">Definition</span>
+                    {Boolean(clueEntry.definition) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          speakText(clueEntry.definition);
+                        }}
+                        className="text-xs font-semibold text-[#2A7D4F] dark:text-[#4ADE80] hover:underline cursor-pointer"
+                      >
+                        Listen
+                      </button>
+                    )}
+                  </div>
+                  {safeDefinition ? (
+                    <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] leading-relaxed">
+                      {safeDefinition}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-[#7B8B7D] dark:text-[#8CA38D] italic leading-relaxed">
+                      Finding definition…
+                    </p>
                   )}
                 </div>
-                {isFetchingLiveSentence && !current.sentence.trim() && !liveClues?.sentence ? (
-                  <p className="text-sm text-[#7B8B7D] dark:text-[#8CA38D] italic leading-relaxed">
-                    Finding a real example sentence…
-                  </p>
-                ) : sentenceInfo.hasSentence ? (
-                  <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">
-                    “{sentenceInfo.masked}”
-                  </p>
-                ) : (
-                  <p className="text-sm text-[#7B8B7D] dark:text-[#8CA38D] italic leading-relaxed">
-                    No example sentence available yet.
-                  </p>
-                )}
-              </div>
+              )}
 
-              <div className="p-3.5 rounded-xl bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border border-[#EFE0B8] dark:border-[#5A461C]">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] flex items-center gap-1.5">
-                    <History className="w-3.5 h-3.5" />
-                    {historyInfo.heading}
-                  </span>
+              {(sentenceInfo.hasSentence || (isFetchingLiveClues && !current.sentence.trim())) && (
+                <div className="p-3.5 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234]">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] flex items-center gap-1.5">
+                      <MessageSquareQuote className="w-3.5 h-3.5" />
+                      <span>
+                        Word in a Sentence
+                        {!isFetchingLiveClues && !current.sentence.trim() && liveClues?.sentence
+                          ? ` · ${liveClues.sentenceSource || 'Dictionary'}`
+                          : ''}
+                      </span>
+                    </span>
+                    {sentenceInfo.hasSentence && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          speakText(sentenceInfo.raw);
+                        }}
+                        className="text-xs font-semibold text-[#1F6899] dark:text-[#7DD3FC] hover:underline cursor-pointer"
+                      >
+                        Listen
+                      </button>
+                    )}
+                  </div>
+                  {sentenceInfo.hasSentence ? (
+                    <p className="text-sm text-[#1C2B1E] dark:text-[#F2F7F0] italic leading-relaxed">
+                      “{sentenceInfo.masked}”
+                    </p>
+                  ) : (
+                    <p className="text-sm text-[#7B8B7D] dark:text-[#8CA38D] italic leading-relaxed">
+                      Finding a real example sentence…
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {(historyInfo.hasHistory || (isFetchingLiveClues && !current.wordHistory.trim())) && (
+                <div className="p-3.5 rounded-xl bg-[#FEF5DF]/80 dark:bg-[#2E2514]/85 border border-[#EFE0B8] dark:border-[#5A461C]">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] flex items-center gap-1.5">
+                      <History className="w-3.5 h-3.5" />
+                      {historyInfo.heading}
+                    </span>
+                    {historyInfo.hasHistory && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          speakText(historyInfo.spokenText);
+                        }}
+                        className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:underline cursor-pointer"
+                      >
+                        Listen
+                      </button>
+                    )}
+                  </div>
+                  {historyInfo.hasHistory ? (
+                    <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">
+                      {historyInfo.text}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-[#8A6D3B] dark:text-[#C8B282] italic leading-relaxed">
+                      Finding word history…
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {!isFetchingLiveClues && !safeDefinition && !sentenceInfo.hasSentence && !historyInfo.hasHistory && (
+                <div className="p-4 rounded-xl bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-center space-y-3">
+                  <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
+                    Extra dictionary clues aren’t listed for this rare word yet. Listen carefully to the sounds!
+                  </p>
                   <button
                     type="button"
-                    disabled={!historyInfo.hasHistory}
-                    onClick={() => {
-                      speakText(historyInfo.spokenText);
-                    }}
-                    className="text-xs font-semibold text-[#8A5A0A] dark:text-[#FDE68A] hover:underline cursor-pointer disabled:hidden"
+                    onClick={() => speakWord(current.word, { slow: true, audioUrl: current.audioUrl })}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer"
                   >
-                    Listen
+                    <Turtle className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                    <span>Hear Slow &amp; Clear</span>
                   </button>
                 </div>
-                {historyInfo.hasHistory ? (
-                  <p className="text-sm text-[#3E2C0A] dark:text-[#FDE68A] leading-relaxed">
-                    {historyInfo.text}
-                  </p>
-                ) : (
-                  <p className="text-sm text-[#8A6D3B] dark:text-[#C8B282] italic leading-relaxed">
-                    No word history listed yet.
-                  </p>
-                )}
-              </div>
+              )}
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-[#DCE5D5] dark:border-[#2D4234]">

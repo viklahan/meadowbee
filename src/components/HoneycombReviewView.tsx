@@ -27,6 +27,7 @@ import { MemoryTrickCard } from './MemoryTrickCard';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { PrintSheetModal } from './PrintSheetModal';
 import { WordCardDetailModal } from './WordCardDetailModal';
+import { WordCardBackdrop } from './WordCardBackdrop';
 import { HelpTip, Tooltip } from './Tooltip';
 
 interface HoneycombReviewViewProps {
@@ -359,10 +360,18 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
                 return (
                   <article
                     key={item.entry.id}
-                    className={`bg-white dark:bg-[#18251C] rounded-2xl p-5 flex flex-col justify-between gap-4 border-2 ${
+                    className={`group relative overflow-hidden bg-white dark:bg-[#18251C] rounded-2xl p-5 border-2 ${
                       item.isRed ? 'border-[#F2C3B7] dark:border-[#66332B]' : 'border-[#C6E5D0] dark:border-[#28543C]'
                     }`}
                   >
+                    <WordCardBackdrop
+                      word={item.entry.word}
+                      tint={item.isRed ? 'red' : 'meadow'}
+                      size="md"
+                      align="bottom-right"
+                      interactive
+                    />
+                    <div className="relative z-10 flex flex-col justify-between gap-4 h-full">
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -494,6 +503,7 @@ export const HoneycombReviewView: React.FC<HoneycombReviewViewProps> = ({
                           <span>Voice</span>
                         </button>
                       </div>
+                    </div>
                     </div>
                   </article>
                 );

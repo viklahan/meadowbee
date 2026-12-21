@@ -18,6 +18,7 @@ import { CelebrationPetals } from './MeadowArtwork';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
+import { WordCardBackdrop } from './WordCardBackdrop';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
 import { getCachedLiveWordClues } from '../utils/liveDictionary';
@@ -473,7 +474,14 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
       </div>
 
       {/* Main Arena Surface */}
-      <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+      <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+        <WordCardBackdrop
+          word={feedback.kind === 'success' ? current.word : undefined}
+          tier={current.tier}
+          size="lg"
+          align="bottom-right"
+        />
+        <div className="relative z-10">
         <div className="text-center mb-6">
           <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8] mb-3">
             {tierInfo.label} · Base reward +{tierInfo.basePoints} pts (+{tierInfo.firstTryBonus} first-try bonus)
@@ -638,6 +646,7 @@ export const LetterScrambleGame: React.FC<LetterScrambleGameProps> = ({
             </button>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

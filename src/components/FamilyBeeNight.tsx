@@ -38,6 +38,7 @@ import {
 import { WordCluePanel } from './WordCluePanel';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
+import { WordCardBackdrop } from './WordCardBackdrop';
 
 interface BeePlayer {
   id: string;
@@ -786,7 +787,14 @@ export const FamilyBeeNight: React.FC<FamilyBeeNightProps> = ({ onBack }) => {
 
       {scoreboard}
 
-      <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+      <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+        <WordCardBackdrop
+          word={phase === 'turn_result' && lastOutcome ? lastOutcome.word.word : undefined}
+          tier={currentWord.tier}
+          size="lg"
+          align="bottom-right"
+        />
+        <div className="relative z-10">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-[#E7EFE0] dark:border-[#26382C]">
           <div>
             <h2 className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
@@ -917,6 +925,7 @@ export const FamilyBeeNight: React.FC<FamilyBeeNightProps> = ({ onBack }) => {
             </div>
           )
         )}
+        </div>
       </div>
     </div>
   );

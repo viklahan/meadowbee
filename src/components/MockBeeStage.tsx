@@ -42,6 +42,7 @@ import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
+import { WordCardBackdrop } from './WordCardBackdrop';
 import { getCustomListEntries } from '../utils/memoryTricks';
 import { drawFreshRandomWords, shuffleWords } from '../utils/wordShuffle';
 
@@ -716,34 +717,43 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
               {records.map((rec) => (
                 <div
                   key={`${rec.round}-${rec.entry.id}`}
-                  className="px-4 py-2.5 flex items-center justify-between gap-3 bg-[#FBFDF7] dark:bg-[#131E16] text-sm"
+                  className="relative overflow-hidden px-4 py-2.5 bg-[#FBFDF7] dark:bg-[#131E16] text-sm"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8] tabular-nums w-8">
-                      R{rec.round}
-                    </span>
-                    <span className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
-                      {rec.entry.word}
-                    </span>
-                    <span className="text-xs text-[#516354] dark:text-[#A9BBA8] hidden sm:inline">
-                      · {TIER_META[rec.entry.tier].label}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {!rec.correct && (
-                      <span className="font-mono text-xs text-[#A63A24] dark:text-[#FCA5A5] line-through">
-                        {rec.attempt}
+                  <WordCardBackdrop
+                    word={rec.entry.word}
+                    tint={rec.correct ? 'meadow' : 'red'}
+                    size="sm"
+                    align="center-right"
+                    showUnderline={false}
+                  />
+                  <div className="relative z-10 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8] tabular-nums w-8">
+                        R{rec.round}
                       </span>
-                    )}
-                    <span
-                      className={`text-xs font-bold ${
-                        rec.correct
-                          ? 'text-[#2A7D4F] dark:text-[#4ADE80]'
-                          : 'text-[#A63A24] dark:text-[#FCA5A5]'
-                      }`}
-                    >
-                      {rec.correct ? '✓ Correct' : rec.timedOut ? '⏱ Time Up' : '✕ Missed'}
-                    </span>
+                      <span className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
+                        {rec.entry.word}
+                      </span>
+                      <span className="text-xs text-[#516354] dark:text-[#A9BBA8] hidden sm:inline">
+                        · {TIER_META[rec.entry.tier].label}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!rec.correct && (
+                        <span className="font-mono text-xs text-[#A63A24] dark:text-[#FCA5A5] line-through">
+                          {rec.attempt}
+                        </span>
+                      )}
+                      <span
+                        className={`text-xs font-bold ${
+                          rec.correct
+                            ? 'text-[#2A7D4F] dark:text-[#4ADE80]'
+                            : 'text-[#A63A24] dark:text-[#FCA5A5]'
+                        }`}
+                      >
+                        {rec.correct ? '✓ Correct' : rec.timedOut ? '⏱ Time Up' : '✕ Missed'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -834,7 +844,14 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
       </div>
 
       {/* Main Stage Card */}
-      <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+      <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+        <WordCardBackdrop
+          word={wordResult.kind !== 'idle' ? current.word : undefined}
+          tier={current.tier}
+          size="lg"
+          align="bottom-right"
+        />
+        <div className="relative z-10">
         {/* Scripps Clock Banner */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-[#E7EFE0] dark:border-[#26382C]">
           <div>
@@ -1102,6 +1119,7 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
             </button>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

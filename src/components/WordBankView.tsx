@@ -26,32 +26,11 @@ import { asmrAudio } from '../utils/asmrAudio';
 import { speakWord } from '../utils/speechEngine';
 import { PersonalListImportModal } from './PersonalListImportModal';
 import { WordCardDetailModal } from './WordCardDetailModal';
+import { WordCardBackdrop } from './WordCardBackdrop';
 import { Tooltip } from './Tooltip';
 import wordbankLibraryBannerImg from '../assets/images/wordbank_library_banner_1797802873721.jpg';
-import wordbankCardBotanicalImg from '../assets/images/wordbank_card_botanical_1797802871436.jpg';
 
 const PAGE_SIZE = 36;
-
-/** Adaptive size for the stylish transparent word-print background so short & long words both look balanced. */
-function getCardWordPrintSizeClass(word: string): string {
-  const len = word.trim().length;
-  if (len <= 5) return 'text-[3.4rem]';
-  if (len <= 8) return 'text-[2.75rem]';
-  if (len <= 11) return 'text-[2.2rem]';
-  if (len <= 15) return 'text-[1.75rem]';
-  return 'text-[1.4rem]';
-}
-
-function getCardWordPrintTintClass(tier: BeeTier): string {
-  switch (tier) {
-    case 'one_bee':
-      return 'text-[#2A7D4F]/[0.075] dark:text-[#6EE7B7]/[0.065] group-hover:text-[#2A7D4F]/[0.11] dark:group-hover:text-[#6EE7B7]/[0.095]';
-    case 'two_bee':
-      return 'text-[#B86E08]/[0.08] dark:text-[#FBBF24]/[0.07] group-hover:text-[#B86E08]/[0.12] dark:group-hover:text-[#FBBF24]/[0.10]';
-    case 'three_bee':
-      return 'text-[#1F6899]/[0.08] dark:text-[#7DD3FC]/[0.07] group-hover:text-[#1F6899]/[0.12] dark:group-hover:text-[#7DD3FC]/[0.10]';
-  }
-}
 
 /** Deterministic seeded Fisher-Yates shuffle so clicking Randomize produces a fresh randomized order. */
 function shuffleWithSeed<T>(items: T[], seed: number): T[] {
@@ -82,7 +61,6 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
   const [selectedCard, setSelectedCard] = useState<{ wordId: string; startInEditMode: boolean } | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [bannerImgFailed, setBannerImgFailed] = useState(false);
-  const [cardBgImgFailed, setCardBgImgFailed] = useState(false);
 
   const editedCount = useMemo(() => Object.keys(wordOverrides).length, [wordOverrides]);
 
@@ -189,7 +167,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
               Showing {filtered.length.toLocaleString()} matching words
               {shuffleSeed !== null ? ' · Randomized' : ''}
             </div>
-            <Tooltip content="Upload a .CSV or .TXT file or paste up to 100 personal spelling words">
+            <Tooltip content="Upload a .CSV or .TXT file or paste up to 1,000 personal spelling words">
               <button
                 type="button"
                 onClick={() => {
@@ -335,35 +313,13 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
                 }}
                 className="group relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors cursor-pointer"
               >
-                {/* Layer 1: Ultra-light botanical watercolor stationery wash */}
-                {!cardBgImgFailed && (
-                  <img
-                    src={wordbankCardBotanicalImg}
-                    alt=""
-                    aria-hidden="true"
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    onError={() => setCardBgImgFailed(true)}
-                    className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.34] dark:opacity-[0.07] group-hover:opacity-[0.46] dark:group-hover:opacity-[0.11] transition-opacity duration-200"
-                  />
-                )}
-
-                {/* Layer 2: Stylish ultra-transparent editorial letterpress print of the word itself */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none select-none absolute inset-0 overflow-hidden flex items-end justify-end pr-2 pb-1.5"
-                >
-                  <div
-                    className={`-rotate-[7deg] translate-y-1 flex flex-col items-end transition-all duration-200 group-hover:scale-[1.03] ${getCardWordPrintTintClass(entry.tier)}`}
-                  >
-                    <span
-                      className={`font-serif italic font-bold tracking-[-0.03em] leading-none whitespace-nowrap ${getCardWordPrintSizeClass(entry.word)}`}
-                    >
-                      {entry.word}
-                    </span>
-                    <span className="mt-1 h-[1.5px] w-16 bg-current opacity-55 rounded-full" />
-                  </div>
-                </div>
+                <WordCardBackdrop
+                  word={entry.word}
+                  tier={entry.tier}
+                  size="md"
+                  align="bottom-right"
+                  interactive
+                />
 
                 {/* Foreground Crisp Card Content */}
                 <div className="relative z-10 flex flex-col justify-between gap-3 h-full">

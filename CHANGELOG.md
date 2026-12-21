@@ -4,6 +4,10 @@ All notable changes to **MeadowBee (by Beuk Studio)** are documented here. Build
 
 ---
 
+## Build #24 — Unified Botanical Word Card Backdrops Across Every Page
+- **Created** a shared `WordCardBackdrop` component combining the whisper-light watercolor botanical wash with an ultra-transparent diagonal italic serif letterpress print of the word itself.
+- **Applied** the signature word-card backdrop across **Today's Daily Word List**, **Answer Revision List**, **Word Bank**, **Word Story Modal**, **Parent Hub**, **Family Word of the Day**, **Flash Cards**, **Voice Spelling Bee**, **Letter Scramble**, **Pattern Builder**, **Mock Bee Stage** (and post-stage scorecard), and **Family Bee Night** — strictly keeping the transparent word print hidden during active spelling prompts until solved or revealed.
+
 ## Build #23 — Doc Sync & Graceful Missing-Clue UX
 - **Synced** `README.md`, `CHANGELOG.md`, `docs/PARENT_AND_KID_GUIDE.md`, and `docs/SELF_HOSTING_GUIDE.md` with current repository details (`viklahan/meadowbee.git`, 1,000-word custom list limit, 75-stage Meadow Map, and 120+ unit tests).
 - **Improved** young-speller clue UX across `WordCluePanel.tsx`, `FlashcardsGame.tsx`, `FamilyWordOfDayCard.tsx`, and `wordOfTheDay.ts`: while live dictionary lookups run, buttons show calm loading text; unavailable clues are omitted cleanly instead of leaving dead disabled buttons or blank boxes; and **Family Word of the Day** prioritizes words with verified pre-filled definitions and sentences.

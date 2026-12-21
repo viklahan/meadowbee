@@ -43,6 +43,7 @@ import { PersonalListImportModal } from './PersonalListImportModal';
 import { PrintSheetModal } from './PrintSheetModal';
 import { FamilyWordOfDayCard } from './FamilyWordOfDayCard';
 import { MiniRoundPicker } from './MiniRoundPicker';
+import { WordCardBackdrop } from './WordCardBackdrop';
 import { HelpTip, Tooltip } from './Tooltip';
 import { isWordDueForReview } from '../utils/spacedRepetition';
 
@@ -461,7 +462,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
             </div>
           </div>
 
-          {/* My Personal & School Spelling Lists (CSV / TXT Import up to 100 words) */}
+          {/* My Personal & School Spelling Lists (CSV / TXT Import up to 1,000 words) */}
           <div className="lg:col-span-7 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
@@ -471,7 +472,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
                 </h2>
                 <HelpTip
                   align="left"
-                  text="Import your own .CSV or .TXT list (or paste up to 100 words) right on your profile! Lists over 10 words auto-split into bite-sized 10-word Mini Rounds."
+                  text="Import your own .CSV or .TXT list (or paste up to 1,000 words) right on your profile! Lists over 10 words auto-split into bite-sized 10-word Mini Rounds."
                 />
               </div>
               <button
@@ -492,7 +493,7 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
               <div className="p-4 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border border-dashed border-[#C9D8C0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="text-xs text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
                   <strong className="text-[#1C2B1E] dark:text-[#F2F7F0]">Bring your own word list!</strong> Upload a{' '}
-                  <code className="font-mono">.csv</code> or <code className="font-mono">.txt</code> file—or paste up to 100 words—and MeadowBee auto-splits them into 10-word Mini Rounds offline.
+                  <code className="font-mono">.csv</code> or <code className="font-mono">.txt</code> file—or paste up to 1,000 words—and MeadowBee auto-splits them into 10-word Mini Rounds offline.
                 </div>
                 <button
                   type="button"
@@ -829,66 +830,75 @@ export const DailyMeadowView: React.FC<DailyMeadowViewProps> = ({
             return (
               <div
                 key={entry.id}
-                className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-3 min-w-0 hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors"
+                className="group relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 sm:p-5 min-w-0 hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors"
               >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center font-mono text-sm font-bold shrink-0 ${
-                      isDoneToday
-                        ? 'bg-[#E8F5EC] dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80]'
-                        : 'bg-[#F2F6EC] dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8]'
-                    }`}
-                  >
-                    {isDoneToday ? <CheckCircle2 className="w-5 h-5" /> : idx + 1}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
-                        {entry.word}
-                      </span>
-                      {entry.pronunciation && (
-                        <span className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8]">
-                          /{entry.pronunciation}/
-                        </span>
-                      )}
-                    </div>
+                <WordCardBackdrop
+                  word={entry.word}
+                  tier={entry.tier}
+                  size="md"
+                  align="center-right"
+                  interactive
+                />
+                <div className="relative z-10 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-4 gap-y-3 min-w-0">
+                  <div className="flex items-center gap-3.5 min-w-0">
                     <div
-                      className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5 truncate"
-                      title="Mastered = spelled right on the first try, or right twice. Practicing = still learning it. Parent Focus = a grown-up picked this word for you."
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center font-mono text-sm font-bold shrink-0 ${
+                        isDoneToday
+                          ? 'bg-[#E8F5EC]/95 dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80]'
+                          : 'bg-[#F2F6EC]/95 dark:bg-[#203025] text-[#516354] dark:text-[#A9BBA8]'
+                      }`}
                     >
-                      {[entry.partOfSpeech, entry.origin].filter(Boolean).join(' · ') || 'Official list word'}
-                      {wp && isWordDueForReview(wp) ? ' · Due today' : wp?.status === 'mastered' ? ' · Mastered' : wp?.status === 'practicing' ? ' · Practicing' : ''}
-                      {isFocus ? ' · Parent Focus' : ''} · +{tierMeta.basePoints} pts
+                      {isDoneToday ? <CheckCircle2 className="w-5 h-5" /> : idx + 1}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <span className="font-display text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                          {entry.word}
+                        </span>
+                        {entry.pronunciation && (
+                          <span className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8]">
+                            /{entry.pronunciation}/
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        className="text-xs text-[#516354] dark:text-[#A9BBA8] mt-0.5 truncate"
+                        title="Mastered = spelled right on the first try, or right twice. Practicing = still learning it. Parent Focus = a grown-up picked this word for you."
+                      >
+                        {[entry.partOfSpeech, entry.origin].filter(Boolean).join(' · ') || 'Official list word'}
+                        {wp && isWordDueForReview(wp) ? ' · Due today' : wp?.status === 'mastered' ? ' · Mastered' : wp?.status === 'practicing' ? ' · Practicing' : ''}
+                        {isFocus ? ' · Parent Focus' : ''} · +{tierMeta.basePoints} pts
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <Tooltip content="Hear pronunciation aloud">
-                    <button
-                      type="button"
-                      aria-label={`Hear pronunciation of ${entry.word}`}
-                      onClick={() => {
-                        void speakWord(entry.word, { audioUrl: entry.audioUrl });
-                      }}
-                      className="w-10 h-10 rounded-xl bg-[#FEF5DF] dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <Volume2 className="w-4 h-4" />
-                    </button>
-                  </Tooltip>
-                  <Tooltip content="See pronunciation, word history & example sentence">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        asmrAudio.playPaperFlip();
-                        setInspectWord(entry);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] text-xs font-semibold hover:bg-[#E6EFE0] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
-                      <span>Word Story</span>
-                    </button>
-                  </Tooltip>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Tooltip content="Hear pronunciation aloud">
+                      <button
+                        type="button"
+                        aria-label={`Hear pronunciation of ${entry.word}`}
+                        onClick={() => {
+                          void speakWord(entry.word, { audioUrl: entry.audioUrl });
+                        }}
+                        className="w-10 h-10 rounded-xl bg-[#FEF5DF]/95 dark:bg-[#2E2514] text-[#C27A0A] dark:text-[#F5B82E] hover:bg-[#FCEBBF] dark:hover:bg-[#46371B] flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="See pronunciation, word history & example sentence">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          asmrAudio.playPaperFlip();
+                          setInspectWord(entry);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F2F6EC]/95 dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] text-xs font-semibold hover:bg-[#E6EFE0] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                        <span>Word Story</span>
+                      </button>
+                    </Tooltip>
+                  </div>
                 </div>
               </div>
             );

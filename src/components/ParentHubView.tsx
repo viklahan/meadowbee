@@ -51,6 +51,7 @@ import { WordFileDropzone } from './PersonalListImportModal';
 import { PrintSheetModal } from './PrintSheetModal';
 import { PWAInstallButton } from './PWAControls';
 import { HelpTip, Tooltip } from './Tooltip';
+import { WordCardBackdrop } from './WordCardBackdrop';
 
 type ParentHubTab = 'overview' | 'lists' | 'rewards' | 'settings';
 
@@ -1040,54 +1041,49 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                     No tricky words logged yet. Words {activeChild.name} misses or is still practicing appear here automatically.
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-[#DCE5D5] dark:border-[#2D4234] text-[11px] font-semibold text-[#516354] dark:text-[#A9BBA8]">
-                          <th className="py-2 pr-3">Word</th>
-                          <th className="py-2 px-2">Tier</th>
-                          <th className="py-2 px-2 text-right">Acc.</th>
-                          <th className="py-2 px-2 text-right">Tries</th>
-                          <th className="py-2 pl-2 text-right">Daily Focus</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#EDF3E7] dark:divide-[#24362A] text-xs">
-                        {analytics.trickyWords.map((wp) => {
-                          const acc = Math.round((wp.correctCount / Math.max(1, wp.attempts)) * 100);
-                          const isPinned = activeChild.focusWordIds.includes(wp.wordId);
-                          return (
-                            <tr key={wp.wordId} className="hover:bg-[#FBFDF7] dark:hover:bg-[#1E2E23]">
-                              <td className="py-2 pr-3 font-display font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {analytics.trickyWords.map((wp) => {
+                      const acc = Math.round((wp.correctCount / Math.max(1, wp.attempts)) * 100);
+                      const isPinned = activeChild.focusWordIds.includes(wp.wordId);
+                      return (
+                        <div
+                          key={wp.wordId}
+                          className="group relative overflow-hidden rounded-xl border border-[#DCE5D5] dark:border-[#2D4234] bg-[#FBFDF7] dark:bg-[#131E16] px-3.5 py-2.5 hover:border-[#B6C7AC] dark:hover:border-[#496953] transition-colors"
+                        >
+                          <WordCardBackdrop
+                            word={wp.word}
+                            tier={wp.tier}
+                            size="sm"
+                            align="center-right"
+                            interactive
+                            showUnderline={false}
+                          />
+                          <div className="relative z-10 flex items-center justify-between gap-2.5 min-w-0">
+                            <div className="min-w-0">
+                              <div className="font-display font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
                                 {wp.word}
-                              </td>
-                              <td className="py-2 px-2 text-[#516354] dark:text-[#A9BBA8]">
-                                {TIER_META[wp.tier].shortLabel}
-                              </td>
-                              <td className="py-2 px-2 text-right font-mono tabular-nums text-[#1C2B1E] dark:text-[#F2F7F0]">
-                                {acc}%
-                              </td>
-                              <td className="py-2 px-2 text-right font-mono tabular-nums text-[#516354] dark:text-[#A9BBA8]">
-                                {wp.attempts}
-                              </td>
-                              <td className="py-2 pl-2 text-right">
-                                <button
-                                  type="button"
-                                  onClick={() => void toggleFocusWord(activeChild.id, wp.wordId)}
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                                    isPinned
-                                      ? 'bg-[#FEF5DF] dark:bg-[#2E2514] text-[#8A5A0A] dark:text-[#FDE68A] border border-[#EFE0B8] dark:border-[#5A461C]'
-                                      : 'bg-[#F2F6EC] dark:bg-[#203025] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F]'
-                                  }`}
-                                >
-                                  <Star className="w-3 h-3" fill={isPinned ? 'currentColor' : 'none'} />
-                                  <span>{isPinned ? 'Pinned' : 'Pin'}</span>
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                              </div>
+                              <div className="text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+                                {TIER_META[wp.tier].shortLabel} · {acc}% · {wp.attempts}{' '}
+                                {wp.attempts === 1 ? 'try' : 'tries'}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void toggleFocusWord(activeChild.id, wp.wordId)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0 ${
+                                isPinned
+                                  ? 'bg-[#FEF5DF]/95 dark:bg-[#2E2514] text-[#8A5A0A] dark:text-[#FDE68A] border border-[#EFE0B8] dark:border-[#5A461C]'
+                                  : 'bg-white/95 dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F]'
+                              }`}
+                            >
+                              <Star className="w-3 h-3" fill={isPinned ? 'currentColor' : 'none'} />
+                              <span>{isPinned ? 'Pinned' : 'Pin'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

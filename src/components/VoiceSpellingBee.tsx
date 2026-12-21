@@ -38,6 +38,7 @@ import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
+import { WordCardBackdrop } from './WordCardBackdrop';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
 import { getCachedLiveWordClues } from '../utils/liveDictionary';
@@ -695,7 +696,14 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
       </div>
 
       {/* Stage Card */}
-      <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+      <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 shadow-[0_8px_24px_rgba(28,43,30,0.04)]">
+        <WordCardBackdrop
+          word={feedback.kind === 'success' || feedback.kind === 'revealed' ? current.word : undefined}
+          tier={current.tier}
+          size="lg"
+          align="bottom-right"
+        />
+        <div className="relative z-10">
         {/* Pronouncer Header */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-5">
           <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -1121,6 +1129,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
             </button>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

@@ -21,6 +21,7 @@ import {
 import { asmrAudio } from '../utils/asmrAudio';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
+import { WordCardBackdrop } from './WordCardBackdrop';
 
 export const FamilyWordOfDayCard: React.FC = () => {
   const {
@@ -200,7 +201,14 @@ export const FamilyWordOfDayCard: React.FC = () => {
   };
 
   return (
-    <section className="bg-gradient-to-br from-[#FEF5DF]/80 via-white to-[#F2F6EC]/70 dark:from-[#2A2213] dark:via-[#18251C] dark:to-[#15241A] border border-[#EFE0B8] dark:border-[#5A461C] rounded-2xl p-5 sm:p-6 space-y-4">
+    <section className="relative overflow-hidden bg-gradient-to-br from-[#FEF5DF]/80 via-white to-[#F2F6EC]/70 dark:from-[#2A2213] dark:via-[#18251C] dark:to-[#15241A] border border-[#EFE0B8] dark:border-[#5A461C] rounded-2xl p-5 sm:p-6">
+      <WordCardBackdrop
+        word={alreadySolved ? entry.word : undefined}
+        tint={alreadySolved ? 'meadow' : 'amber'}
+        size="lg"
+        align="center-right"
+      />
+      <div className="relative z-10 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9A5B06] dark:text-[#F5B82E]">
@@ -379,6 +387,7 @@ export const FamilyWordOfDayCard: React.FC = () => {
           )}
         </div>
       )}
+      </div>
     </section>
   );
 };

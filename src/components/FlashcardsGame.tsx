@@ -26,6 +26,7 @@ import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
+import { WordCardBackdrop } from './WordCardBackdrop';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import {
   formatWordHistory,
@@ -522,7 +523,14 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
           }`}
         >
           {/* FRONT FACE: Audio Pronunciation + Spell Entry */}
-          <div className="absolute inset-0 backface-hidden overflow-y-auto bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-6 sm:p-8 flex flex-col justify-between shadow-[0_8px_24px_rgba(28,43,30,0.05)]">
+          <div className="absolute inset-0 backface-hidden overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl shadow-[0_8px_24px_rgba(28,43,30,0.05)]">
+            <WordCardBackdrop
+              word={status === 'correct' ? current.word : undefined}
+              tier={current.tier}
+              size="lg"
+              align="bottom-right"
+            />
+            <div className="relative z-10 h-full overflow-y-auto p-6 sm:p-8 flex flex-col justify-between">
             <div className="flex items-center justify-between text-xs text-[#516354] dark:text-[#A9BBA8]">
               <span>
                 {[tierInfo.label, current.partOfSpeech, `${spellingKey(current.word).length} letters`, `+${tierInfo.basePoints} pts`].filter(Boolean).join(' · ')}
@@ -676,10 +684,18 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                 </Tooltip>
               )}
             </div>
+            </div>
           </div>
 
           {/* BACK FACE: Clues Only (Definition, Masked Sentence, Masked Word History) */}
-          <div className="absolute inset-0 backface-hidden rotate-y-180 bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#C8DEC0] rounded-2xl p-6 sm:p-8 flex flex-col justify-between text-left shadow-[0_8px_24px_rgba(28,43,30,0.06)]">
+          <div className="absolute inset-0 backface-hidden rotate-y-180 overflow-hidden bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#C8DEC0] rounded-2xl text-left shadow-[0_8px_24px_rgba(28,43,30,0.06)]">
+            <WordCardBackdrop
+              word={status === 'correct' ? current.word : undefined}
+              tier={current.tier}
+              size="lg"
+              align="bottom-right"
+            />
+            <div className="relative z-10 h-full overflow-y-auto p-6 sm:p-8 flex flex-col justify-between">
             <div className="flex items-center justify-between border-b border-[#DCE5D5] dark:border-[#2D4234] pb-3">
               <div>
                 <span className="font-display text-lg font-bold text-[#1C2B1E] dark:text-[#F2F7F0] mr-2">
@@ -830,6 +846,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
               >
                 Flip back to enter spelling
               </button>
+            </div>
             </div>
           </div>
         </div>

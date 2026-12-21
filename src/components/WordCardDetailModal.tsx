@@ -9,8 +9,8 @@ import { asmrAudio } from '../utils/asmrAudio';
 import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { Tooltip } from './Tooltip';
+import { WordCardBackdrop } from './WordCardBackdrop';
 import { drawFreshRandomWords } from '../utils/wordShuffle';
-import wordbankCardBotanicalImg from '../assets/images/wordbank_card_botanical_1797802871436.jpg';
 
 interface WordEditDraft {
   partOfSpeech: string;
@@ -76,7 +76,6 @@ export const WordCardDetailModal: React.FC<WordCardDetailModalProps> = ({
   );
   const [savingEdit, setSavingEdit] = useState(false);
   const [editFeedback, setEditFeedback] = useState<string | null>(null);
-  const [headerBgFailed, setHeaderBgFailed] = useState(false);
 
   useEffect(() => {
     if (startInEditMode && entry) {
@@ -174,26 +173,13 @@ export const WordCardDetailModal: React.FC<WordCardDetailModalProps> = ({
       >
         {/* Soft botanical & transparent word-print header band */}
         <div className="relative overflow-hidden rounded-t-3xl px-5 pt-5 pb-4 sm:px-7 sm:pt-7 sm:pb-5 border-b border-[#EDF3E7] dark:border-[#24362A]">
-          {!headerBgFailed && (
-            <img
-              src={wordbankCardBotanicalImg}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              onError={() => setHeaderBgFailed(true)}
-              className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-[0.38] dark:opacity-[0.07]"
-            />
-          )}
-          {!isEditing && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none select-none absolute inset-0 overflow-hidden flex items-center justify-end pr-6"
-            >
-              <span className="-rotate-[6deg] font-serif italic font-bold tracking-[-0.03em] leading-none whitespace-nowrap text-[3.5rem] sm:text-[4.5rem] text-[#2A7D4F]/[0.065] dark:text-[#6EE7B7]/[0.06]">
-                {entry.word}
-              </span>
-            </div>
-          )}
+          <WordCardBackdrop
+            word={!isEditing ? entry.word : undefined}
+            tier={entry.tier}
+            size="lg"
+            align="center-right"
+            showUnderline={false}
+          />
 
           <div className="relative z-10 flex items-start justify-between gap-3">
             <div className="min-w-0">

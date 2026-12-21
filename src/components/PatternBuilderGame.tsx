@@ -17,6 +17,7 @@ import {
 import { WordCluePanel } from './WordCluePanel';
 import { MemoryTrickCard } from './MemoryTrickCard';
 import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
+import { WordCardBackdrop } from './WordCardBackdrop';
 import { drawFreshRandomWords } from '../utils/wordShuffle';
 
 interface PatternBuilderGameProps {
@@ -359,7 +360,14 @@ export const PatternBuilderGame: React.FC<PatternBuilderGameProps> = ({
         </div>
 
         {/* Word Frame with Blanked Tricky Spot */}
-        <div className="my-7 py-6 px-4 rounded-2xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-center">
+        <div className="relative overflow-hidden my-7 py-6 px-4 rounded-2xl bg-[#FBFDF7] dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-center">
+          <WordCardBackdrop
+            word={status === 'correct' ? current.word : undefined}
+            tier={current.tier}
+            size="lg"
+            align="center-right"
+          />
+          <div className="relative z-10">
           <div className="font-display text-3xl sm:text-4xl font-extrabold tracking-wide text-[#1C2B1E] dark:text-[#F2F7F0] flex flex-wrap items-center justify-center gap-1">
             {challenge.prefix && <span>{challenge.prefix}</span>}
             <span
@@ -378,6 +386,7 @@ export const PatternBuilderGame: React.FC<PatternBuilderGameProps> = ({
               “{current.definition}”
             </p>
           )}
+          </div>
         </div>
 
         {/* Option Tiles */}

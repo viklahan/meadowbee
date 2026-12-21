@@ -27,7 +27,9 @@ import { speakWord } from '../utils/speechEngine';
 import { PersonalListImportModal } from './PersonalListImportModal';
 import { WordCardDetailModal } from './WordCardDetailModal';
 import { WordCardBackdrop } from './WordCardBackdrop';
+import { SoftCardBackdrop } from './SoftCardBackdrop';
 import { Tooltip } from './Tooltip';
+import { getNoSuggestInputProps } from '../utils/spellingInput';
 import wordbankLibraryBannerImg from '../assets/images/wordbank_library_banner_1797802873721.jpg';
 
 const PAGE_SIZE = 36;
@@ -185,12 +187,17 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
       </section>
 
       {/* Controls Bar */}
-      <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3.5">
+      <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3.5">
+        <SoftCardBackdrop variant="botanical" intensity="subtle" />
         {/* Search Input */}
-        <div className="relative flex-1 max-w-md">
+        <div className="relative z-10 flex-1 max-w-md">
           <Search className="w-4 h-4 text-[#516354] dark:text-[#A9BBA8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
-            type="text"
+            {...getNoSuggestInputProps({
+              inputMode: 'search',
+              enterKeyHint: 'search',
+              fieldKey: 'wordbank-filter',
+            })}
             value={queryText}
             onChange={(e) => {
               setQueryText(e.target.value);
@@ -202,7 +209,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
         </div>
 
         {/* Tier Tabs, Status Filter & Randomize Controls */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="relative z-10 flex flex-wrap items-center gap-2">
           <div className="inline-flex flex-wrap max-w-full items-center gap-1 p-1 bg-[#F2F6EC] dark:bg-[#203025] rounded-xl border border-[#DCE5D5] dark:border-[#2D4234]">
             {(
               [
@@ -281,8 +288,9 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
 
       {/* Word Cards Grid */}
       {pageItems.length === 0 ? (
-        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center">
-          <p className="text-sm text-[#516354] dark:text-[#A9BBA8] mb-3">No words matched your current filter.</p>
+        <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-10 text-center">
+          <SoftCardBackdrop variant="bouquet" intensity="medium" />
+          <p className="relative z-10 text-sm text-[#516354] dark:text-[#A9BBA8] mb-3">No words matched your current filter.</p>
           <button
             type="button"
             onClick={() => {
@@ -292,7 +300,7 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
               setShuffleSeed(null);
               setPage(1);
             }}
-            className="px-4 py-2 rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold cursor-pointer"
+            className="relative z-10 px-4 py-2 rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold cursor-pointer"
           >
             Reset Filters
           </button>

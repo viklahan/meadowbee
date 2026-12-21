@@ -34,6 +34,7 @@ import {
   STAGES_PER_BEE,
 } from '../data/stagesAndGifts';
 import { asmrAudio } from '../utils/asmrAudio';
+import { SoftCardBackdrop } from './SoftCardBackdrop';
 import { HelpTip, Tooltip } from './Tooltip';
 
 interface MeadowMapViewProps {
@@ -221,14 +222,15 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
   if (!selectedTier || !activeBeeData) {
     return (
       <div className="space-y-8">
-        <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 sm:p-8 space-y-3">
-          <div className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
+        <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 sm:p-8 space-y-3">
+          <SoftCardBackdrop variant="botanical" intensity="subtle" />
+          <div className="relative z-10 text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
             MeadowBee · {activeChild.name}’s Spelling Adventure · 3 Bees · 5 Chapters × 5 Stages Each
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] text-balance">
+          <h1 className="relative z-10 font-display text-3xl sm:text-4xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] text-balance">
             Choose Your Bee Adventure
           </h1>
-          <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed max-w-2xl">
+          <p className="relative z-10 text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed max-w-2xl">
             Pick One Bee, Two Bee, or Three Bee to explore 5 chapters of 5 stages made strictly from that Bee’s word list.
             Difficulty rises from Chapter 1 Stage 1 to Chapter 5 Stage 5, and every run shuffles fresh unseen words first so no word gets left behind.
           </p>
@@ -242,58 +244,62 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
             const isCurrentLevel = activeChild.activeTier === item.tier;
             const started = item.clearedCount > 0;
 
+            const beeCardVariant =
+              item.tier === 'one_bee' ? 'bouquet' : item.tier === 'two_bee' ? 'honey' : 'sky';
+
             return (
               <article
                 key={item.tier}
-                className={`group bg-white dark:bg-[#18251C] rounded-3xl overflow-hidden flex flex-col justify-between border transition-transform duration-150 hover:-translate-y-0.5 ${
+                className={`group bg-white dark:bg-[#18251C] rounded-3xl overflow-hidden flex flex-col border transition-transform duration-150 hover:-translate-y-0.5 ${
                   isCurrentLevel
                     ? 'border-2 border-[#E09114] dark:border-[#F5B82E]'
                     : 'border-[#DCE5D5] dark:border-[#2D4234]'
                 }`}
               >
-                <div>
-                  {/* Scenic Illustrated Expedition Map Preview Banner */}
-                  <div className="relative h-44 sm:h-48 overflow-hidden bg-[#E8F1E3] dark:bg-[#142219]">
-                    <img
-                      src={mapArt.imagePath}
-                      alt={mapArt.alt}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#111A14]/88 via-[#111A14]/30 to-transparent"
-                    />
-                    <div className="absolute inset-x-0 bottom-0 p-4 flex items-end gap-3.5">
-                      <div className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 border-2 border-white/85 shadow-md bg-[#F2F6EC] dark:bg-[#203025]">
-                        <img
-                          src={tierInfo.badgeImage}
-                          alt={`${tierInfo.label} badge`}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
+                {/* Scenic Illustrated Expedition Map Preview Banner */}
+                <div className="relative h-44 sm:h-48 overflow-hidden bg-[#E8F1E3] dark:bg-[#142219]">
+                  <img
+                    src={mapArt.imagePath}
+                    alt={mapArt.alt}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#111A14]/88 via-[#111A14]/30 to-transparent"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 p-4 flex items-end gap-3.5">
+                    <div className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 border-2 border-white/85 shadow-md bg-[#F2F6EC] dark:bg-[#203025]">
+                      <img
+                        src={tierInfo.badgeImage}
+                        alt={`${tierInfo.label} badge`}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11px] font-semibold text-white/85">
+                        <span>5 Chapters · {STAGES_PER_BEE} Stages</span>
+                        {isCurrentLevel && (
+                          <>
+                            <span aria-hidden="true"> · </span>
+                            <span className="text-[#FDE68A]">Current Level</span>
+                          </>
+                        )}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-semibold text-white/85">
-                          <span>5 Chapters · {STAGES_PER_BEE} Stages</span>
-                          {isCurrentLevel && (
-                            <>
-                              <span aria-hidden="true"> · </span>
-                              <span className="text-[#FDE68A]">Current Level</span>
-                            </>
-                          )}
-                        </div>
-                        <h2 className="font-display text-2xl font-extrabold text-white leading-tight">
-                          {tierInfo.label}
-                        </h2>
-                        <div className="text-xs font-medium text-white/85 truncate">
-                          {meta.expeditionName}
-                        </div>
+                      <h2 className="font-display text-2xl font-extrabold text-white leading-tight">
+                        {tierInfo.label}
+                      </h2>
+                      <div className="text-xs font-medium text-white/85 truncate">
+                        {meta.expeditionName}
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  <div className="p-6 pb-0 space-y-5">
+                <div className="relative overflow-hidden flex-1 flex flex-col justify-between">
+                  <SoftCardBackdrop variant={beeCardVariant} intensity="medium" interactive />
+                  <div className="relative z-10 p-6 pb-0 space-y-5">
                     <p className="text-sm text-[#516354] dark:text-[#A9BBA8] leading-relaxed">
                       {meta.subtitle}
                     </p>
@@ -344,21 +350,21 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
                       </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="p-6 pt-5">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectBee(item.tier)}
-                    className={`w-full py-3.5 px-4 min-h-[48px] rounded-xl text-white font-display font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap ${meta.buttonBg}`}
-                  >
-                    <span>
-                      {started
-                        ? `Continue Ch ${item.frontier.chapterNumber} · Stage ${item.frontier.stageInChapter}`
-                        : `Enter ${tierInfo.label} Map`}
-                    </span>
-                    <ArrowRight className="w-4 h-4 shrink-0" />
-                  </button>
+                  <div className="relative z-10 p-6 pt-5">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectBee(item.tier)}
+                      className={`w-full py-3.5 px-4 min-h-[48px] rounded-xl text-white font-display font-bold text-sm transition-colors cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap ${meta.buttonBg}`}
+                    >
+                      <span>
+                        {started
+                          ? `Continue Ch ${item.frontier.chapterNumber} · Stage ${item.frontier.stageInChapter}`
+                          : `Enter ${tierInfo.label} Map`}
+                      </span>
+                      <ArrowRight className="w-4 h-4 shrink-0" />
+                    </button>
+                  </div>
                 </div>
               </article>
             );
@@ -437,8 +443,12 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
       </div>
 
       {/* Selected Bee Expedition Header & Frontier CTA */}
-      <section className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="flex items-start gap-4 max-w-2xl">
+      <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <SoftCardBackdrop
+          variant={selectedTier === 'one_bee' ? 'bouquet' : selectedTier === 'two_bee' ? 'honey' : 'sky'}
+          intensity="subtle"
+        />
+        <div className="relative z-10 flex items-start gap-4 max-w-2xl">
           <div className="w-16 h-16 rounded-2xl overflow-hidden shrink-0 border border-[#DCE5D5] dark:border-[#2D4234] bg-[#F2F6EC] dark:bg-[#203025] hidden sm:block">
             <img
               src={tierInfo.badgeImage}
@@ -467,7 +477,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
+        <div className="relative z-10 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
           <div className="flex items-center gap-4 px-4 py-3 rounded-2xl bg-[#FEF5DF] dark:bg-[#2E2514] border border-[#EFE0B8] dark:border-[#5A461C]">
             <Tooltip content="Score 60% for 1★, 80% for 2★, or 100% for 3★ on every stage">
               <div className="flex items-center gap-2">
@@ -698,8 +708,12 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
                 </div>
 
                 {/* 5-Stage Illustrated Stepping-Stone Trail */}
-                <div className="p-5 sm:p-7">
-                  <div className="relative">
+                <div className="relative overflow-hidden p-5 sm:p-7">
+                  <SoftCardBackdrop
+                    variant={selectedTier === 'one_bee' ? 'bouquet' : selectedTier === 'two_bee' ? 'honey' : 'sky'}
+                    intensity="subtle"
+                  />
+                  <div className="relative z-10">
                     <div
                       aria-hidden="true"
                       className="hidden lg:block absolute top-14 left-10 right-10 h-1.5 rounded-full bg-[#EDF3E7] dark:bg-[#24362A]"
@@ -823,8 +837,20 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
                               </div>
 
                               {/* Card Body */}
-                              <div className="p-3.5 flex-1 flex flex-col justify-between w-full">
-                                <div>
+                              <div className="relative overflow-hidden p-3.5 flex-1 flex flex-col justify-between w-full">
+                                <SoftCardBackdrop
+                                  variant={
+                                    stage.isBoss
+                                      ? 'honey'
+                                      : selectedTier === 'one_bee'
+                                      ? 'bouquet'
+                                      : selectedTier === 'two_bee'
+                                      ? 'honey'
+                                      : 'sky'
+                                  }
+                                  intensity="subtle"
+                                />
+                                <div className="relative z-10">
                                   <div
                                     className={`font-display text-sm font-bold leading-snug ${
                                       isCompleted
@@ -845,7 +871,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
                                   )}
                                 </div>
 
-                                <div className="mt-3 pt-2.5 border-t border-[#E6EFE0] dark:border-[#24362A] flex items-center justify-between text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+                                <div className="relative z-10 mt-3 pt-2.5 border-t border-[#E6EFE0] dark:border-[#24362A] flex items-center justify-between text-[11px] font-mono text-[#516354] dark:text-[#A9BBA8] tabular-nums">
                                   <span>
                                     {stage.wordCount}w · +{stage.firstClearBonus}
                                   </span>
@@ -866,7 +892,7 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
 
                                 {bossGift && (
                                   <div
-                                    className={`mt-2 text-[11px] font-medium flex items-center gap-1 ${
+                                    className={`relative z-10 mt-2 text-[11px] font-medium flex items-center gap-1 ${
                                       isCompleted
                                         ? 'text-[#8A5A0A] dark:text-[#FDE68A]'
                                         : 'text-[#6A776C] dark:text-[#8CA38D]'

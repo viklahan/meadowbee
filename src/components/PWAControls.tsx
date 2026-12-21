@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, ExternalLink, Smartphone, WifiOff, X } from 'lucide-react';
 import { PRODUCTION_APP_URL, useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import { Tooltip } from './Tooltip';
+import { SoftCardBackdrop } from './SoftCardBackdrop';
 
 interface PWAInstallButtonProps {
   variant?: 'compact' | 'card';
@@ -27,8 +28,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
   return (
     <>
       {variant === 'card' ? (
-        <div className="bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
+        <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <SoftCardBackdrop variant="bouquet" intensity="subtle" />
+          <div className="relative z-10 flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#E8F5EC] dark:bg-[#152E21] text-[#2A7D4F] dark:text-[#4ADE80] flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
@@ -44,7 +46,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           <button
             type="button"
             onClick={() => void handleTrigger()}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="relative z-10 inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-[#2A7D4F] text-white text-xs font-semibold hover:bg-[#226640] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             <span>{isProductionHost && isInstallable ? 'Install App' : isIOS ? 'Install on iOS' : 'How to Install'}</span>

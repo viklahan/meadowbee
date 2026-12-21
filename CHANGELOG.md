@@ -4,6 +4,18 @@ All notable changes to **MeadowBee (by Beuk Studio)** are documented here. Build
 
 ---
 
+## Build #27 — Parent Hub All-Kids Progress & Together Mode
+- **Added** a full **Together Mode (All Kids)** dashboard inside Parent Hub (`familyAnalytics.ts` & `ParentTogetherOverview.tsx`) featuring a Combined Family Totals KPI bar, side-by-side Kid Comparison cards, a color-coded stacked 7-day Family Activity chart with per-day child breakdown, merged Tricky Words with per-child attribution and bulk/individual pinning, Combined Bee Tier & 75-stage Meadow Map mastery progress, and Family Spelling Pattern insights with Focus All and printable family drill sheets.
+- **Upgraded** Parent Hub Kid Account cards to display live at-a-glance points, mastered words, accuracy, rank, and Meadow Map stage counts for every child simultaneously while keeping Parent Hub inspection completely independent from the active child in Kid Mode.
+
+## Build #26 — Zero-Suggestion Mobile Spelling Keyboard & Anti-Autocomplete Protection
+- **Added** a shared `spellingInput.ts` helper and tactile `SpellingKeyboard` component that automatically opens a built-in, zero-suggestion QWERTY keyboard (`inputMode="none"`) on phones and touch tablets so iOS QuickType, Android Gboard, and Samsung Keyboard never reveal predictive word completions during spelling practice (with a 1-tap switch to the device keyboard if desired, while hardware keyboards always keep working).
+- **Hardened** every word-practice form and input across **Voice Spelling Bee**, **Flash Cards**, **Mock Bee Stage**, **Family Bee Night**, **Family Word of the Day**, and **Word Bank** search with `autoComplete="off"`, `autoCorrect="off"`, `autoCapitalize="none"`, `spellCheck={false}`, `writingsuggestions="false"`, `aria-autocomplete="none"`, extension-autofill blocks, and per-word field names — while leaving the Landing Page bee-typing box untouched.
+
+## Build #25 — Soft Watercolor Stationery Backgrounds Across All Cards
+- **Painted** 4 bespoke, whisper-light watercolor stationery washes (Honey Gold, Wildflower Bouquet, Sunbeam Streak, and Sky Starlight) plus the neutral Botanical wash inside a shared `SoftCardBackdrop` component tuned for high-contrast readability in both Sunlit Day and Starlit Night modes.
+- **Applied** thematic light card backgrounds across **Spelling Points**, **Today's Bouquet**, **Meadow Streak**, **Meadow Rank**, **Revision List**, **Personal & School Lists**, **Bee Level cards**, **Rewards Vault** (points cards, Treasure Chest gifts, Family Rewards, Rank Ladder, and Medallions), **Mini-Games Hub**, **Answer Revision List**, **Meadow Map** expeditions & stage cards, **Word Bank** controls, and **Parent Hub** dashboards.
+
 ## Build #24 — Unified Botanical Word Card Backdrops Across Every Page
 - **Created** a shared `WordCardBackdrop` component combining the whisper-light watercolor botanical wash with an ultra-transparent diagonal italic serif letterpress print of the word itself.
 - **Applied** the signature word-card backdrop across **Today's Daily Word List**, **Answer Revision List**, **Word Bank**, **Word Story Modal**, **Parent Hub**, **Family Word of the Day**, **Flash Cards**, **Voice Spelling Bee**, **Letter Scramble**, **Pattern Builder**, **Mock Bee Stage** (and post-stage scorecard), and **Family Bee Night** — strictly keeping the transparent word print hidden during active spelling prompts until solved or revealed.

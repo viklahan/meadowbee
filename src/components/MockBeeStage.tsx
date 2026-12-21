@@ -43,8 +43,14 @@ import { MemoryTrickCard } from './MemoryTrickCard';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
 import { WordCardBackdrop } from './WordCardBackdrop';
+import { SpellingKeyboard } from './SpellingKeyboard';
 import { getCustomListEntries } from '../utils/memoryTricks';
 import { drawFreshRandomWords, shuffleWords } from '../utils/wordShuffle';
+import {
+  getNoSuggestInputProps,
+  isTouchPrimaryDevice,
+  NO_SUGGEST_FORM_PROPS,
+} from '../utils/spellingInput';
 
 type MockFormat = 'survival' | 'ten_word';
 type StrikeRule = 'three_hearts' | 'one_strike';
@@ -66,11 +72,6 @@ interface MockBestRecord {
 
 const BEST_STORAGE_KEY = 'meadowbee_mockbee_best_v1';
 const MAX_STAGE_LETTERS = 32;
-const LETTER_ROWS = [
-  ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
-  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
-  ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
-];
 
 function loadMockBest(childId: string): MockBestRecord {
   try {
@@ -158,7 +159,7 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
   const [rawTranscript, setRawTranscript] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
-  const [showLetterPad, setShowLetterPad] = useState(false);
+  const [showLetterPad, setShowLetterPad] = useState(() => isTouchPrimaryDevice());
   const [wordResult, setWordResult] = useState<{
     kind: 'idle' | 'correct' | 'missed';
     message: string;
@@ -386,12 +387,12 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
       if (document.querySelector('[aria-modal="true"]')) return;
       if (wordResult.kind !== 'idle') {
         nextBtnRef.current?.focus();
-      } else if (!isListening) {
+      } else if (!isListening && !(showLetterPad && isTouchPrimaryDevice())) {
         spellingInputRef.current?.focus({ preventScroll: true });
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [phase, current?.id, wordResult.kind, isListening, recentBadgeUnlock]);
+  }, [phase, current?.id, wordResult.kind, isListening, recentBadgeUnlock, showLetterPad]);
 
   const handleToggleMic = () => {
     if (!current || wordResult.kind !== 'idle') return;
@@ -1023,6 +1024,7 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
             )}
 
             <form
+              {...NO_SUGGEST_FORM_PROPS}
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleEvaluate(false);
@@ -1031,16 +1033,30 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="mock-bee-input" className="text-xs font-medium text-[#516354] dark:text-[#A9BBA8]">
-                  Type your official spelling and press Enter
+                  {showLetterPad
+                    ? 'Spell using the pad below (or a hardware keyboard), then Lock In'
+                    : 'Type your official spelling and press Enter'}
                 </label>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setShowLetterPad((p) => !p)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] cursor-pointer"
+                    aria-pressed={showLetterPad}
+                    onClick={() => {
+                      asmrAudio.playWoodTap(2);
+                      const nextOpen = !showLetterPad;
+                      setShowLetterPad(nextOpen);
+                      if (!nextOpen) {
+                        window.requestAnimationFrame(() => spellingInputRef.current?.focus());
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                      showLetterPad
+                        ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] text-[#8A5A0A] dark:text-[#FDE68A]'
+                        : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                    }`}
                   >
                     <Keyboard className="w-3.5 h-3.5" />
-                    <span>{showLetterPad ? 'Hide Pad' : 'Letter Pad'}</span>
+                    <span>{showLetterPad ? 'Hide Pad' : 'Spelling Pad'}</span>
                   </button>
                   <button
                     type="button"
@@ -1064,42 +1080,45 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
               <input
                 ref={spellingInputRef}
                 id="mock-bee-input"
-                type="text"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
+                {...getNoSuggestInputProps({
+                  suppressVirtualKeyboard: showLetterPad,
+                  enterKeyHint: 'done',
+                  fieldKey: `mock-${current.id}-${roundIndex}`,
+                })}
                 value={spelled}
                 onChange={(e) => {
                   const next = e.target.value.toLowerCase().replace(/[^a-z]/g, '').slice(0, MAX_STAGE_LETTERS);
                   setSpelled(next);
                 }}
-                placeholder="Tap here and type your spelling…"
+                placeholder={
+                  showLetterPad
+                    ? 'Tap letters below or type on a keyboard…'
+                    : 'Tap here and type your spelling…'
+                }
                 className="w-full px-4 py-3.5 min-h-[50px] rounded-xl bg-white dark:bg-[#18251C] border-2 border-[#C7D4BF] dark:border-[#3A5442] focus:border-[#E09114] focus:outline-none font-display text-lg font-bold tracking-[0.2em] uppercase text-center text-[#1C2B1E] dark:text-[#F2F7F0]"
               />
 
               {showLetterPad && (
-                <div className="space-y-1.5 pt-1">
-                  {LETTER_ROWS.map((row, idx) => (
-                    <div key={idx} className="flex items-center justify-center gap-1">
-                      {row.map((ch) => (
-                        <button
-                          key={ch}
-                          type="button"
-                          onClick={() => {
-                            if (spelled.length < MAX_STAGE_LETTERS) {
-                              asmrAudio.playWoodTap(spelled.length);
-                              setSpelled((s) => s + ch);
-                            }
-                          }}
-                          className="w-8 h-10 sm:w-10 sm:h-11 rounded-lg bg-white dark:bg-[#18251C] border border-[#D4DFCD] dark:border-[#2D4234] font-display font-bold uppercase text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] cursor-pointer"
-                        >
-                          {ch}
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                </div>
+                <SpellingKeyboard
+                  onLetter={(ch) => {
+                    if (spelled.length < MAX_STAGE_LETTERS) {
+                      asmrAudio.playWoodTap(spelled.length);
+                      setSpelled((s) => s + ch);
+                    }
+                  }}
+                  onBackspace={() => {
+                    asmrAudio.playWoodTap(1);
+                    setSpelled((s) => s.slice(0, -1));
+                  }}
+                  onSubmit={() => void handleEvaluate(false)}
+                  submitLabel="Lock In Spelling"
+                  submitDisabled={!spelled.trim()}
+                  onUseDeviceKeyboard={() => {
+                    asmrAudio.playWoodTap(2);
+                    setShowLetterPad(false);
+                    window.requestAnimationFrame(() => spellingInputRef.current?.focus());
+                  }}
+                />
               )}
             </form>
           </div>

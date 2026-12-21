@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Cloud, Sparkles, Trophy, Turtle, Volume2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Cloud, Keyboard, Sparkles, Trophy, Turtle, Volume2 } from 'lucide-react';
 import { useFamily } from '../context/FamilyContext';
 import { useWordBank } from '../hooks/useWordBank';
 import { getTodayDateKey, TIER_META } from '../data/badgesAndRanks';
@@ -22,6 +22,12 @@ import { asmrAudio } from '../utils/asmrAudio';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { WordCardBackdrop } from './WordCardBackdrop';
+import { SpellingKeyboard } from './SpellingKeyboard';
+import {
+  getNoSuggestInputProps,
+  isTouchPrimaryDevice,
+  NO_SUGGEST_FORM_PROPS,
+} from '../utils/spellingInput';
 
 export const FamilyWordOfDayCard: React.FC = () => {
   const {
@@ -46,6 +52,9 @@ export const FamilyWordOfDayCard: React.FC = () => {
   const [typed, setTyped] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showSentence, setShowSentence] = useState(false);
+  const [preferDeviceKeyboard, setPreferDeviceKeyboard] = useState(false);
+  const [showLetterPad, setShowLetterPad] = useState(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const [feedback, setFeedback] = useState<{
     kind: 'idle' | 'success' | 'retry';
     message: string;
@@ -343,31 +352,95 @@ export const FamilyWordOfDayCard: React.FC = () => {
             </div>
           )}
 
-          <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={typed}
-              onChange={(e) => {
-                setTyped(e.target.value.replace(/[^a-zA-Z]/g, ''));
-                if (feedback.kind === 'retry') {
-                  setFeedback({ kind: 'idle', message: '' });
-                }
-              }}
-              placeholder={`Type the ${targetLen}-letter word…`}
-              aria-label="Spell today's Family Word of the Day"
-              className="flex-1 min-w-[180px] px-3.5 py-2.5 min-h-[44px] rounded-xl bg-white dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-base font-display font-bold tracking-wide text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:font-sans placeholder:text-xs placeholder:font-normal focus:outline-none focus:border-[#E09114]"
-            />
-            <button
-              type="submit"
-              disabled={!typed.trim() || submitting}
-              className="px-5 py-2.5 min-h-[44px] rounded-xl bg-[#2A7D4F] text-white font-display font-bold text-xs hover:bg-[#226640] disabled:opacity-50 cursor-pointer shrink-0"
-            >
-              {submitting ? 'Checking…' : 'Check Answer'}
-            </button>
+          <form
+            {...NO_SUGGEST_FORM_PROPS}
+            onSubmit={(e) => void handleSubmit(e)}
+            className="space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={inputRef}
+                {...getNoSuggestInputProps({
+                  suppressVirtualKeyboard: showLetterPad || (isTouchPrimaryDevice() && !preferDeviceKeyboard),
+                  enterKeyHint: 'done',
+                  fieldKey: `wotd-${entry.id}-${todayKey}`,
+                })}
+                value={typed}
+                onFocus={() => {
+                  if (isTouchPrimaryDevice() && !preferDeviceKeyboard) {
+                    setShowLetterPad(true);
+                  }
+                }}
+                onChange={(e) => {
+                  setTyped(e.target.value.replace(/[^a-zA-Z]/g, ''));
+                  if (feedback.kind === 'retry') {
+                    setFeedback({ kind: 'idle', message: '' });
+                  }
+                }}
+                placeholder={`Type the ${targetLen}-letter word…`}
+                aria-label="Spell today's Family Word of the Day"
+                className="flex-1 min-w-[180px] px-3.5 py-2.5 min-h-[44px] rounded-xl bg-white dark:bg-[#131E16] border border-[#DCE5D5] dark:border-[#2D4234] text-base font-display font-bold tracking-wide text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:font-sans placeholder:text-xs placeholder:font-normal focus:outline-none focus:border-[#E09114]"
+              />
+              <button
+                type="button"
+                aria-pressed={showLetterPad}
+                onClick={() => {
+                  asmrAudio.playWoodTap(2);
+                  const nextOpen = !showLetterPad;
+                  setShowLetterPad(nextOpen);
+                  if (nextOpen) {
+                    setPreferDeviceKeyboard(false);
+                  } else {
+                    setPreferDeviceKeyboard(true);
+                    window.requestAnimationFrame(() => inputRef.current?.focus());
+                  }
+                }}
+                title={showLetterPad ? 'Hide spelling keyboard' : 'Open zero-suggestion spelling keyboard'}
+                className={`inline-flex items-center gap-1 px-3 py-2.5 min-h-[44px] rounded-xl border text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
+                  showLetterPad
+                    ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] text-[#8A5A0A] dark:text-[#FDE68A]'
+                    : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#516354] dark:text-[#A9BBA8]'
+                }`}
+              >
+                <Keyboard className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{showLetterPad ? 'Hide Pad' : 'Pad'}</span>
+              </button>
+              <button
+                type="submit"
+                disabled={!typed.trim() || submitting}
+                className="px-5 py-2.5 min-h-[44px] rounded-xl bg-[#2A7D4F] text-white font-display font-bold text-xs hover:bg-[#226640] disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                {submitting ? 'Checking…' : 'Check Answer'}
+              </button>
+            </div>
+
+            {showLetterPad && (
+              <SpellingKeyboard
+                compact
+                onLetter={(ch) => {
+                  if (typed.length >= Math.max(targetLen + 4, 28)) return;
+                  asmrAudio.playWoodTap(typed.length);
+                  setTyped((prev) => prev + ch);
+                  if (feedback.kind === 'retry') {
+                    setFeedback({ kind: 'idle', message: '' });
+                  }
+                }}
+                onBackspace={() => {
+                  if (!typed.length) return;
+                  asmrAudio.playWoodTap(1);
+                  setTyped((prev) => prev.slice(0, -1));
+                  if (feedback.kind === 'retry') {
+                    setFeedback({ kind: 'idle', message: '' });
+                  }
+                }}
+                onUseDeviceKeyboard={() => {
+                  asmrAudio.playWoodTap(2);
+                  setPreferDeviceKeyboard(true);
+                  setShowLetterPad(false);
+                  window.requestAnimationFrame(() => inputRef.current?.focus());
+                }}
+              />
+            )}
           </form>
 
           {feedback.kind === 'retry' && (

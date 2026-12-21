@@ -6,6 +6,7 @@ import {
   Check,
   Cloud,
   CloudOff,
+  Compass,
   Download,
   ExternalLink,
   Gift,
@@ -21,12 +22,14 @@ import {
   Star,
   Trash2,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import type { BeeTier, ChildProfile, CustomWordList, ParentRewardIcon, WordEntry } from '../types';
 import { useFamily } from '../context/FamilyContext';
 import { useWordBank } from '../hooks/useWordBank';
-import { CHILD_AVATARS, getMeadowRank, TIER_META } from '../data/badgesAndRanks';
+import { CHILD_AVATARS, TIER_META } from '../data/badgesAndRanks';
+import { STAGES_PER_BEE } from '../data/stagesAndGifts';
 import {
   getTierCounts,
   getWordBankCoverageStats,
@@ -44,8 +47,10 @@ import {
   parseSchoolWordInput,
   triggerTextDownload,
 } from '../utils/memoryTricks';
-import { getDueReviewWords } from '../utils/spacedRepetition';
-import { analyzeChildPatternInsights } from '../utils/spellingPatterns';
+import {
+  computeFamilyTogetherAnalytics,
+  getLast7DateKeys,
+} from '../utils/familyAnalytics';
 import { ChildAvatarIcon } from './MeadowArtwork';
 import { WordFileDropzone } from './PersonalListImportModal';
 import { PrintSheetModal } from './PrintSheetModal';
@@ -53,22 +58,10 @@ import { PWAInstallButton } from './PWAControls';
 import { HelpTip, Tooltip } from './Tooltip';
 import { WordCardBackdrop } from './WordCardBackdrop';
 import { SoftCardBackdrop } from './SoftCardBackdrop';
+import { ParentTogetherOverview } from './ParentTogetherOverview';
 
 type ParentHubTab = 'overview' | 'lists' | 'rewards' | 'settings';
-
-function getLast7DateKeys(): { key: string; label: string }[] {
-  const days: { key: string; label: string }[] = [];
-  const weekdayFmt = new Intl.DateTimeFormat('en-US', { weekday: 'short' });
-  for (let offset = 6; offset >= 0; offset--) {
-    const d = new Date();
-    d.setDate(d.getDate() - offset);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-      d.getDate()
-    ).padStart(2, '0')}`;
-    days.push({ key, label: weekdayFmt.format(d) });
-  }
-  return days;
-}
+type InspectScope = 'together' | string;
 
 export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   onReturnToKidMode,
@@ -82,7 +75,6 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     settings,
     childrenList,
     activeChild,
-    selectChild,
     allProgressByChild,
     allSessionsByChild,
     customRewards,
@@ -107,6 +99,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   } = useFamily();
 
   const [activeTab, setActiveTab] = useState<ParentHubTab>('overview');
+  // Local Parent Hub inspection scope — opens on active kid, toggles cleanly to Together Mode
+  // or any sibling without mutating which child is active in Kid Meadow.
+  const [inspectScope, setInspectScope] = useState<InspectScope>(() => activeChild.id);
   const [confirmDeleteChildId, setConfirmDeleteChildId] = useState<string | null>(null);
   const [confirmResetChildId, setConfirmResetChildId] = useState<string | null>(null);
   const [childActionBanner, setChildActionBanner] = useState<string | null>(null);
@@ -161,8 +156,6 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
   } | null>(null);
   const [patternActionNote, setPatternActionNote] = useState<string | null>(null);
 
-  const selectedProgressMap = allProgressByChild[activeChild.id] || {};
-  const selectedSessions = allSessionsByChild[activeChild.id] || [];
   const tierCounts = useMemo(() => {
     void wordBankVersion;
     return getTierCounts();
@@ -173,71 +166,58 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
     return getWordBankCoverageStats();
   }, [wordBankVersion]);
 
-  const dueReviewCount = useMemo(
-    () => getDueReviewWords(selectedProgressMap).length,
-    [selectedProgressMap]
+  const last7Days = useMemo(() => getLast7DateKeys(), []);
+
+  const familyAnalytics = useMemo(() => {
+    void wordBankVersion;
+    return computeFamilyTogetherAnalytics(
+      childrenList,
+      allProgressByChild,
+      allSessionsByChild,
+      WORD_BANK,
+      last7Days
+    );
+  }, [allProgressByChild, allSessionsByChild, childrenList, last7Days, wordBankVersion]);
+
+  // Reconcile inspectScope gracefully if a child profile was removed
+  const isTogetherMode = inspectScope === 'together';
+  const inspectedChild = useMemo(() => {
+    if (inspectScope !== 'together') {
+      const match = childrenList.find((c) => c.id === inspectScope);
+      if (match) return match;
+    }
+    return childrenList.find((c) => c.id === activeChild.id) || childrenList[0] || activeChild;
+  }, [activeChild, childrenList, inspectScope]);
+
+  const inspectedSnapshot =
+    familyAnalytics.byChildId[inspectedChild.id] || familyAnalytics.perChild[0];
+
+  const maxDayPoints = Math.max(
+    50,
+    ...(inspectedSnapshot?.weeklySeries.map((d) => d.points) || [0])
   );
 
-  const patternInsights = useMemo(() => {
-    void wordBankVersion;
-    return analyzeChildPatternInsights(selectedProgressMap, WORD_BANK);
-  }, [selectedProgressMap, wordBankVersion]);
-
-  const analytics = useMemo(() => {
-    const progressValues = Object.values(selectedProgressMap);
-    const masteredTotal = progressValues.filter((p) => p.status === 'mastered').length;
-    const totalAttempts = progressValues.reduce((sum, p) => sum + p.attempts, 0);
-    const totalCorrect = progressValues.reduce((sum, p) => sum + p.correctCount, 0);
-    const accuracyPct = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : null;
-
-    const tierMastered: Record<BeeTier, number> = {
-      one_bee: progressValues.filter((p) => p.tier === 'one_bee' && p.status === 'mastered').length,
-      two_bee: progressValues.filter((p) => p.tier === 'two_bee' && p.status === 'mastered').length,
-      three_bee: progressValues.filter((p) => p.tier === 'three_bee' && p.status === 'mastered').length,
-    };
-
-    const days = getLast7DateKeys();
-    const dayPointsMap: Record<string, number> = {};
-    const dayWordsMap: Record<string, number> = {};
-    let weeklySeconds = 0;
-
-    const validKeySet = new Set(days.map((d) => d.key));
-    for (const s of selectedSessions) {
-      if (validKeySet.has(s.dateKey)) {
-        dayPointsMap[s.dateKey] = (dayPointsMap[s.dateKey] || 0) + s.pointsEarned;
-        dayWordsMap[s.dateKey] = (dayWordsMap[s.dateKey] || 0) + s.wordsPracticed;
-        weeklySeconds += s.durationSec;
+  const handleFocusPatternForAll = async (
+    patternShortLabel: string,
+    recommendedWords: WordEntry[]
+  ) => {
+    asmrAudio.playWoodTap(3);
+    let totalPinned = 0;
+    for (const child of childrenList) {
+      const toAdd = recommendedWords
+        .filter((w) => !child.focusWordIds.includes(w.id))
+        .slice(0, 3);
+      for (const w of toAdd) {
+        await toggleFocusWord(child.id, w.id);
+        totalPinned += 1;
       }
     }
-
-    const weeklySeries = days.map((d) => ({
-      ...d,
-      points: dayPointsMap[d.key] || 0,
-      words: dayWordsMap[d.key] || 0,
-    }));
-
-    const trickyWords = progressValues
-      .filter((p) => p.attempts > p.correctCount || p.status === 'practicing')
-      .sort((a, b) => {
-        const aAcc = a.correctCount / Math.max(1, a.attempts);
-        const bAcc = b.correctCount / Math.max(1, b.attempts);
-        return aAcc - bAcc;
-      })
-      .slice(0, 12);
-
-    return {
-      masteredTotal,
-      accuracyPct,
-      totalAttempts,
-      tierMastered,
-      weeklySeries,
-      weeklyMinutes: Math.max(0, Math.round(weeklySeconds / 60)),
-      trickyWords,
-    };
-  }, [selectedProgressMap, selectedSessions]);
-
-  const maxDayPoints = Math.max(50, ...analytics.weeklySeries.map((d) => d.points));
-  const rank = getMeadowRank(activeChild.points);
+    setPatternActionNote(
+      totalPinned > 0
+        ? `Pinned ${patternShortLabel} focus words across your kids (${totalPinned} new Daily List pins added).`
+        : `${patternShortLabel} focus words are already pinned for all kids.`
+    );
+  };
 
   const handleCreateChild = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -368,7 +348,10 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         <SoftCardBackdrop variant="botanical" intensity="subtle" />
         <div className="relative z-10 min-w-0">
           <div className="text-[11px] font-medium text-[#516354] dark:text-[#A9BBA8]">
-            MeadowBee · Parent Hub · Viewing {activeChild.name}
+            MeadowBee · Parent Hub ·{' '}
+            {isTogetherMode
+              ? `Together Mode (${childrenList.length} ${childrenList.length === 1 ? 'Kid' : 'Kids'})`
+              : `Inspecting ${inspectedChild.name}`}
           </div>
           <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#1C2B1E] dark:text-[#F2F7F0] leading-tight">
             Family Dashboard
@@ -441,7 +424,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         </div>
       )}
 
-      {/* Compact Kid Switcher Strip */}
+      {/* Compact Kid Switcher Strip + Together Mode Toggle */}
       <section className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
@@ -450,35 +433,62 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
             </h2>
             <HelpTip
               align="left"
-              text="Select a child to inspect their stats, or set an optional 4-digit Kid Passcode."
+              text="Tap any kid card or Together Mode to inspect stats here without changing who is active in Kid Meadow."
             />
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setShowAddForm((v) => !v);
-              setEditingChildId(null);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer whitespace-nowrap"
-          >
-            <UserPlus className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
-            <span>Add Kid</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={isTogetherMode}
+              onClick={() => {
+                asmrAudio.playWoodTap(3);
+                setPatternActionNote(null);
+                setInspectScope((prev) => (prev === 'together' ? inspectedChild.id : 'together'));
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                isTogetherMode
+                  ? 'bg-[#2A7D4F] text-white border-[#2A7D4F] shadow-xs'
+                  : 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#EFE0B8] dark:border-[#5A461C] text-[#8A5A0A] dark:text-[#FDE68A] hover:border-[#E09114]'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Together Mode (All Kids)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAddForm((v) => !v);
+                setEditingChildId(null);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F2F6EC] dark:bg-[#203025] border border-[#DCE5D5] dark:border-[#2D4234] text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#E7EFE0] dark:hover:bg-[#293D2F] cursor-pointer whitespace-nowrap"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+              <span>Add Kid</span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {childrenList.map((child, idx) => {
-            const isSelected = child.id === activeChild.id;
-            const cRank = getMeadowRank(child.points);
+            const isSelected = !isTogetherMode && child.id === inspectedChild.id;
+            const isKidModeActive = child.id === activeChild.id;
+            const snap = familyAnalytics.byChildId[child.id];
+            const cRank = snap?.rank;
             const hasPin = Boolean(child.kidPin && /^\d{4}$/.test(child.kidPin));
             const kidCardVariant = idx % 3 === 0 ? 'bouquet' : idx % 3 === 1 ? 'honey' : 'sky';
             return (
               <div
                 key={child.id}
-                onClick={() => selectChild(child.id)}
+                onClick={() => {
+                  asmrAudio.playWoodTap(2);
+                  setPatternActionNote(null);
+                  setInspectScope(child.id);
+                }}
                 className={`group relative overflow-hidden px-3.5 py-2.5 rounded-xl border bg-white dark:bg-[#18251C] cursor-pointer transition-colors flex items-center justify-between gap-2.5 ${
                   isSelected
                     ? 'border-2 border-[#2A7D4F]'
+                    : isTogetherMode
+                    ? 'border-[#B6C7AC] dark:border-[#3E5C47] hover:border-[#2A7D4F]'
                     : 'border-[#DCE5D5] dark:border-[#2D4234] hover:border-[#B6C7AC] dark:hover:border-[#496953]'
                 }`}
               >
@@ -487,6 +497,13 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   <ChildAvatarIcon avatarId={child.avatarId} size="sm" />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
+                      {snap && (
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: snap.color.barLight }}
+                          aria-hidden="true"
+                        />
+                      )}
                       <span className="font-display font-bold text-sm text-[#1C2B1E] dark:text-[#F2F7F0] truncate">
                         {child.name} · {child.age}
                       </span>
@@ -499,7 +516,16 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                       )}
                     </div>
                     <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-mono tabular-nums truncate">
-                      {child.points.toLocaleString()} pts · {TIER_META[child.activeTier].shortLabel} · {cRank.name}
+                      {child.points.toLocaleString()} pts · {snap?.masteredTotal ?? 0} mastered ·{' '}
+                      {snap?.accuracyPct !== null && snap?.accuracyPct !== undefined
+                        ? `${snap.accuracyPct}%`
+                        : '—'}
+                    </div>
+                    <div className="text-[10px] text-[#516354] dark:text-[#A9BBA8] truncate">
+                      {TIER_META[child.activeTier].shortLabel}
+                      {cRank ? ` · ${cRank.name}` : ''}
+                      {snap ? ` · ${snap.stageStats.stagesCleared}/${snap.stageStats.totalStages} stages` : ''}
+                      {isKidModeActive ? ' · In Kid Mode' : ''}
                     </div>
                   </div>
                 </div>
@@ -879,55 +905,89 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
         )}
       </section>
 
-      {/* Unified Compact 5-Metric KPI Bar (Hairline Dividers, Zero Floating Bloat) */}
+      {/* Unified Compact 5-Metric KPI Bar (Single Kid OR Together Mode Family Totals) */}
       <section className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl">
         <SoftCardBackdrop variant="honey" intensity="subtle" />
         <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#EDF3E7] dark:divide-[#24362A]">
           <div className="px-4 py-3">
-            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Spelling Points</div>
-            <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-              {activeChild.points.toLocaleString()}
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">
+              {isTogetherMode ? 'Family Spelling Points' : 'Spelling Points'}
             </div>
-            <div className="text-[11px] text-[#C27A0A] dark:text-[#F5B82E] truncate">{rank.name}</div>
+            <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
+              {isTogetherMode
+                ? familyAnalytics.totals.points.toLocaleString()
+                : inspectedChild.points.toLocaleString()}
+            </div>
+            <div className="text-[11px] text-[#C27A0A] dark:text-[#F5B82E] truncate">
+              {isTogetherMode
+                ? `${childrenList.length} ${childrenList.length === 1 ? 'kid' : 'kids'} · ${familyAnalytics.totals.totalBadges} badges`
+                : inspectedSnapshot?.rank.name || ''}
+            </div>
           </div>
 
           <div className="px-4 py-3">
-            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Words Mastered</div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">
+              Words Mastered
+            </div>
             <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-              {analytics.masteredTotal}
+              {isTogetherMode
+                ? familyAnalytics.totals.masteredTotal
+                : inspectedSnapshot?.masteredTotal ?? 0}
             </div>
             <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-              of {TOTAL_WORD_COUNT.toLocaleString()} words
+              {isTogetherMode
+                ? `${familyAnalytics.totals.uniqueMasteredTotal} unique of ${TOTAL_WORD_COUNT.toLocaleString()}`
+                : `of ${TOTAL_WORD_COUNT.toLocaleString()} words`}
             </div>
           </div>
 
           <div className="px-4 py-3">
-            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Accuracy</div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">
+              {isTogetherMode ? 'Family Accuracy' : 'Accuracy'}
+            </div>
             <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-              {analytics.accuracyPct !== null ? `${analytics.accuracyPct}%` : '—'}
+              {isTogetherMode
+                ? familyAnalytics.totals.accuracyPct !== null
+                  ? `${familyAnalytics.totals.accuracyPct}%`
+                  : '—'
+                : inspectedSnapshot?.accuracyPct !== null && inspectedSnapshot?.accuracyPct !== undefined
+                ? `${inspectedSnapshot.accuracyPct}%`
+                : '—'}
             </div>
             <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-              {analytics.totalAttempts} attempts
+              {isTogetherMode
+                ? `${familyAnalytics.totals.totalAttempts} attempts`
+                : `${inspectedSnapshot?.totalAttempts ?? 0} attempts`}
             </div>
           </div>
 
           <div className="px-4 py-3">
             <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Review Due</div>
             <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-              {dueReviewCount}
+              {isTogetherMode
+                ? familyAnalytics.totals.dueReviewCount
+                : inspectedSnapshot?.dueReviewCount ?? 0}
             </div>
             <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-              {activeChild.streakDays}d streak · {activeChild.unlockedBadgeIds.length} badges
+              {isTogetherMode
+                ? `Best streak ${familyAnalytics.totals.longestStreak}d · ${familyAnalytics.totals.uniqueStagesCleared}/${familyAnalytics.totals.totalStagesAvailable} stages`
+                : `${inspectedChild.streakDays}d streak · ${inspectedChild.unlockedBadgeIds.length} badges`}
             </div>
           </div>
 
           <div className="px-4 py-3 col-span-2 sm:col-span-1">
-            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">Weekly Practice</div>
+            <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] font-medium">
+              Weekly Practice
+            </div>
             <div className="font-mono text-xl font-bold text-[#1C2B1E] dark:text-[#F2F7F0] tabular-nums mt-0.5">
-              {analytics.weeklyMinutes} min
+              {isTogetherMode
+                ? `${familyAnalytics.totals.weeklyMinutes} min`
+                : `${inspectedSnapshot?.weeklyMinutes ?? 0} min`}
             </div>
             <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-              {selectedSessions.length} logged rounds
+              {isTogetherMode
+                ? `${familyAnalytics.totals.sessionsCount} logged rounds`
+                : `${inspectedSnapshot?.sessionsCount ?? 0} logged rounds`}
             </div>
           </div>
         </div>
@@ -984,7 +1044,29 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
       </nav>
 
       {/* TAB 1: OVERVIEW & PATTERNS */}
-      {activeTab === 'overview' && (
+      {activeTab === 'overview' && isTogetherMode && (
+        <ParentTogetherOverview
+          familyAnalytics={familyAnalytics}
+          activeKidModeChildId={activeChild.id}
+          tierCounts={tierCounts}
+          coverageStats={coverageStats}
+          familyEditsCount={familyEditsCount}
+          patternActionNote={patternActionNote}
+          onInspectChild={(childId) => {
+            setPatternActionNote(null);
+            setInspectScope(childId);
+          }}
+          onAddKid={() => {
+            setShowAddForm(true);
+            setEditingChildId(null);
+          }}
+          onToggleFocusWord={toggleFocusWord}
+          onFocusPatternForAll={handleFocusPatternForAll}
+          onPrintPatternSheet={setPatternPrintSheet}
+        />
+      )}
+
+      {activeTab === 'overview' && !isTogetherMode && inspectedSnapshot && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Left Column: 7-Day Activity + Words to Practice Together */}
@@ -997,16 +1079,16 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                       7-Day Spelling Activity
                     </h3>
                     <p className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
-                      Daily points earned by {activeChild.name}
+                      Daily points earned by {inspectedChild.name}
                     </p>
                   </div>
                   <span className="font-mono text-xs text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-                    Goal: {activeChild.dailyGoal}/day
+                    Goal: {inspectedChild.dailyGoal}/day
                   </span>
                 </div>
 
                 <div className="relative z-10 grid grid-cols-7 gap-2.5 items-end h-28 pt-2">
-                  {analytics.weeklySeries.map((day) => {
+                  {inspectedSnapshot.weeklySeries.map((day) => {
                     const heightPct =
                       day.points > 0 ? Math.max(14, Math.round((day.points / maxDayPoints) * 100)) : 8;
                     return (
@@ -1017,9 +1099,12 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                         <div className="w-full max-w-[34px] flex-1 flex items-end">
                           <div
                             className={`w-full rounded-t-md transition-all duration-300 ${
-                              day.points > 0 ? 'bg-[#E09114]' : 'bg-[#EDF3E7] dark:bg-[#24362A]'
+                              day.points > 0 ? '' : 'bg-[#EDF3E7] dark:bg-[#24362A]'
                             }`}
-                            style={{ height: `${heightPct}%` }}
+                            style={{
+                              height: `${heightPct}%`,
+                              ...(day.points > 0 ? { backgroundColor: inspectedSnapshot.color.barLight } : {}),
+                            }}
                             title={`${day.label}: ${day.points} pts, ${day.words} words`}
                           />
                         </div>
@@ -1040,20 +1125,20 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                       Words to Practice Together
                     </h3>
                     <p className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
-                      Tricky or in-progress words — pin any word into {activeChild.name}’s Daily List
+                      Tricky or in-progress words — pin any word into {inspectedChild.name}’s Daily List
                     </p>
                   </div>
                 </div>
 
-                {analytics.trickyWords.length === 0 ? (
+                {inspectedSnapshot.trickyWords.length === 0 ? (
                   <p className="relative z-10 py-3 px-3.5 text-xs text-[#516354] dark:text-[#A9BBA8] bg-[#FBFDF7]/90 dark:bg-[#131E16]/90 rounded-xl border border-[#EDF3E7] dark:border-[#24362A]">
-                    No tricky words logged yet. Words {activeChild.name} misses or is still practicing appear here automatically.
+                    No tricky words logged yet. Words {inspectedChild.name} misses or is still practicing appear here automatically.
                   </p>
                 ) : (
                   <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {analytics.trickyWords.map((wp) => {
+                    {inspectedSnapshot.trickyWords.map((wp) => {
                       const acc = Math.round((wp.correctCount / Math.max(1, wp.attempts)) * 100);
-                      const isPinned = activeChild.focusWordIds.includes(wp.wordId);
+                      const isPinned = inspectedChild.focusWordIds.includes(wp.wordId);
                       return (
                         <div
                           key={wp.wordId}
@@ -1079,7 +1164,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                             </div>
                             <button
                               type="button"
-                              onClick={() => void toggleFocusWord(activeChild.id, wp.wordId)}
+                              onClick={() => void toggleFocusWord(inspectedChild.id, wp.wordId)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0 ${
                                 isPinned
                                   ? 'bg-[#FEF5DF]/95 dark:bg-[#2E2514] text-[#8A5A0A] dark:text-[#FDE68A] border border-[#EFE0B8] dark:border-[#5A461C]'
@@ -1098,25 +1183,26 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               </div>
             </div>
 
-            {/* Right Column: Tier Progress + Compact Word Bank Coverage */}
+            {/* Right Column: Tier & Stage Progress + Compact Word Bank Coverage */}
             <div className="lg:col-span-5 space-y-4">
               <div className="relative overflow-hidden bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-2xl p-4 space-y-3">
                 <SoftCardBackdrop variant="bouquet" intensity="subtle" />
                 <div className="relative z-10 flex items-center justify-between gap-2">
                   <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
-                    Tier Progress
+                    Tier &amp; Stage Progress
                   </h3>
                   <span className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
-                    Active: {TIER_META[activeChild.activeTier].shortLabel}
+                    Active: {TIER_META[inspectedChild.activeTier].shortLabel}
                   </span>
                 </div>
 
                 <div className="relative z-10 space-y-2.5">
                   {(['one_bee', 'two_bee', 'three_bee'] as BeeTier[]).map((tier) => {
-                    const count = analytics.tierMastered[tier];
+                    const count = inspectedSnapshot.tierMastered[tier];
                     const total = tierCounts[tier];
                     const pct = Math.min(100, Math.round((count / total) * 100));
                     const meta = TIER_META[tier];
+                    const tierStage = inspectedSnapshot.stageStats.byTier[tier];
                     return (
                       <div key={tier}>
                         <div className="flex items-center justify-between text-xs mb-1">
@@ -1124,7 +1210,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                             {meta.label}
                           </span>
                           <span className="font-mono text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
-                            {count} / {total.toLocaleString()} ({pct}%)
+                            {count} / {total.toLocaleString()} ({pct}%) · {tierStage.cleared}/{STAGES_PER_BEE} stages
                           </span>
                         </div>
                         <div className="w-full h-2 bg-[#EDF3E7] dark:bg-[#24362A] rounded-full overflow-hidden">
@@ -1141,13 +1227,26 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                   })}
                 </div>
 
+                <div className="relative z-10 pt-2.5 border-t border-[#EDF3E7] dark:border-[#24362A] flex items-center justify-between gap-2 text-xs">
+                  <div className="inline-flex items-center gap-1.5 text-[#516354] dark:text-[#A9BBA8]">
+                    <Compass className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
+                    <span className="font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
+                      Meadow Map Stages
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-[#516354] dark:text-[#A9BBA8] tabular-nums">
+                    {inspectedSnapshot.stageStats.stagesCleared}/{inspectedSnapshot.stageStats.totalStages} cleared ·{' '}
+                    {inspectedSnapshot.stageStats.totalStars}★
+                  </span>
+                </div>
+
                 <div className="relative z-10 pt-3 border-t border-[#EDF3E7] dark:border-[#24362A] flex items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-semibold text-[#1C2B1E] dark:text-[#F2F7F0]">
                       Daily Word Goal
                     </div>
                     <div className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
-                      Words in {activeChild.name}’s Daily List
+                      Words in {inspectedChild.name}’s Daily List
                     </div>
                   </div>
                   <div className="inline-flex gap-1 p-0.5 bg-[#F2F6EC] dark:bg-[#203025] rounded-lg border border-[#DCE5D5] dark:border-[#2D4234]">
@@ -1155,9 +1254,9 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                       <button
                         key={goal}
                         type="button"
-                        onClick={() => void updateChildProfile(activeChild.id, { dailyGoal: goal })}
+                        onClick={() => void updateChildProfile(inspectedChild.id, { dailyGoal: goal })}
                         className={`px-2.5 py-1 rounded-md font-mono text-xs font-semibold cursor-pointer ${
-                          activeChild.dailyGoal === goal
+                          inspectedChild.dailyGoal === goal
                             ? 'bg-white dark:bg-[#18251C] text-[#1C2B1E] dark:text-[#F2F7F0] shadow-xs'
                             : 'text-[#516354] dark:text-[#A9BBA8]'
                         }`}
@@ -1240,7 +1339,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
               <div className="flex items-center gap-1.5">
                 <Shapes className="w-4 h-4 text-[#2A7D4F] dark:text-[#4ADE80]" />
                 <h3 className="font-display text-base font-bold text-[#1C2B1E] dark:text-[#F2F7F0]">
-                  Spelling Pattern Insights ({activeChild.name})
+                  Spelling Pattern Insights ({inspectedChild.name})
                 </h3>
               </div>
               <span className="text-[11px] text-[#516354] dark:text-[#A9BBA8]">
@@ -1255,7 +1354,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
             )}
 
             <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {patternInsights.map((item) => {
+              {inspectedSnapshot.patternInsights.map((item) => {
                 const statusStyle =
                   item.status === 'needs_focus'
                     ? 'text-[#A63A24] dark:text-[#FCA5A5]'
@@ -1300,15 +1399,15 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                             onClick={async () => {
                               asmrAudio.playWoodTap(3);
                               const toAdd = item.recommendedWords
-                                .filter((w) => !activeChild.focusWordIds.includes(w.id))
+                                .filter((w) => !inspectedChild.focusWordIds.includes(w.id))
                                 .slice(0, 3);
                               for (const w of toAdd) {
-                                await toggleFocusWord(activeChild.id, w.id);
+                                await toggleFocusWord(inspectedChild.id, w.id);
                               }
                               setPatternActionNote(
                                 toAdd.length > 0
-                                  ? `Pinned ${toAdd.length} ${item.family.shortLabel} focus word${toAdd.length === 1 ? '' : 's'} to ${activeChild.name}’s Daily List.`
-                                  : `${item.family.shortLabel} focus words are already pinned for ${activeChild.name}.`
+                                  ? `Pinned ${toAdd.length} ${item.family.shortLabel} focus word${toAdd.length === 1 ? '' : 's'} to ${inspectedChild.name}’s Daily List.`
+                                  : `${item.family.shortLabel} focus words are already pinned for ${inspectedChild.name}.`
                               );
                             }}
                             className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] text-[11px] font-semibold text-[#1C2B1E] dark:text-[#F2F7F0] hover:border-[#E09114] cursor-pointer whitespace-nowrap"
@@ -1323,7 +1422,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
                             onClick={() => {
                               asmrAudio.playPaperFlip();
                               setPatternPrintSheet({
-                                title: `${activeChild.name}’s ${item.family.label} Drill Sheet`,
+                                title: `${inspectedChild.name}’s ${item.family.label} Drill Sheet`,
                                 subtitle: `${item.recommendedWords.length} targeted practice words`,
                                 words: item.recommendedWords,
                               });
@@ -1977,7 +2076,7 @@ export const ParentHubView: React.FC<{ onReturnToKidMode: () => void }> = ({
           title={patternPrintSheet.title}
           subtitle={patternPrintSheet.subtitle}
           words={patternPrintSheet.words}
-          childName={activeChild.name}
+          childName={isTogetherMode ? 'All Kids' : inspectedChild.name}
           onClose={() => setPatternPrintSheet(null)}
         />
       )}

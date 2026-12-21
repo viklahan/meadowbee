@@ -14,7 +14,7 @@
 [![Interactive Tour](https://img.shields.io/badge/Interactive_Tour-7_Chapters-C27A0A?style=for-the-badge&logo=compass&logoColor=white)](https://meadowbee.amplify.app/?tour=1)
 [![Free Sticker Pack](https://img.shields.io/badge/Free_Stickers-12_Die--Cut_PNGs-D95B43?style=for-the-badge&logo=sparkles&logoColor=white)](https://meadowbee.amplify.app/?stickers=free)
 
-[![Build](https://img.shields.io/badge/Build-%2325-E8B931?style=flat-square&labelColor=233827)](CHANGELOG.md)
+[![Build](https://img.shields.io/badge/Build-%2327-E8B931?style=flat-square&labelColor=233827)](CHANGELOG.md)
 [![React 19](https://img.shields.io/badge/React-19-1F6899?style=flat-square&logo=react&logoColor=white)](docs/ARCHITECTURE.md)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](docs/ARCHITECTURE.md)
 [![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](docs/ARCHITECTURE.md)
@@ -280,7 +280,7 @@ Everything families, teachers, and contributors need is organized right here in 
 | **[🏗️ Architecture & Tech Stack](docs/ARCHITECTURE.md)** | Builders | 4 Mermaid diagrams, data flow, PWA cache architecture & mastery state machine |
 | **[☁️ Self-Hosting, Firebase & Amplify Guide](docs/SELF_HOSTING_GUIDE.md)** | Builders | Local setup, Google Auth domains, Firestore rules, Amplify `customHttp.yml` & word scripts |
 | **[📖 Word Sources & Dictionary Workflow](docs/WORD_SOURCES.md)** | Builders | Optional Merriam-Webster API enrichment & ethical word-list sourcing |
-| **[📜 Changelog](CHANGELOG.md)** | Everyone | Full history from Build #1 through Build #25 |
+| **[📜 Changelog](CHANGELOG.md)** | Everyone | Full history from Build #1 through Build #27 |
 | **[🤝 Contributing Guide](CONTRIBUTING.md)** | Contributors | Dev workflow, testing standards, Beuk Studio design principles & family privacy guidelines |
 
 ---

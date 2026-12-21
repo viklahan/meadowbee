@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   History,
+  Keyboard,
   MessageSquareQuote,
   RotateCw,
   SkipForward,
@@ -27,6 +28,7 @@ import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { WordCardBackdrop } from './WordCardBackdrop';
+import { SpellingKeyboard } from './SpellingKeyboard';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import {
   formatWordHistory,
@@ -34,6 +36,11 @@ import {
   maskSpellingLeak,
 } from '../utils/clueSafety';
 import { getCachedLiveWordClues, lookupLiveWordClues, type LiveWordClues } from '../utils/liveDictionary';
+import {
+  getNoSuggestInputProps,
+  isTouchPrimaryDevice,
+  NO_SUGGEST_FORM_PROPS,
+} from '../utils/spellingInput';
 
 interface FlashcardsGameProps {
   words: WordEntry[];
@@ -68,6 +75,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
   const [pointToast, setPointToast] = useState<string | null>(null);
   const [stageSummary, setStageSummary] = useState<StageCompletionSummary | null>(null);
   const [completed, setCompleted] = useState(false);
+  const [showLetterPad, setShowLetterPad] = useState(() => isTouchPrimaryDevice());
 
   const startedAtRef = useRef(Date.now());
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -150,7 +158,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
       preloadWordAudio(words.slice(index, index + 5), getSpeechPreferences().accent);
       speakWord(current.word, { audioUrl: current.audioUrl });
       window.setTimeout(() => {
-        if (!document.querySelector('[aria-modal="true"]')) {
+        if (!document.querySelector('[aria-modal="true"]') && !(showLetterPad && isTouchPrimaryDevice())) {
           inputRef.current?.focus();
         }
       }, 60);
@@ -606,15 +614,42 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
               </div>
 
               {/* Spelling Input Form — locks in automatically on the final letter */}
-              <form onSubmit={(e) => void handleSubmit(e)} className="max-w-md mx-auto space-y-3">
-                <div>
+              <form
+                {...NO_SUGGEST_FORM_PROPS}
+                onSubmit={(e) => void handleSubmit(e)}
+                className="max-w-md mx-auto space-y-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      aria-pressed={showLetterPad}
+                      disabled={status === 'correct'}
+                      onClick={() => {
+                        asmrAudio.playWoodTap(2);
+                        const nextOpen = !showLetterPad;
+                        setShowLetterPad(nextOpen);
+                        if (!nextOpen) {
+                          window.requestAnimationFrame(() => inputRef.current?.focus());
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors disabled:opacity-45 ${
+                        showLetterPad
+                          ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] text-[#8A5A0A] dark:text-[#FDE68A]'
+                          : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                      }`}
+                    >
+                      <Keyboard className="w-3.5 h-3.5" />
+                      <span>{showLetterPad ? 'Hide Pad' : 'Spelling Pad'}</span>
+                    </button>
+                  </div>
                   <input
                     ref={inputRef}
-                    type="text"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
+                    {...getNoSuggestInputProps({
+                      suppressVirtualKeyboard: showLetterPad,
+                      enterKeyHint: 'go',
+                      fieldKey: `flash-${current.id}-${attemptsOnWord}`,
+                    })}
                     disabled={status === 'correct'}
                     value={typed}
                     onChange={(e) => {
@@ -638,10 +673,50 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
                         setFeedbackMsg('');
                       }
                     }}
-                    placeholder="Type the spelling — locks in on the last letter..."
+                    placeholder={
+                      showLetterPad
+                        ? 'Tap letters below — locks in on the last letter…'
+                        : 'Type the spelling — locks in on the last letter...'
+                    }
                     aria-label="Type the spelling of the spoken word"
                     className="w-full px-4 py-3.5 rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#DCE5D5] dark:border-[#2D4234] font-display text-xl font-bold tracking-wide text-center text-[#1C2B1E] dark:text-[#F2F7F0] placeholder:text-[#8A998C] placeholder:font-sans placeholder:text-sm placeholder:font-normal focus:outline-none focus:border-[#2A7D4F]"
                   />
+                  {showLetterPad && status !== 'correct' && (
+                    <SpellingKeyboard
+                      compact
+                      onLetter={(ch) => {
+                        if (status === 'retry' && typed.length >= targetLen) {
+                          setTyped(ch);
+                          asmrAudio.playWoodTap(1);
+                          setStatus('idle');
+                          setFeedbackMsg('');
+                          return;
+                        }
+                        if (typed.length >= targetLen) return;
+                        const next = `${typed}${ch}`.slice(0, targetLen);
+                        setTyped(next);
+                        asmrAudio.playWoodTap(next.length);
+                        if (status === 'retry') {
+                          setStatus('idle');
+                          setFeedbackMsg('');
+                        }
+                      }}
+                      onBackspace={() => {
+                        if (!typed.length) return;
+                        asmrAudio.playWoodTap(1);
+                        setTyped((prev) => prev.slice(0, -1));
+                        if (status === 'retry') {
+                          setStatus('idle');
+                          setFeedbackMsg('');
+                        }
+                      }}
+                      onUseDeviceKeyboard={() => {
+                        asmrAudio.playWoodTap(2);
+                        setShowLetterPad(false);
+                        window.requestAnimationFrame(() => inputRef.current?.focus());
+                      }}
+                    />
+                  )}
                 </div>
 
                 {feedbackMsg && (

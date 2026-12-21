@@ -29,6 +29,7 @@ import { WordCardDetailModal } from './WordCardDetailModal';
 import { WordCardBackdrop } from './WordCardBackdrop';
 import { SoftCardBackdrop } from './SoftCardBackdrop';
 import { Tooltip } from './Tooltip';
+import { getNoSuggestInputProps } from '../utils/spellingInput';
 import wordbankLibraryBannerImg from '../assets/images/wordbank_library_banner_1797802873721.jpg';
 
 const PAGE_SIZE = 36;
@@ -192,7 +193,11 @@ export const WordBankView: React.FC<WordBankViewProps> = ({ onPracticeWord }) =>
         <div className="relative z-10 flex-1 max-w-md">
           <Search className="w-4 h-4 text-[#516354] dark:text-[#A9BBA8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
-            type="text"
+            {...getNoSuggestInputProps({
+              inputMode: 'search',
+              enterKeyHint: 'search',
+              fieldKey: 'wordbank-filter',
+            })}
             value={queryText}
             onChange={(e) => {
               setQueryText(e.target.value);

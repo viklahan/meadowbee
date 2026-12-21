@@ -5,6 +5,7 @@ import {
   Check,
   Download,
   Heart,
+  Keyboard,
   Mic,
   MicOff,
   Plus,
@@ -39,6 +40,12 @@ import { WordCluePanel } from './WordCluePanel';
 import { SpellingDiffStrip } from './SpellingDiffStrip';
 import { CelebrationPetals, StorybookImage } from './MeadowArtwork';
 import { WordCardBackdrop } from './WordCardBackdrop';
+import { SpellingKeyboard } from './SpellingKeyboard';
+import {
+  getNoSuggestInputProps,
+  isTouchPrimaryDevice,
+  NO_SUGGEST_FORM_PROPS,
+} from '../utils/spellingInput';
 
 interface BeePlayer {
   id: string;
@@ -115,6 +122,7 @@ export const FamilyBeeNight: React.FC<FamilyBeeNightProps> = ({ onBack }) => {
   const [rawTranscript, setRawTranscript] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
+  const [showLetterPad, setShowLetterPad] = useState(() => isTouchPrimaryDevice());
   const [lastOutcome, setLastOutcome] = useState<{
     correct: boolean;
     timedOut?: boolean;
@@ -834,24 +842,74 @@ export const FamilyBeeNight: React.FC<FamilyBeeNightProps> = ({ onBack }) => {
 
         {phase === 'turn' ? (
           <form
+            {...NO_SUGGEST_FORM_PROPS}
             onSubmit={(e) => {
               e.preventDefault();
               handleSubmitTurn(false);
             }}
             className="mt-6 space-y-4"
           >
-            <input
-              ref={inputRef}
-              type="text"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={spelled}
-              onChange={(e) => setSpelled(e.target.value.toLowerCase().replace(/[^a-z]/g, '').slice(0, 32))}
-              placeholder="Type your spelling or tap Spell Aloud…"
-              className="w-full px-4 py-4 min-h-[54px] rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#C7D4BF] dark:border-[#3A5442] focus:border-[#E09114] focus:outline-none font-display text-xl font-bold tracking-[0.2em] uppercase text-center text-[#1C2B1E] dark:text-[#F2F7F0]"
-            />
+            <div className="space-y-2">
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  aria-pressed={showLetterPad}
+                  onClick={() => {
+                    asmrAudio.playWoodTap(2);
+                    const nextOpen = !showLetterPad;
+                    setShowLetterPad(nextOpen);
+                    if (!nextOpen) {
+                      window.requestAnimationFrame(() => inputRef.current?.focus());
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                    showLetterPad
+                      ? 'bg-[#FEF5DF] dark:bg-[#2E2514] border-[#E09114] text-[#8A5A0A] dark:text-[#FDE68A]'
+                      : 'bg-white dark:bg-[#18251C] border-[#DCE5D5] dark:border-[#2D4234] text-[#1C2B1E] dark:text-[#F2F7F0]'
+                  }`}
+                >
+                  <Keyboard className="w-3.5 h-3.5" />
+                  <span>{showLetterPad ? 'Hide Pad' : 'Spelling Pad'}</span>
+                </button>
+              </div>
+              <input
+                ref={inputRef}
+                {...getNoSuggestInputProps({
+                  suppressVirtualKeyboard: showLetterPad,
+                  enterKeyHint: 'done',
+                  fieldKey: `family-${currentWord.id}-r${roundNumber}-p${activePlayerIdx}`,
+                })}
+                value={spelled}
+                onChange={(e) => setSpelled(e.target.value.toLowerCase().replace(/[^a-z]/g, '').slice(0, 32))}
+                placeholder={
+                  showLetterPad
+                    ? 'Tap letters below or tap Spell Aloud…'
+                    : 'Type your spelling or tap Spell Aloud…'
+                }
+                className="w-full px-4 py-4 min-h-[54px] rounded-xl bg-[#FBFDF7] dark:bg-[#131E16] border-2 border-[#C7D4BF] dark:border-[#3A5442] focus:border-[#E09114] focus:outline-none font-display text-xl font-bold tracking-[0.2em] uppercase text-center text-[#1C2B1E] dark:text-[#F2F7F0]"
+              />
+              {showLetterPad && (
+                <SpellingKeyboard
+                  compact
+                  onLetter={(ch) => {
+                    if (spelled.length < 32) {
+                      asmrAudio.playWoodTap(spelled.length);
+                      setSpelled((s) => s + ch);
+                    }
+                  }}
+                  onBackspace={() => {
+                    if (!spelled.length) return;
+                    asmrAudio.playWoodTap(1);
+                    setSpelled((s) => s.slice(0, -1));
+                  }}
+                  onUseDeviceKeyboard={() => {
+                    asmrAudio.playWoodTap(2);
+                    setShowLetterPad(false);
+                    window.requestAnimationFrame(() => inputRef.current?.focus());
+                  }}
+                />
+              )}
+            </div>
 
             {rawTranscript && (
               <p className="text-center text-xs text-[#516354] dark:text-[#A9BBA8]">Heard: “{rawTranscript}”</p>

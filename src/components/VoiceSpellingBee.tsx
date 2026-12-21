@@ -39,18 +39,18 @@ import { Tooltip } from './Tooltip';
 import { StageResultBanner } from './StageResultBanner';
 import { RevisionBanner } from './RevisionBanner';
 import { WordCardBackdrop } from './WordCardBackdrop';
+import { SpellingKeyboard } from './SpellingKeyboard';
 import { isAcceptedSpelling, spellingKey } from '../utils/spelling';
 import { formatWordHistory, getExampleSentence } from '../utils/clueSafety';
 import { getCachedLiveWordClues } from '../utils/liveDictionary';
+import {
+  getNoSuggestInputProps,
+  isTouchPrimaryDevice,
+  NO_SUGGEST_FORM_PROPS,
+} from '../utils/spellingInput';
 
 const STAGE_MODE_BONUS = 10;
 const MAX_STAGE_LETTERS = 32;
-
-const LETTER_ROWS = [
-  ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'],
-  ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'],
-  ['z', 'x', 'c', 'v', 'b', 'n', 'm'],
-];
 
 interface VoiceSpellingBeeProps {
   words: WordEntry[];
@@ -80,7 +80,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
   const [attemptsOnWord, setAttemptsOnWord] = useState(0);
   const [lastWrongAttempt, setLastWrongAttempt] = useState('');
   const [stageMode, setStageMode] = useState(false);
-  const [showLetterPad, setShowLetterPad] = useState(false);
+  const [showLetterPad, setShowLetterPad] = useState(() => isTouchPrimaryDevice());
   const [timerEnabled, setTimerEnabled] = useState(true);
   const [clockNonce, setClockNonce] = useState(0);
   const [combo, setCombo] = useState(0);
@@ -439,12 +439,12 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
       if (document.querySelector('[aria-modal="true"]')) return;
       if (feedback.kind === 'success' || feedback.kind === 'revealed') {
         nextWordBtnRef.current?.focus();
-      } else if (feedback.kind === 'idle' && !isListening) {
+      } else if (feedback.kind === 'idle' && !isListening && !(showLetterPad && isTouchPrimaryDevice())) {
         spellingInputRef.current?.focus({ preventScroll: true });
       }
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [completed, current?.id, feedback.kind, isListening, recentBadgeUnlock]);
+  }, [completed, current?.id, feedback.kind, isListening, recentBadgeUnlock, showLetterPad]);
 
   // Physical keyboard support
   useEffect(() => {
@@ -1002,8 +1002,9 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
               </p>
             )}
 
-            {/* Native Device Keyboard Input (opens iOS / Android / desktop default keyboard directly) */}
+            {/* Spelling Input (auto-opens zero-suggestion Spelling Keyboard on phones/tablets) */}
             <form
+              {...NO_SUGGEST_FORM_PROPS}
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleSubmitSpelling();
@@ -1018,18 +1019,30 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                   <Keyboard className="w-3.5 h-3.5 text-[#2A7D4F] dark:text-[#4ADE80]" />
                   <span>
                     {stageMode
-                      ? 'Type your spelling below, then press Enter or tap Lock In Spelling'
+                      ? 'Spell the word below, then press Enter or tap Lock In Spelling'
+                      : showLetterPad
+                      ? 'Tap letters below (or type on a hardware keyboard) — checks automatically'
                       : 'Tap the box to open your keyboard — checks automatically on the last letter'}
                   </span>
                 </label>
                 <div className="flex items-center gap-2 shrink-0">
-                  <Tooltip content={showLetterPad ? 'Hide the on-screen letter pad' : 'Show an optional on-screen letter pad'}>
+                  <Tooltip
+                    content={
+                      showLetterPad
+                        ? 'Switch to your device keyboard'
+                        : 'Show the built-in zero-suggestion spelling keyboard'
+                    }
+                  >
                     <button
                       type="button"
                       aria-pressed={showLetterPad}
                       onClick={() => {
                         asmrAudio.playWoodTap(2);
-                        setShowLetterPad((prev) => !prev);
+                        const nextOpen = !showLetterPad;
+                        setShowLetterPad(nextOpen);
+                        if (!nextOpen) {
+                          window.requestAnimationFrame(() => spellingInputRef.current?.focus());
+                        }
                       }}
                       className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                         showLetterPad
@@ -1038,7 +1051,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                       }`}
                     >
                       <Keyboard className="w-3.5 h-3.5" />
-                      <span>{showLetterPad ? 'Hide Pad' : 'Letter Pad'}</span>
+                      <span>{showLetterPad ? 'Hide Pad' : 'Spelling Pad'}</span>
                     </button>
                   </Tooltip>
                   <Tooltip content="Remove the last letter">
@@ -1077,19 +1090,20 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
               <input
                 ref={spellingInputRef}
                 id="voice-bee-spelling-input"
-                name="meadowbee-spelling-attempt"
-                type="text"
-                inputMode="text"
-                enterKeyHint={stageMode ? 'done' : 'go'}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
+                {...getNoSuggestInputProps({
+                  suppressVirtualKeyboard: showLetterPad,
+                  enterKeyHint: stageMode ? 'done' : 'go',
+                  fieldKey: `voice-${current.id}-${attemptsOnWord}`,
+                })}
                 value={spelled}
                 onChange={handleNativeInputChange}
                 placeholder={
                   stageMode
-                    ? 'Tap here and type the word…'
+                    ? showLetterPad
+                      ? 'Tap letters below or type on a keyboard…'
+                      : 'Tap here and type the word…'
+                    : showLetterPad
+                    ? `Tap letters below (${spellingKey(current.word).length} letters)…`
                     : `Tap here to type (${spellingKey(current.word).length} letters)…`
                 }
                 aria-label="Type your spelling"
@@ -1097,22 +1111,18 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
               />
 
               {showLetterPad && (
-                <div className="space-y-2 pt-1">
-                  {LETTER_ROWS.map((row, rIdx) => (
-                    <div key={rIdx} className="flex items-center justify-center gap-1.5">
-                      {row.map((letter) => (
-                        <button
-                          key={letter}
-                          type="button"
-                          onClick={() => handleAddLetter(letter)}
-                          className="w-8 h-11 sm:w-11 sm:h-12 rounded-xl bg-white dark:bg-[#18251C] border border-[#D4DFCD] dark:border-[#2D4234] shadow-[0_2px_0_#CBD7C4] dark:shadow-[0_2px_0_#1D2E23] font-display text-base sm:text-lg font-bold uppercase text-[#1C2B1E] dark:text-[#F2F7F0] hover:bg-[#FEF5DF] dark:hover:bg-[#3A2E18] active:translate-y-0.5 transition-all cursor-pointer"
-                        >
-                          {letter}
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                </div>
+                <SpellingKeyboard
+                  onLetter={handleAddLetter}
+                  onBackspace={handleBackspace}
+                  onSubmit={stageMode ? () => void handleSubmitSpelling() : undefined}
+                  submitLabel="Lock In Spelling"
+                  submitDisabled={!spelled.trim()}
+                  onUseDeviceKeyboard={() => {
+                    asmrAudio.playWoodTap(2);
+                    setShowLetterPad(false);
+                    window.requestAnimationFrame(() => spellingInputRef.current?.focus());
+                  }}
+                />
               )}
             </form>
           </div>

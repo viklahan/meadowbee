@@ -888,7 +888,7 @@ export const VoiceSpellingBee: React.FC<VoiceSpellingBeeProps> = ({
                     }
                   : current;
                 const h = formatWordHistory(enriched, { quizMode: false });
-                const s = getExampleSentence(enriched, { allowFallback: true });
+                const s = getExampleSentence(enriched);
                 if (!h.hasHistory && !s.hasSentence) return null;
                 return (
                   <div className="mt-3 pt-3 border-t border-[#C6E5D0] dark:border-[#28543C] text-left text-xs text-[#2B4230] dark:text-[#C6E5D0] space-y-1">

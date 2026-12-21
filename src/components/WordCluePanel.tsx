@@ -107,7 +107,7 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   }, [entry, liveClues]);
 
   const sentenceInfo = useMemo(
-    () => getExampleSentence(effectiveEntry, { allowFallback: true }),
+    () => getExampleSentence(effectiveEntry),
     [effectiveEntry]
   );
 
@@ -170,8 +170,6 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
   const liveProvidedDef = needsLiveDef && Boolean(liveClues?.definition);
   const sentenceSourceLabel = liveProvidedSentence
     ? ` · ${liveClues?.sentenceSource || 'Dictionary'}`
-    : sentenceInfo.isFallback
-    ? ' · Practice'
     : '';
   const waitingForSentence = isFetchingLiveSentence && needsLiveSentence && !liveClues?.sentence;
   const waitingForDef = isFetchingLiveDef && needsLiveDef && !liveClues?.definition;
@@ -474,9 +472,9 @@ export const WordCluePanel: React.FC<WordCluePanelProps> = ({
           content={
             cluesLocked
               ? cluesLockedReason
-              : sentenceInfo.isFallback
-              ? 'Hear & read a practice sentence (target word stays hidden)'
-              : 'Hear & read a real dictionary sentence (target word stays hidden)'
+              : sentenceInfo.hasSentence
+              ? 'Hear & read a real dictionary sentence (target word stays hidden)'
+              : NOT_YET
           }
         >
           <button

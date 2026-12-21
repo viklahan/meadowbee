@@ -437,7 +437,7 @@ export const FlashcardsGame: React.FC<FlashcardsGameProps> = ({
     : current;
   const tierInfo = TIER_META[current.tier];
   const targetLen = spellingKey(current.word).length;
-  const sentenceInfo = getExampleSentence(clueEntry, { allowFallback: true });
+  const sentenceInfo = getExampleSentence(clueEntry);
   const historyInfo = formatWordHistory(clueEntry, { quizMode: true });
   const safeDefinition = maskSpellingLeak(clueEntry.definition, clueEntry.word, clueEntry.alternateSpellings);
 

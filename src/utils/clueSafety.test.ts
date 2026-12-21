@@ -2,8 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WordEntry } from '../types';
 import {
-  buildFallbackWordHistory,
-  buildMeaningfulSentence,
   formatWordHistory,
   getExampleSentence,
   maskSpellingLeak,
@@ -57,6 +55,16 @@ test('formatWordHistory masks curated prose and foreign citations in quiz mode',
   assert.match(res.text, /From Old English/);
 });
 
+test('formatWordHistory stays strictly empty and never fabricates history when blank', () => {
+  const blank = makeEntry({ origin: '', wordHistory: '' });
+  const study = formatWordHistory(blank, { quizMode: false });
+  const quiz = formatWordHistory(blank, { quizMode: true });
+  assert.equal(study.hasHistory, false);
+  assert.equal(study.text, '');
+  assert.equal(quiz.hasHistory, false);
+  assert.equal(quiz.text, '');
+});
+
 test('getExampleSentence never fabricates sentences when entry.sentence is blank', () => {
   const entry = makeEntry({ sentence: '' });
   const res = getExampleSentence(entry);
@@ -101,65 +109,8 @@ test('sharesRoot identifies stem-sharing definitions and blank sentences stay bl
   assert.equal(sharesRoot('to give up power', 'zibbetry'), false);
 });
 
-test('getExampleSentence with allowFallback generates natural, name-free, quiz-safe sentences for words like abashed', () => {
-  const abashed = makeEntry({
-    id: 'woc_abashed',
-    word: 'abashed',
-    partOfSpeech: 'adjective',
-    syllables: 'a·bashed',
-    origin: '',
-    wordHistory: '',
-    definition: 'embarrassed or ashamed',
-    sentence: '',
-  });
-  const rawBuilt = buildMeaningfulSentence(abashed);
-  assert.match(rawBuilt.raw, /\babashed\b/i);
-  assert.ok(rawBuilt.raw.length > 25);
-  assert.doesNotMatch(rawBuilt.raw, /\b(Noah|Maya|Liam|Clara|Jordan|Elena|Sam)\b/);
-  assert.doesNotMatch(rawBuilt.masked, /abashed/i);
-  assert.match(rawBuilt.masked, /______/);
-
-  const res = getExampleSentence(abashed, { allowFallback: true });
-  assert.equal(res.hasSentence, true);
-  assert.equal(res.isFallback, true);
-  assert.doesNotMatch(res.masked, /abashed/i);
-  assert.match(res.masked, /______/);
-
-  // Without a clean non-leaking definition, fallback stays empty instead of emitting nonsense
-  const noDef = makeEntry({
-    id: 'woc_mystery',
-    word: 'zibbet',
-    partOfSpeech: 'noun',
-    definition: '',
-    sentence: '',
-  });
-  assert.equal(getExampleSentence(noDef, { allowFallback: true }).hasSentence, false);
-});
-
 test('maskSpellingLeak hides -ed base stems, -ves plurals, and -ically adverbs', () => {
   assert.equal(maskSpellingLeak('Nothing could abash the cheerful speaker.', 'abashed'), 'Nothing could ______ the cheerful speaker.');
   assert.equal(maskSpellingLeak('Two wolves ran past the meadow.', 'wolf'), 'Two ______ ran past the meadow.');
   assert.equal(maskSpellingLeak('The music played rhythmically all evening.', 'rhythmic'), 'The music played ______ all evening.');
 });
-
-test('buildFallbackWordHistory provides a helpful, quiz-safe origin note when dictionary etymology is absent', () => {
-  const abashed = makeEntry({
-    id: 'woc_abashed',
-    word: 'abashed',
-    partOfSpeech: 'adjective',
-    syllables: 'a·bashed',
-    origin: '',
-    wordHistory: '',
-    definition: 'embarrassed or ashamed',
-    sentence: '',
-  });
-  const studyNote = buildFallbackWordHistory(abashed, { quizMode: false });
-  assert.equal(studyNote.isDerived, true);
-  assert.ok(studyNote.text.length > 30);
-
-  const quizNote = buildFallbackWordHistory(abashed, { quizMode: true });
-  assert.equal(quizNote.isDerived, true);
-  assert.doesNotMatch(quizNote.text, /abashed/i);
-});
-
-

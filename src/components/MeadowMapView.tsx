@@ -633,13 +633,16 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
                 className="scroll-mt-24 bg-white dark:bg-[#18251C] border border-[#DCE5D5] dark:border-[#2D4234] rounded-3xl overflow-hidden"
               >
                 {/* Illustrated Chapter Scenic Banner */}
-                <div className="relative h-36 sm:h-40 overflow-hidden bg-[#E8F1E3] dark:bg-[#142219]">
+                <div className="relative h-36 sm:h-40 overflow-hidden bg-gradient-to-br from-[#DCE8D6] to-[#C8DAC2] dark:from-[#142219] dark:to-[#1E3125]">
                   <img
-                    src={expeditionArt.imagePath}
+                    src={landmark.bannerImagePath}
                     alt={`${chapter.name} illustrated scenery`}
                     referrerPolicy="no-referrer"
                     style={{ objectPosition: landmark.bannerPosition }}
-                    className={`w-full h-full object-cover scale-105 transition-all duration-500 ${
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                    className={`w-full h-full object-cover transition-all duration-500 ${
                       !chapterUnlocked
                         ? 'grayscale opacity-75'
                         : clearedInChapter === 0
@@ -739,18 +742,21 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
                                   : 'bg-[#F3F5F2] dark:bg-[#131B16] border-[#E1E6DE] dark:border-[#222E26] opacity-75 cursor-not-allowed'
                               }`}
                             >
-                              {/* Stage Mini-Map Viewport (Grayed out until completed, blooms into color on clear) */}
-                              <div className="relative h-28 w-full overflow-hidden bg-[#E6ECE2] dark:bg-[#1B2620] border-b border-[#E5ECE0] dark:border-[#24362A]">
+                              {/* Unique Stage Illustrated Thumbnail (Grayed out until completed, blooms into color on clear) */}
+                              <div className="relative h-28 w-full overflow-hidden bg-gradient-to-br from-[#DCE6D7] to-[#C7D7C2] dark:from-[#1B2620] dark:to-[#24342B] border-b border-[#E5ECE0] dark:border-[#24362A]">
                                 <img
                                   src={stageCrop.imagePath}
-                                  alt={`${stage.title} illustrated map scene`}
+                                  alt={stageCrop.alt || `${stage.title} illustrated map scene`}
                                   referrerPolicy="no-referrer"
                                   style={{ objectPosition: stageCrop.objectPosition }}
-                                  className={`w-full h-full object-cover scale-[1.2] transition-all duration-300 ${
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                  }}
+                                  className={`w-full h-full object-cover transition-all duration-300 ${
                                     isCompleted
-                                      ? 'grayscale-0 group-hover:scale-[1.26]'
+                                      ? 'grayscale-0 group-hover:scale-105'
                                       : unlocked
-                                      ? 'grayscale opacity-80 group-hover:grayscale-[35%] group-hover:opacity-100 group-hover:scale-[1.25]'
+                                      ? 'grayscale opacity-80 group-hover:grayscale-[35%] group-hover:opacity-100 group-hover:scale-105'
                                       : 'grayscale opacity-60'
                                   }`}
                                 />
@@ -904,13 +910,16 @@ export const MeadowMapView: React.FC<MeadowMapViewProps> = ({
             <div className="sm:hidden w-10 h-1.5 rounded-full bg-[#DCE5D5] dark:bg-[#2D4234] mx-auto mb-4" />
 
             {/* Scenic Stage Map Preview Banner */}
-            <div className="relative h-32 sm:h-36 rounded-2xl overflow-hidden mb-5 bg-[#E6ECE2] dark:bg-[#1B2620] border border-[#DCE5D5] dark:border-[#2D4234]">
+            <div className="relative h-32 sm:h-36 rounded-2xl overflow-hidden mb-5 bg-gradient-to-br from-[#DCE6D7] to-[#C7D7C2] dark:from-[#1B2620] dark:to-[#24342B] border border-[#DCE5D5] dark:border-[#2D4234]">
               <img
                 src={launchCrop.imagePath}
-                alt={`${selectedStage.title} map artwork`}
+                alt={launchCrop.alt || `${selectedStage.title} map artwork`}
                 referrerPolicy="no-referrer"
                 style={{ objectPosition: launchCrop.objectPosition }}
-                className={`w-full h-full object-cover scale-110 ${
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+                className={`w-full h-full object-cover ${
                   launchCleared ? 'grayscale-0' : 'grayscale-[45%]'
                 }`}
               />

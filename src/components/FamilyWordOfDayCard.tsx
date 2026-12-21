@@ -101,7 +101,7 @@ export const FamilyWordOfDayCard: React.FC = () => {
   const effectiveEntry = liveClues?.sentence && !entry.sentence.trim()
     ? { ...entry, sentence: liveClues.sentence }
     : entry;
-  const sentenceInfo = getExampleSentence(effectiveEntry, { allowFallback: true });
+  const sentenceInfo = getExampleSentence(effectiveEntry);
   const safeDefinition = maskSpellingLeak(effectiveEntry.definition, entry.word, entry.alternateSpellings);
   const tierMeta = TIER_META[entry.tier];
 

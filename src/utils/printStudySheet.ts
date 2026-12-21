@@ -28,7 +28,7 @@ export function buildPrintableRows(words: WordEntry[]): PrintableWordRow[] {
           partOfSpeech: raw.partOfSpeech.trim() || live.partOfSpeech || '',
         }
       : raw;
-    const sent = getExampleSentence(merged, { allowFallback: true });
+    const sent = getExampleSentence(merged);
     const hist = formatWordHistory(merged, { quizMode: false });
     return {
       number: idx + 1,

@@ -945,7 +945,7 @@ export const MockBeeStage: React.FC<MockBeeStageProps> = ({ onBack, onPracticeMi
                     }
                   : current;
                 const h = formatWordHistory(enriched, { quizMode: false });
-                const s = getExampleSentence(enriched, { allowFallback: true });
+                const s = getExampleSentence(enriched);
                 if (!h.hasHistory && !s.hasSentence) return null;
                 return (
                   <div className="mt-3 pt-3 border-t border-[#DCE5D5] dark:border-[#2D4234] text-left text-xs space-y-1">
